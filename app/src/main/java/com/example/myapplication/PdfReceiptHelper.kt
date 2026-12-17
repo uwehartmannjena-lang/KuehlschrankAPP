@@ -8,9 +8,12 @@ import android.util.Log
 import com.example.myapplication.data.Product
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import android.net.Uri
 import java.io.File
 
 /**
@@ -24,6 +27,75 @@ object PdfReceiptHelper {
 
     private const val TAG = "PdfReceiptHelper"
     private const val CHUNK_MAX_HEIGHT = 2000
+
+    /**
+     * Liest eingebetteten Text seitenweise aus dem PDF aus (für präzise pageIndex- & Zeilen-Zuordnung).
+     */
+    fun extractEmbeddedPages(pdfFile: File): List<String> {
+        return try {
+            if (!pdfFile.exists() || pdfFile.length() == 0L) return emptyList()
+            PDDocument.load(pdfFile).use { document ->
+                val stripper = PDFTextStripper()
+                val pages = ArrayList<String>(document.numberOfPages)
+                for (pageIndex in 0 until document.numberOfPages) {
+                    stripper.startPage = pageIndex + 1
+                    stripper.endPage = pageIndex + 1
+                    pages.add(stripper.getText(document).orEmpty())
+                }
+                pages
+            }
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
+    private fun attachPdfTextPageCoordinates(products: List<Product>, pageTexts: List<String>): List<Product> {
+        if (products.isEmpty() || pageTexts.isEmpty()) return products
+        val splitPages = pageTexts.map { text -> text.lines().filter { it.isNotBlank() } }
+
+        return products.map { prod ->
+            val rawNeedle = (prod.rawText?.takeIf { it.isNotBlank() } ?: prod.name).lowercase(java.util.Locale.GERMAN).trim()
+            val nameNeedle = prod.name.lowercase(java.util.Locale.GERMAN).trim()
+            val tokens = (rawNeedle.split(Regex("""[^a-z0-9äöüß]+""")) + nameNeedle.split(Regex("""[^a-z0-9äöüß]+""")))
+                .filter { it.length >= 3 }
+                .distinct()
+
+            var matchedPage = 0
+            var matchedNormY: Float? = null
+            var bestScore = 0.0
+
+            splitPages.forEachIndexed { pIdx, lines ->
+                val totalLines = lines.size.coerceAtLeast(1)
+                lines.forEachIndexed { lIdx, line ->
+                    val lowerLine = line.lowercase(java.util.Locale.GERMAN)
+                    val hitScore = when {
+                        rawNeedle.length >= 3 && lowerLine.contains(rawNeedle) -> 1.0
+                        nameNeedle.length >= 3 && lowerLine.contains(nameNeedle) -> 0.95
+                        tokens.isNotEmpty() -> tokens.count { lowerLine.contains(it) }.toDouble() / tokens.size.toDouble()
+                        else -> 0.0
+                    }
+                    if (hitScore > bestScore && hitScore >= 0.45) {
+                        bestScore = hitScore
+                        matchedPage = pIdx
+                        matchedNormY = ((lIdx + 0.5f) / totalLines.toFloat()).coerceIn(0.04f, 0.96f)
+                    }
+                }
+            }
+
+            if (matchedNormY != null) {
+                val top = (matchedNormY!! - 0.025f).coerceIn(0f, 1f)
+                val bottom = (matchedNormY!! + 0.025f).coerceIn(0f, 1f)
+                val normBox = String.format(java.util.Locale.US, "0.0500,%.4f,0.9500,%.4f", top, bottom)
+                prod.copy(
+                    pageIndex = matchedPage,
+                    normalizedBox = prod.normalizedBox ?: normBox,
+                    normalizedY = prod.normalizedY ?: matchedNormY
+                )
+            } else {
+                prod
+            }
+        }
+    }
 
     /**
      * Versucht zuerst eingebetteten Text direkt aus dem PDF auszulesen (PDFBox).
@@ -53,6 +125,28 @@ object PdfReceiptHelper {
     private fun String?.isNullOrBlank(): Boolean = this == null || this.isBlank()
 
     /**
+     * Rendert alle Seiten eines mehrseitigen Kassenbon-PDFs als speicherschonende Vorschau-Bitmaps
+     * für das Vor- und Zurückblättern in der Artikel-Vorschau.
+     */
+    fun renderAllPageBitmaps(pdfFile: File, maxPages: Int = 10): List<Bitmap> {
+        if (!pdfFile.exists() || pdfFile.length() == 0L) return emptyList()
+        val count = try {
+            ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY)?.use { pfd ->
+                PdfRenderer(pfd).use { it.pageCount }
+            } ?: 0
+        } catch (_: Throwable) {
+            0
+        }
+        if (count <= 0) return emptyList()
+        val bitmaps = mutableListOf<Bitmap>()
+        for (pageIdx in 0 until minOf(count, maxPages)) {
+            val bmp = renderPageBitmap(pdfFile, pageIdx)
+            if (bmp != null) bitmaps.add(bmp)
+        }
+        return bitmaps
+    }
+
+    /**
      * Rendert eine PDF-Seite hochauflösend mit exakter Seitenverhältnistreue.
      */
     fun renderPageBitmap(
@@ -72,10 +166,30 @@ object PdfReceiptHelper {
             page = renderer.openPage(pageIndex)
 
             val aspectRatio = page.width.toFloat() / page.height.toFloat()
-            val targetWidth = 1600
-            val targetHeight = (targetWidth / aspectRatio).toInt().coerceAtLeast(1)
+            val maxWidth = 800 // Leichtes Thumbnail für UI
+            var targetWidth = maxWidth
+            var targetHeight = (targetWidth / aspectRatio).toInt().coerceAtLeast(1)
 
-            val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+            // Aspect-Ratio-Verzerrungen und OOM verhindern
+            val maxHeight = 8000
+            if (targetHeight > maxHeight) {
+                targetHeight = maxHeight
+                targetWidth = (targetHeight * aspectRatio).toInt().coerceAtLeast(1)
+            }
+
+            val bitmap = try {
+                Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+            } catch (oom: OutOfMemoryError) {
+                Log.e(TAG, "OutOfMemoryError beim Erstellen des Bitmaps ($targetWidth x $targetHeight), Fallback auf RGB_565", oom)
+                System.gc()
+                try {
+                    Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.RGB_565)
+                } catch (oom2: OutOfMemoryError) {
+                    val fallbackWidth = 1000
+                    val fallbackHeight = (fallbackWidth / aspectRatio).toInt().coerceAtLeast(1)
+                    Bitmap.createBitmap(fallbackWidth, fallbackHeight, Bitmap.Config.RGB_565)
+                }
+            }
             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
             bitmap
         } catch (e: OutOfMemoryError) {
@@ -101,9 +215,11 @@ object PdfReceiptHelper {
     fun processPdf(
         context: Context,
         pdfFile: File,
-        recognizer: TextRecognizer,
-        corrections: Map<String, String> = emptyMap()
+        recognizer: TextRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS),
+        corrections: Map<String, String> = emptyMap(),
+        originalFileName: String? = null
     ): Pair<List<Product>, Bitmap?> {
+        val effectiveFilename = originalFileName ?: pdfFile.name
         return try {
             if (!pdfFile.exists() || pdfFile.length() == 0L) {
                 return Pair(emptyList(), null)
@@ -113,13 +229,16 @@ object PdfReceiptHelper {
             val embeddedText = extractEmbeddedText(pdfFile)
             if (embeddedText.isNotBlank()) {
                 val parsedProducts = try {
-                    KassenzettelParser.parseReceiptText(embeddedText, corrections)
+                    KassenzettelParser.parseReceiptText(embeddedText, corrections, effectiveFilename)
                 } catch (e: Throwable) {
                     emptyList()
                 }
                 if (parsedProducts.isNotEmpty()) {
                     val uiPreviewBitmap = renderPageBitmap(pdfFile, 0)
-                    return Pair(parsedProducts, uiPreviewBitmap)
+                    val pageTexts = extractEmbeddedPages(pdfFile)
+                    val withCoords = attachPdfTextPageCoordinates(parsedProducts, pageTexts)
+                    val productsWithUri = withCoords.map { it.copy(receiptUri = it.receiptUri ?: pdfFile.toURI().toString()) }
+                    return Pair(productsWithUri, uiPreviewBitmap)
                 }
             }
 
@@ -141,28 +260,55 @@ object PdfReceiptHelper {
                         try {
                             page = renderer.openPage(i)
                             val aspectRatio = page.width.toFloat() / page.height.toFloat()
-                            val targetWidth = 1600
-                            val targetHeight = (targetWidth / aspectRatio).toInt().coerceAtLeast(1)
+                            val maxWidth = 1600
+                            var targetWidth = maxWidth
+                            var targetHeight = (targetWidth / aspectRatio).toInt().coerceAtLeast(1)
 
-                            fullPageBitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+                            // Aspect-Ratio-Verzerrungen und OOM für überlange Bons verhindern
+                            val maxHeight = 12000
+                            if (targetHeight > maxHeight) {
+                                targetHeight = maxHeight
+                                targetWidth = (targetHeight * aspectRatio).toInt().coerceAtLeast(1)
+                            }
+
+                            fullPageBitmap = try {
+                                Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+                            } catch (oom: OutOfMemoryError) {
+                                Log.e(TAG, "OutOfMemoryError bei fullPageBitmap ($targetWidth x $targetHeight) auf Seite $i, versuche RGB_565", oom)
+                                System.gc()
+                                try {
+                                    Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.RGB_565)
+                                } catch (oom2: OutOfMemoryError) {
+                                    val fallbackWidth = 1000
+                                    val fallbackHeight = (fallbackWidth / aspectRatio).toInt().coerceAtLeast(1)
+                                    Bitmap.createBitmap(fallbackWidth, fallbackHeight, Bitmap.Config.RGB_565)
+                                }
+                            }
+
                             page.render(fullPageBitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
 
                             // Chunking in handliche Blöcke (je 2000px Höhe)
                             val chunkHeightMax = CHUNK_MAX_HEIGHT
                             var y = 0
-                            while (y < targetHeight) {
-                                val currentChunkHeight = minOf(chunkHeightMax, targetHeight - y)
-                                val chunkBitmap = Bitmap.createBitmap(fullPageBitmap, 0, y, targetWidth, currentChunkHeight)
+                            val effectiveHeight = fullPageBitmap.height
+                            val effectiveWidth = fullPageBitmap.width
+                            while (y < effectiveHeight) {
+                                val currentChunkHeight = minOf(chunkHeightMax, effectiveHeight - y)
+                                var chunkBitmap: Bitmap? = null
                                 try {
+                                    chunkBitmap = Bitmap.createBitmap(fullPageBitmap, 0, y, effectiveWidth, currentChunkHeight)
                                     val image = InputImage.fromBitmap(chunkBitmap, 0)
                                     val visionText = Tasks.await(recognizer.process(image))
                                     if (visionText != null && visionText.text.isNotBlank()) {
                                         ocrTextChunks.add(visionText.text)
                                     }
+                                } catch (oom: OutOfMemoryError) {
+                                    Log.e(TAG, "OutOfMemoryError bei OCR-Chunk y=$y auf Seite $i", oom)
+                                    System.gc()
                                 } catch (e: Throwable) {
                                     Log.e(TAG, "Fehler bei OCR-Chunk y=$y auf Seite $i", e)
                                 } finally {
-                                    try { chunkBitmap.recycle() } catch (_: Exception) {}
+                                    try { chunkBitmap?.recycle() } catch (_: Exception) {}
                                 }
                                 y += currentChunkHeight
                             }
@@ -187,7 +333,8 @@ object PdfReceiptHelper {
             // 3. OCR-Ergebnisse der verschiedenen Chunks sauber zusammenführen, bevor der Parser startet
             val fullOcrText = ocrTextChunks.joinToString("\n")
             val ocrProducts = if (fullOcrText.isNotBlank()) {
-                KassenzettelParser.parseReceiptText(fullOcrText, corrections)
+                val parsed = KassenzettelParser.parseReceiptText(fullOcrText, corrections, effectiveFilename)
+                parsed.map { it.copy(receiptUri = it.receiptUri ?: pdfFile.toURI().toString()) }
             } else {
                 emptyList()
             }
@@ -196,6 +343,29 @@ object PdfReceiptHelper {
         } catch (e: Throwable) {
             Log.e(TAG, "Unerwarteter Fehler bei processPdf", e)
             Pair(emptyList(), null)
+        }
+    }
+
+    /**
+     * Liest eine PDF-Datei direkt anhand ihrer Content-URI ein und verarbeitet sie.
+     */
+    fun processPdfUri(
+        context: Context,
+        pdfUri: Uri,
+        corrections: Map<String, String> = emptyMap(),
+        originalFileName: String? = null
+    ): List<Product> {
+        val tempFile = DocumentHelper.copyUriToTempFile(context, pdfUri) ?: return emptyList()
+        return try {
+            val (products, _) = processPdf(
+                context = context,
+                pdfFile = tempFile,
+                corrections = corrections,
+                originalFileName = originalFileName
+            )
+            products
+        } finally {
+            try { tempFile.delete() } catch (_: Exception) {}
         }
     }
 }

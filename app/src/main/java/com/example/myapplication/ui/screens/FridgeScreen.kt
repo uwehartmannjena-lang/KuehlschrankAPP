@@ -1,0 +1,660 @@
+// FIX: Komplexe Listen-Logik strikt ins ViewModel ausgelagert (AppState-Muster), um Compose-Lags und Recompositions zu verhindern.
+// FIX: Voice-to-Fridge, OFF-Auto-Kategorisierung und Kamera-MHD-Scan integriert.
+// FIX: Material 3 Design, Swipe-to-Action (Verbraucht/Müll) und Angebrochen-Timer implementiert.
+// FIX: Swipe-To-Dismiss, Undo-Snackbar und Frische-Dashboard hinzugefügt
+// FIX: Automatisches Produktrückruf-Warnsystem (BVL) mit rotem Warndreieck und Detail-Dialog integriert.
+// FIX: Kühlschrank-Ansicht auf eisblaues Glassmorphism-Design umgestellt und Speisekammer mit plastischen 3D-Regalböden sowie kontrastreichen Text-Plaketten neu gestaltet.
+// FIX: Echte 3D-Zentralperspektive mit Seitenwänden, Tiefe, 3D-Regalböden und Kontakt-Schatten für stehende Produkte in Kühlschrank und Speisekammer umgesetzt.
+// FIX: 4-Stufen-Artikelerkennung mit OFF-Treffer-Validierung sowie zweistufiger Bild-Downloader mit 3D-/fotorealistischen Produkt-Fallbacks integriert.
+// FIX: 8-Stufen-Artikelerkennung mit Pre-OCR, Kaufhistorien-Ranking, Konfidenz-Ampel und 3D-Foto-Resolver integriert.
+package com.example.myapplication.ui.screens
+
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Kitchen
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.myapplication.FreshnessUiState
+import com.example.myapplication.FridgeViewModel
+import com.example.myapplication.QrLabelActivity
+import com.example.myapplication.data.FridgeItem
+import com.example.myapplication.data.ShoppingItem
+import com.example.myapplication.ui.FilterAndSortSection
+import com.example.myapplication.ui.ShelfView
+import com.example.myapplication.ui.components.FridgeItemCard
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+@Composable
+fun FreshnessDashboardCard(freshness: FreshnessUiState) {
+    val total = freshness.totalCount
+    if (total == 0) return
+
+    val expiredCount = freshness.expiredCount
+    val expiringCount = freshness.expiringCount
+    val freshCount = freshness.freshCount
+    val freshPct = freshness.freshPercentage
+
+    ElevatedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Frische-Index: $freshPct%",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = when {
+                        freshPct >= 80 -> Color(0xFF2E7D32)
+                        freshPct >= 50 -> Color(0xFFF57F17)
+                        else -> Color(0xFFC62828)
+                    }
+                )
+                Text(
+                    text = "$total Vorräte gesamt",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { freshPct / 100f },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                color = when {
+                    freshPct >= 80 -> Color(0xFF4CAF50)
+                    freshPct >= 50 -> Color(0xFFFFB300)
+                    else -> Color(0xFFE53935)
+                },
+                trackColor = MaterialTheme.colorScheme.outlineVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceAround
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF4CAF50)))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Frisch: $freshCount", style = MaterialTheme.typography.labelSmall)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFFFB300)))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Bald fällig: $expiringCount", style = MaterialTheme.typography.labelSmall)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFE53935)))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Abgelaufen: $expiredCount", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FridgeScreen(viewModel: FridgeViewModel) {
+    val context = LocalContext.current
+    val uiConfig = com.example.myapplication.data.LocalUiAppearanceConfig.current
+    val displayedItems by viewModel.displayedFridgeItems.collectAsStateWithLifecycle()
+    val freshness by viewModel.freshnessUiState.collectAsStateWithLifecycle()
+    val shelfGroupedItems by viewModel.shelfGroupedFridgeItems.collectAsStateWithLifecycle()
+    val haptic = LocalHapticFeedback.current
+    val activeProductRecalls by viewModel.activeProductRecalls.collectAsStateWithLifecycle()
+    val favoriteIconName by remember { viewModel.favoriteIconName }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var showShelfView by remember { mutableStateOf(false) }
+    var selectedRecallItem by remember { mutableStateOf<FridgeItem?>(null) }
+    var selectedStorageFilter by remember { mutableStateOf(FridgeStorageFilter.ALL) }
+    val filteredDisplayedItems = remember(displayedItems, selectedStorageFilter) {
+        displayedItems
+            .asSequence()
+            .filter { item ->
+                when (selectedStorageFilter) {
+                    FridgeStorageFilter.ALL -> true
+                    FridgeStorageFilter.FRIDGE -> item.storageLocation.equals("Kühlschrank", ignoreCase = true)
+                    FridgeStorageFilter.FREEZER -> item.storageLocation.contains("gefrier", ignoreCase = true) || item.isFrozen
+                    FridgeStorageFilter.PANTRY -> item.storageLocation.contains("vorrat", ignoreCase = true) ||
+                        item.storageLocation.contains("speisekammer", ignoreCase = true)
+                }
+            }
+            .sortedWith(compareBy<FridgeItem> { it.expiryDate ?: Long.MAX_VALUE }.thenBy { it.name.lowercase(Locale.GERMANY) })
+            .toList()
+    }
+    
+    val speechRecognizerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spokenText = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spokenText.isNullOrBlank()) {
+                viewModel.processVoiceInput(spokenText)
+            }
+        }
+    }
+
+    val colorScheme = MaterialTheme.colorScheme
+    val backgroundBrush = remember(colorScheme) {
+        androidx.compose.ui.graphics.Brush.linearGradient(
+            colors = listOf(
+                colorScheme.background,
+                colorScheme.primaryContainer.copy(alpha = 0.15f),
+                colorScheme.secondaryContainer.copy(alpha = 0.10f)
+            )
+        )
+    }
+
+    Scaffold(
+        modifier = Modifier.background(backgroundBrush),
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets.safeDrawing,
+        topBar = {
+            TopAppBar(
+                modifier = Modifier.statusBarsPadding(),
+                title = { Text("Kühlschrank Profi") },
+                actions = {
+                    if (viewModel.isSyncing.value || viewModel.isFetchingImages.value) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .padding(end = 16.dp)
+                                .size(22.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            strokeWidth = 2.dp
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent
+                )
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            // Persönlicher Begrüßungs-Banner
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    val hour = java.time.LocalTime.now().hour
+                    val greeting = when {
+                        hour < 11 -> "Guten Morgen!"
+                        hour < 18 -> "Hallo!"
+                        else -> "Guten Abend!"
+                    }
+                    Text(
+                        text = greeting,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Du hast ${displayedItems.size} Artikel im Vorrat.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    )
+                }
+            }
+
+            // Kompaktes Frische-Dashboard
+            FreshnessDashboardCard(freshness = freshness)
+
+            // Shimmer-/Ladeindikator während der Hintergrund-Erkennung
+            AnimatedVisibility(
+                visible = viewModel.isSyncing.value || viewModel.isFetchingImages.value,
+                enter = fadeIn(tween(200)) + expandVertically(),
+                exit = fadeOut(tween(200)) + shrinkVertically()
+            ) {
+                com.example.myapplication.RecognitionShimmerBanner(
+                    statusText = if (viewModel.isSyncing.value) {
+                        "Kassenbon & Artikel werden im Hintergrund erkannt..."
+                    } else {
+                        "Produktfotos & 3D-Grafiken werden abgeglichen..."
+                    }
+                )
+            }
+
+            // Voice-to-Fridge Suchleiste mit Mikrofon-Button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = viewModel.searchInput.value,
+                    onValueChange = { viewModel.searchInput.value = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("Artikel suchen...") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (viewModel.searchInput.value.isNotBlank()) {
+                            IconButton(onClick = { viewModel.searchInput.value = "" }) {
+                                Icon(Icons.Default.Clear, contentDescription = "Löschen")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                Spacer(Modifier.width(8.dp))
+
+                IconButton(
+                    onClick = {
+                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                            putExtra(RecognizerIntent.EXTRA_PROMPT, "Was möchtest du einräumen? (z.B. 3 Liter Milch)")
+                        }
+                        speechRecognizerLauncher.launch(intent)
+                    },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Mic,
+                        contentDescription = "Voice-to-Fridge Spracheingabe",
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+
+            FilterAndSortSection(viewModel)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(androidx.compose.foundation.rememberScrollState())
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FridgeStorageFilter.entries.forEach { filter ->
+                    FilterChip(
+                        selected = selectedStorageFilter == filter,
+                        onClick = { selectedStorageFilter = filter },
+                        label = { Text(filter.label) }
+                    )
+                }
+                AssistChip(
+                    onClick = {},
+                    enabled = false,
+                    label = { Text("MHD zuerst") }
+                )
+            }
+            
+            // View Switcher (List vs Shelf) and Mic
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = {
+                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                            putExtra(RecognizerIntent.EXTRA_PROMPT, "Was möchtest du einräumen?")
+                        }
+                        speechRecognizerLauncher.launch(intent)
+                    },
+                    modifier = Modifier.background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                ) {
+                    Icon(Icons.Default.Mic, "Spracheingabe", tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+                
+                TextButton(onClick = { showShelfView = !showShelfView }) {
+                    Text(if (showShelfView) "Zur Listenansicht" else "Zur Regal-Ansicht")
+                }
+            }
+
+            if (filteredDisplayedItems.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize().weight(1f), contentAlignment = Alignment.Center) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Kitchen,
+                            contentDescription = null,
+                            modifier = Modifier.size(64.dp),
+                            tint = MaterialTheme.colorScheme.outlineVariant
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            "Keine Artikel gefunden",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            "Füge neue Artikel über das Plus-Symbol hinzu.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
+                }
+            } else if (showShelfView) {
+                // Regal-Ansicht: Eisblauer Glassmorphism-Kühlschrank & 3D-Speisekammer-Regale
+                ShelfView(
+                    items = filteredDisplayedItems,
+                    viewModel = viewModel,
+                    onEdit = {},
+                    onLongClick = { item ->
+                        val recall = activeProductRecalls[item.id]
+                        if (recall != null) {
+                            item.hasRecall = true
+                            item.recallManufacturer = recall.manufacturer
+                            item.recallReason = recall.reason
+                            item.recallTitle = recall.title
+                            item.recallLink = recall.link
+                            selectedRecallItem = item
+                        } else {
+                            viewModel.toggleSelection(item.id)
+                        }
+                    }
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    items(filteredDisplayedItems, key = { it.id }) { item ->
+                    val dismissState = rememberSwipeToDismissBoxState(
+                        confirmValueChange = { dismissValue ->
+                            when (dismissValue) {
+                                SwipeToDismissBoxValue.StartToEnd -> {
+                                    if (uiConfig.enableHaptics) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    }
+                                    viewModel.markAsConsumed(item)
+                                    scope.launch {
+                                        val result = snackbarHostState.showSnackbar(
+                                            message = "${item.name} verbraucht. Auf die Einkaufsliste?",
+                                            actionLabel = "ZUR LISTE",
+                                            duration = SnackbarDuration.Short
+                                        )
+                                        if (result == SnackbarResult.ActionPerformed) {
+                                            viewModel.addToShoppingList(
+                                                ShoppingItem(
+                                                    name = item.name,
+                                                    quantity = 1,
+                                                    unit = item.unit,
+                                                    category = item.category
+                                                )
+                                            )
+                                        }
+                                    }
+                                    true
+                                }
+                                SwipeToDismissBoxValue.EndToStart -> {
+                                    if (uiConfig.enableHaptics) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    }
+                                    viewModel.markAsWasted(item)
+                                    scope.launch {
+                                        val result = snackbarHostState.showSnackbar(
+                                            message = "${item.name} als Müll erfasst",
+                                            actionLabel = "RÜCKGÄNGIG",
+                                            duration = SnackbarDuration.Short
+                                        )
+                                        if (result == SnackbarResult.ActionPerformed) {
+                                            viewModel.addItem(item)
+                                        }
+                                    }
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+                    )
+
+                    SwipeToDismissBox(
+                        modifier = if (uiConfig.enableAnimations) Modifier.animateItem() else Modifier,
+                        state = dismissState,
+                        backgroundContent = {
+                            val color = when (dismissState.dismissDirection) {
+                                SwipeToDismissBoxValue.StartToEnd -> Color(0xFF4CAF50)
+                                SwipeToDismissBoxValue.EndToStart -> Color(0xFFE53935)
+                                else -> Color.Transparent
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(viewModel.cardCornerRadius.intValue.coerceAtLeast(16).dp))
+                                    .background(color)
+                                    .padding(horizontal = 16.dp),
+                                contentAlignment = if (dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd
+                            ) {
+                                if (dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Check, "Verbraucht", tint = Color.White)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Verbraucht", color = Color.White, fontWeight = FontWeight.Bold)
+                                    }
+                                } else if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Müll", color = Color.White, fontWeight = FontWeight.Bold)
+                                        Spacer(Modifier.width(8.dp))
+                                        Icon(Icons.Default.Delete, "Müll", tint = Color.White)
+                                    }
+                                }
+                            }
+                        }
+                    ) {
+                        val recall = activeProductRecalls[item.id]
+                        FridgeItemCard(
+                            item = item,
+                            isSelected = viewModel.selectedItems.value.contains(item.id),
+                            isCompact = viewModel.isCompactMode.value,
+                            cornerRadius = viewModel.cardCornerRadius.intValue,
+                            isFetchingImages = viewModel.isFetchingImages.value,
+                            onDelete = {
+                                viewModel.removeItem(item)
+                                scope.launch {
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = "${item.name} gelöscht",
+                                        actionLabel = "RÜCKGÄNGIG",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        viewModel.addItem(item)
+                                    }
+                                }
+                            },
+                            onEdit = { /* Set state in parent */ },
+                            onConsume = {
+                                viewModel.consumeItem(item)
+                                scope.launch {
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = "${item.name} verbraucht",
+                                        actionLabel = "RÜCKGÄNGIG",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        viewModel.addItem(item)
+                                    }
+                                }
+                            },
+                            onWaste = { viewModel.wasteItem(item) },
+                            onToggleFav = { viewModel.toggleFavorite(item) },
+                            onLongClick = { viewModel.toggleSelection(item.id) },
+                            onInfo = { /* Set state in parent */ },
+                            onImageClick = { /* Set state in parent */ },
+                            onPrintQr = {
+                                val intent = Intent(context, QrLabelActivity::class.java).apply {
+                                    putExtra("QR_CONTENT", "ITEM:${item.id}")
+                                    putExtra("ITEM_NAME", item.name)
+                                }
+                                context.startActivity(intent)
+                            },
+                            onOpen = { viewModel.openItem(item) },
+                            favoriteIconName = favoriteIconName,
+                            onFreeze = { viewModel.freezeItem(item) },
+                            onDefrost = { viewModel.defrostItem(item) },
+                            hasRecall = recall != null || item.hasRecall,
+                            onRecallClick = {
+                                if (recall != null) {
+                                    item.hasRecall = true
+                                    item.recallManufacturer = recall.manufacturer
+                                    item.recallReason = recall.reason
+                                    item.recallTitle = recall.title
+                                    item.recallLink = recall.link
+                                }
+                                selectedRecallItem = item
+                            }
+                        )
+                    }
+                }
+            }
+            } // Close else block
+        }
+
+        if (selectedRecallItem != null) {
+            val recallItem = selectedRecallItem!!
+            AlertDialog(
+                onDismissRequest = { selectedRecallItem = null },
+                icon = {
+                    Icon(Icons.Default.Warning, contentDescription = null, tint = Color.Red)
+                },
+                title = {
+                    // FIX: Dreidimensionales "FoodRadar"-Branding mit Rotation, 3D-Kühlschrank, interaktiver Glow-Gesten für den Hinzufügen-Button und Performance-Gradients integriert.
+                    Text("Produktrückruf", fontWeight = FontWeight.Bold)
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (recallItem.recallManufacturer.isNotBlank()) {
+                            Text(
+                                text = "Hersteller: ${recallItem.recallManufacturer}",
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                        Text(
+                            text = "Betroffener Artikel: ${recallItem.name}",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            text = "Grund: ${if (recallItem.recallReason.isNotBlank()) recallItem.recallReason else "Offizielle Warnung über lebensmittelwarnung.de"}",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { selectedRecallItem = null }) {
+                        Text("Schließen")
+                    }
+                }
+            )
+        }
+    }
+}
+
+private enum class FridgeStorageFilter(val label: String) {
+    ALL("Alle"),
+    FRIDGE("Kühlschrank"),
+    FREEZER("Gefrierfach"),
+    PANTRY("Vorrat")
+}

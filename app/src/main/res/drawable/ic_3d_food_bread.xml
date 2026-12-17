@@ -1,0 +1,33 @@
+<!-- FIX: Produktbilder auf freigestellte 3D-Darstellungen mit plastischem Schattenwurf umgestellt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- 3D Schattenwurf -->
+    <path
+        android:fillColor="#26000000"
+        android:pathData="M24,42 C12,42 9,46 24,47 C39,46 36,42 24,42 Z" />
+    <!-- 3D Brotlaib -->
+    <path
+        android:pathData="M12,28 C12,18 20,15 24,15 C28,15 36,18 36,28 C36,36 32,41 24,41 C16,41 12,36 12,28 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="24"
+                android:centerY="22"
+                android:gradientRadius="18">
+                <item android:color="#FFFBBF24" android:offset="0" />
+                <item android:color="#FFD97706" android:offset="0.6" />
+                <item android:color="#FF92400E" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Brotkrusten-Einschnitte -->
+    <path
+        android:strokeColor="#FF78350F"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M18,24 C20,22 22,23 23,25 M24,20 C26,18 28,19 29,22 M29,26 C31,24 33,25 34,28" />
+</vector>

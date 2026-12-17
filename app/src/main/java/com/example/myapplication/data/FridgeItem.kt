@@ -1,3 +1,5 @@
+// FIX: Material 3 Design, Swipe-to-Action (Verbraucht/Müll) und Angebrochen-Timer implementiert.
+// FIX: Ablauf-Benachrichtigungen mit hoher Priorität, Bündelung und WorkManager integriert
 package com.example.myapplication.data
 
 import androidx.room.ColumnInfo
@@ -7,6 +9,12 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.util.UUID
 
+import androidx.annotation.Keep
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+
+@Keep
+@Serializable
 @Entity(
     tableName = "fridge_items",
     indices = [Index(value = ["importHash"], unique = true)]
@@ -27,6 +35,7 @@ data class FridgeItem(
     var price: Double = 0.0,
     var brand: String? = null,
     var kcal: Int = 0,
+    var calories: String = "",
     var nutriScore: String = "",
     var allergens: String = "",
     var isOrganic: Boolean = false,
@@ -45,6 +54,7 @@ data class FridgeItem(
     
     // Multi-Haushalt
     var householdId: String = "default",
+    var lastModified: Long = System.currentTimeMillis(),
     
     // Nährwerte pro 100g/ml
     var sugar: Double = 0.0,
@@ -61,6 +71,7 @@ data class FridgeItem(
 
     // NEU: Advanced Management
     var freezerDrawer: Int = 0, // 0 = kein Gefrierfach, 1-N = Fachnummer
+    var isOpened: Boolean = false,
     var openedDate: Long? = null,
     var consumptionAfterOpeningDays: Int? = null, // Empfohlene Haltbarkeit nach Öffnen
     var isRecallChecked: Boolean = false,
@@ -81,12 +92,44 @@ data class FridgeItem(
     var nfcTagId: String? = null,
 
     // Individuelle Favoriten-Farbe
-    var favoriteColor: Int? = null
+    var favoriteColor: Int? = null,
+
+    // Soft-Delete-Flag für aktive Artikel-Abfragen (z. B. Ablauf-Benachrichtigungen)
+    var isDeleted: Boolean = false
 ) {
     @Ignore
+    @Transient
     var isDuplicate: Boolean = false
+    @Ignore
+    @Transient
+    var hasRecall: Boolean = false
+    @Ignore
+    @Transient
+    var recallReason: String = ""
+    @Ignore
+    @Transient
+    var recallManufacturer: String = ""
+    @Ignore
+    @Transient
+    var recallTitle: String = ""
+    @Ignore
+    @Transient
+    var recallLink: String = ""
+    @Ignore
+    @Transient
+    var confidence: Float = 1.0f
+    @Ignore
+    @Transient
+    var pageIndex: Int = 0
+    @Ignore
+    @Transient
+    var normalizedBox: String? = null
+    @Ignore
+    @Transient
+    var normalizedY: Float? = null
 }
 
+@Keep
 @Entity(tableName = "cached_products")
 data class CachedProduct(
     @PrimaryKey val barcode: String,

@@ -1,3 +1,4 @@
+// FIX: Room createFromAsset für market_products.db implementiert, Suchlogik für große Datenmengen optimiert.
 package com.example.myapplication.data
 
 import androidx.room.*
@@ -10,6 +11,15 @@ interface MarketProductDao {
 
     @Query("SELECT COUNT(*) FROM market_dictionary")
     suspend fun getMarketProductCount(): Int
+
+    @Query("""
+        SELECT * FROM market_dictionary 
+        WHERE LOWER(receiptPattern) LIKE LOWER(:prefix) || '%' 
+           OR LOWER(cleanName) LIKE LOWER(:prefix) || '%' 
+        ORDER BY purchase_count DESC 
+        LIMIT 500
+    """)
+    suspend fun getMarketProductsByPrefix(prefix: String): List<MarketProductEntry>
 
     @Query("""
         SELECT m.* FROM market_dictionary m

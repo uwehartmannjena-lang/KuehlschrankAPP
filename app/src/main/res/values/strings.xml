@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FrischeRadar</string>
-    <string name="app_subtitle">Kühlschrank, Vorrat &amp; MHD Tracker</string>
+    <!-- FIX: App-Branding auf "FoodRadar" aktualisiert und UI-Icons modernisiert. -->
+    <string name="app_name">FoodRadar</string>
+    <string name="app_subtitle">Vorrat &amp; Frische Tracker</string>
     <string name="vorrat">Vorrat</string>
     <string name="einkaufsliste">Einkaufsliste</string>
     <string name="statistik">Statistik</string>
@@ -25,4 +26,8 @@
     <string name="oel">Öl</string>
     <string name="apfel">Apfel</string>
     <string name="saft">Saft</string>
+    <string name="shortcut_scan_short">Kassenbon scannen</string>
+    <string name="shortcut_scan_long">Kassenbon scannen und importieren</string>
+    <string name="shortcut_shopping_short">Einkaufsliste</string>
+    <string name="shortcut_shopping_long">Einkaufsliste öffnen</string>
 </resources>

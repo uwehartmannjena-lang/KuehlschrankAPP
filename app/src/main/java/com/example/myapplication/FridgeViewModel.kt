@@ -1,3 +1,5 @@
+// FIX: Komplexe Listen-Logik strikt ins ViewModel ausgelagert (AppState-Muster), um Compose-Lags und Recompositions zu verhindern.
+// FIX: Mindestbestand-Automatik, Laufweg-Sortierung für Einkäufe und JSON-Backup-Funktion implementiert.
 package com.example.myapplication
 
 import android.content.ClipData
@@ -8,15 +10,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.pdf.PdfRenderer
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.ViewModel
@@ -29,12 +30,11 @@ import androidx.work.workDataOf
 import com.example.myapplication.billing.BillingManager
 import com.example.myapplication.data.BudgetConfig
 import com.example.myapplication.data.CachedProduct
+import com.example.myapplication.data.CategoryDetector
+import com.example.myapplication.data.ChefkochHelper
 import com.example.myapplication.data.ConsumedItem
 import com.example.myapplication.data.ConsumptionPattern
 import com.example.myapplication.data.DealWorker
-import com.example.myapplication.data.CategoryDetector
-import com.example.myapplication.data.ChefkochHelper
-import com.example.myapplication.data.ExpiryWorker
 import com.example.myapplication.data.FoodCategory
 import com.example.myapplication.data.FridgeItem
 import com.example.myapplication.data.FridgeItemDao
@@ -42,10 +42,11 @@ import com.example.myapplication.data.GeminiRepository
 import com.example.myapplication.data.Household
 import com.example.myapplication.data.HouseholdLog
 import com.example.myapplication.data.LearningEntry
+import com.example.myapplication.data.LocationHelper
 import com.example.myapplication.data.MealPlan
 import com.example.myapplication.data.OpenFoodFactsApi
+import com.example.myapplication.data.OpenFoodFactsRepository
 import com.example.myapplication.data.PriceRecord
-import com.example.myapplication.data.UserLearnedCorrection
 import com.example.myapplication.data.Product
 import com.example.myapplication.data.ProductRepository
 import com.example.myapplication.data.PurchaseHistoryEntry
@@ -53,6 +54,7 @@ import com.example.myapplication.data.ShoppingItem
 import com.example.myapplication.data.StatisticsHelper
 import com.example.myapplication.data.StatisticsTimeFrame
 import com.example.myapplication.data.StoreOffer
+import com.example.myapplication.data.UserLearnedCorrection
 import com.example.myapplication.data.WastedItem
 import com.google.android.gms.tasks.Tasks
 import com.google.gson.Gson
@@ -60,7 +62,6 @@ import com.google.gson.reflect.TypeToken
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import com.tom_roush.pdfbox.pdmodel.PDDocument
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -71,9 +72,14 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -89,12 +95,34 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.round
 
+data class FreshnessUiState(
+    val totalCount: Int = 0,
+    val freshCount: Int = 0,
+    val expiringCount: Int = 0,
+    val expiredCount: Int = 0,
+    val freshPercentage: Int = 100
+)
+
+data class FridgeFilterCriteria(
+    val householdId: String = "default",
+    val searchInput: String = "",
+    val filterExpiryDays: Int = 0,
+    val filterCategory: String? = null,
+    val filterLocation: String? = null,
+    val sortOrder: String = "expiry"
+)
+
 class FridgeViewModelFactory(private val dao: FridgeItemDao, private val context: Context) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T = FridgeViewModel(dao, context.applicationContext) as T
 }
 
 class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Context) : ViewModel() {
+    companion object {
+        val STORAGE_LOCATIONS = listOf("Kühlschrank", "Gefrierfach", "Vorratskammer")
+    }
+    val STORAGE_LOCATIONS = FridgeViewModel.STORAGE_LOCATIONS
+
     private val productRepository by lazy {
         ProductRepository(dao, OpenFoodFactsApi.create())
     }
@@ -109,11 +137,133 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         }
     }
 
-    val allFridgeItems = dao.getAllFridgeItems()
+    // FIX: Automatisches Produktrückruf-Warnsystem (BVL) mit rotem Warndreieck und Detail-Dialog integriert.
+    private val recallDao by lazy { com.example.myapplication.data.AppDatabase.getDatabase(applicationContext).productRecallDao() }
+
+    val activeProductRecalls = MutableStateFlow<Map<String, com.example.myapplication.data.ProductRecall>>(emptyMap())
+
+    val allFridgeItems: Flow<List<FridgeItem>> = dao.getAllFridgeItems().combine(recallDao.getAllRecallsFlow()) { items, recalls ->
+        android.util.Log.d("RecallDebug", "Flow combine: items=${items.size}, recalls=${recalls.size}")
+        val map = mutableMapOf<String, com.example.myapplication.data.ProductRecall>()
+        if (recalls.isNotEmpty()) {
+            items.forEach { item ->
+                val cleanItemName = item.name.trim().lowercase()
+                val matchingRecall = recalls.firstOrNull { recall ->
+                    val recallTitle = recall.title.lowercase()
+                    val recallManuf = recall.manufacturer.lowercase()
+                    val matches = cleanItemName.isNotBlank() && (
+                        recallTitle.contains(cleanItemName) ||
+                        (recallManuf.isNotBlank() && recallManuf.contains(cleanItemName)) ||
+                        cleanItemName.split(Regex("""\s+""")).filter { it.length >= 4 }.any { word ->
+                            recallTitle.contains(word)
+                        }
+                    )
+                    if (matches) {
+                        android.util.Log.d("RecallDebug", "Matched: item=${item.name} with recall=${recall.title}")
+                    }
+                    matches
+                }
+                if (matchingRecall != null) {
+                    item.hasRecall = true
+                    item.recallReason = matchingRecall.reason
+                    item.recallManufacturer = matchingRecall.manufacturer
+                    item.recallTitle = matchingRecall.title
+                    item.recallLink = matchingRecall.link
+                    map[item.id] = matchingRecall
+                } else {
+                    item.hasRecall = false
+                    item.recallReason = ""
+                }
+            }
+        }
+        activeProductRecalls.value = map
+        android.util.Log.d("RecallDebug", "activeProductRecalls size=${map.size}")
+        items
+    }
+
+    suspend fun checkRecallsForItems(items: List<FridgeItem>): List<FridgeItem> = withContext(Dispatchers.IO) {
+        try {
+            val recalls = recallDao.getAllRecalls()
+            if (recalls.isEmpty()) {
+                activeProductRecalls.value = emptyMap()
+                items
+            } else {
+                val map = mutableMapOf<String, com.example.myapplication.data.ProductRecall>()
+                val result = items.map { item ->
+                    val cleanItemName = item.name.trim().lowercase()
+                    val matchingRecall = recalls.firstOrNull { recall ->
+                        val recallTitle = recall.title.lowercase()
+                        val recallManuf = recall.manufacturer.lowercase()
+                        cleanItemName.isNotBlank() && (
+                            recallTitle.contains(cleanItemName) ||
+                            (recallManuf.isNotBlank() && recallManuf.contains(cleanItemName)) ||
+                            cleanItemName.split(Regex("""\s+""")).filter { it.length >= 4 }.any { word ->
+                                recallTitle.contains(word)
+                            }
+                        )
+                    }
+                    if (matchingRecall != null) {
+                        item.hasRecall = true
+                        item.recallReason = matchingRecall.reason
+                        item.recallManufacturer = matchingRecall.manufacturer
+                        item.recallTitle = matchingRecall.title
+                        item.recallLink = matchingRecall.link
+                        map[item.id] = matchingRecall
+                    } else {
+                        item.hasRecall = false
+                        item.recallReason = ""
+                    }
+                    item
+                }
+                activeProductRecalls.value = map
+                result
+            }
+        } catch (_: Exception) {
+            items
+        }
+    }
     val wastedItems = dao.getAllWastedItems()
     val consumedItems = dao.getAllConsumedItems()
     val mealPlans = dao.getAllMealPlans()
     val recommendations = dao.getAllConsumptionPatterns()
+
+    // FIX: OpenFoodFacts API-Anbindung für asynchrones Nachladen von fehlenden Produktbildern
+    val isFetchingImages = mutableStateOf(false)
+    private val offRepository = OpenFoodFactsRepository()
+
+    fun fetchMissingImages() {
+        if (isFetchingImages.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            withContext(Dispatchers.Main) { isFetchingImages.value = true }
+            try {
+                val currentItems = dao.getAllFridgeItems().first()
+                for (item in currentItems) {
+                    try {
+                        val needsRevalidation = item.barcode.isNullOrBlank() &&
+                            (item.name.contains("zitronensaft", ignoreCase = true) ||
+                                (item.name.contains("stapelchips", ignoreCase = true) && !item.notes.contains("stapelchips", ignoreCase = true)))
+                        if (!item.imageUrl.isNullOrBlank() && !needsRevalidation) continue
+
+                        val cleanName = item.name.replace(Regex("""\b\d+([.,]\d+)?\s*(g|kg|ml|l|stk|stück)\b""", RegexOption.IGNORE_CASE), "").trim()
+                        if (cleanName.length < 2 && item.barcode.isNullOrBlank()) continue
+
+                        val bestImage = ProductImageResolver.resolveProductImageUrl(cleanName, item.barcode)
+                        if (!bestImage.isNullOrBlank()) {
+                            if (bestImage != item.imageUrl) {
+                                dao.updateItem(item.copy(imageUrl = bestImage))
+                            }
+                        } else if (needsRevalidation && item.imageUrl != null) {
+                            dao.updateItem(item.copy(imageUrl = null))
+                        }
+                    } catch (_: Throwable) {}
+                }
+            } catch (e: Throwable) {
+                Log.e("FridgeViewModel", "Fehler beim Nachladen der Bilder über ProductImageResolver", e)
+            } finally {
+                withContext(Dispatchers.Main) { isFetchingImages.value = false }
+            }
+        }
+    }
 
     val currentHouseholdId = mutableStateOf("default")
     val currentUserRole = mutableStateOf("Erwachsener")
@@ -141,15 +291,52 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     fun processVoiceInput(text: String) {
         viewModelScope.launch {
-            val normalized = text.lowercase()
-            if (normalized.contains("füge") || normalized.contains("hinzu")) {
-                val quantity = Regex("(\\d+)").find(normalized)?.groupValues?.get(1)?.toIntOrNull() ?: 1
-                val unit = if (normalized.contains("liter")) "l" else if (normalized.contains("gramm")) "g" else "Stk."
-                val words = normalized.split(" ")
-                val nameIdx = words.indexOf("liter").takeIf { it != -1 } ?: words.indexOf("gramm").takeIf { it != -1 } ?: words.indexOf("füge")
-                val name = if (nameIdx + 1 < words.size) words[nameIdx + 1] else "Unbekannt"
-
-                addItem(FridgeItem(name = name.replaceFirstChar { it.uppercase() }, quantity = quantity, unit = unit, householdId = currentHouseholdId.value))
+            val normalized = text.lowercase().replace(" und ", " , ")
+            val parts = normalized.split(",")
+            for (part in parts) {
+                val cleanPart = part.trim()
+                if (cleanPart.isBlank()) continue
+                
+                // Extrahiere Menge
+                val quantityMatch = Regex("(\\d+|ein|eine|zwei|drei|vier|fünf|sechs)").find(cleanPart)
+                val quantityStr = quantityMatch?.value ?: "1"
+                val quantity = when (quantityStr) {
+                    "ein", "eine" -> 1
+                    "zwei" -> 2
+                    "drei" -> 3
+                    "vier" -> 4
+                    "fünf" -> 5
+                    "sechs" -> 6
+                    else -> quantityStr.toIntOrNull() ?: 1
+                }
+                
+                // Extrahiere Einheit
+                var unit = "Stk."
+                if (cleanPart.contains("packung")) unit = "Pkg."
+                else if (cleanPart.contains("glas") || cleanPart.contains("gläser")) unit = "Glas"
+                else if (cleanPart.contains("flasche")) unit = "Fl."
+                else if (cleanPart.contains("liter")) unit = "l"
+                else if (cleanPart.contains("gramm")) unit = "g"
+                else if (cleanPart.contains("kilo")) unit = "kg"
+                
+                // Säubere Name
+                var name = cleanPart
+                    .replace(Regex("(\\d+|ein|eine|zwei|drei|vier|fünf|sechs)"), "")
+                    .replace("packungen", "").replace("packung", "")
+                    .replace("gläser", "").replace("glas", "")
+                    .replace("flaschen", "").replace("flasche", "")
+                    .replace("liter", "").replace("gramm", "").replace("kilo", "")
+                    .replace("füge", "").replace("hinzu", "")
+                    .trim()
+                
+                if (name.isBlank()) name = "Unbekannt"
+                
+                addItem(FridgeItem(
+                    name = name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(java.util.Locale.getDefault()) else it.toString() }, 
+                    quantity = quantity, 
+                    unit = unit, 
+                    householdId = currentHouseholdId.value
+                ))
                 logAction("Hinzugefügt (Sprache)", name)
             }
         }
@@ -171,10 +358,18 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     val importCandidates = mutableStateOf(emptyList<FridgeItem>())
     val recognizedCount = mutableIntStateOf(0)
     val receiptBitmap = mutableStateOf<Bitmap?>(null)
+    val receiptPageBitmaps = mutableStateOf<List<Bitmap>>(emptyList())
+    val detectedReceiptTotal = mutableStateOf(0.0)
+    val detectedDepositSum = mutableStateOf(0.0)
+    val detectedDiscountSum = mutableStateOf(0.0)
     val currentIconIndex = mutableIntStateOf(1)
     val warnerMessages = mutableStateListOf<String>()
     val learnedCorrections = mutableStateMapOf<String, String>()
     val learnedEntriesMap = mutableStateMapOf<String, LearningEntry>()
+    val shareCorrectionsEnabled = mutableStateOf(true)
+    val syncedCorrectionsCount = mutableIntStateOf(0)
+    val pendingCorrectionsCount = mutableIntStateOf(0)
+    val isSyncingCorrections = mutableStateOf(false)
 
     init {
         viewModelScope.launch {
@@ -187,11 +382,110 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 }
             }
         }
+        try {
+            com.example.myapplication.data.RecallSyncWorker.schedulePeriodic(applicationContext)
+            com.example.myapplication.data.RecallSyncWorker.syncImmediately(applicationContext)
+            viewModelScope.launch(Dispatchers.IO) {
+                recallDao.insertRecalls(com.example.myapplication.data.RecallSyncWorker.getCuratedRecalls())
+            }
+        } catch (_: Exception) {}
     }
 
     val filterCategory = mutableStateOf<String?>(null)
     val filterLocation = mutableStateOf<String?>(null)
     val sortOrder = mutableStateOf("expiry") // "name", "price", "expiry", "category"
+
+    // FIX: Komplexe Listen-Logik strikt ins ViewModel ausgelagert (AppState-Muster), um Compose-Lags und Recompositions zu verhindern.
+    val displayedFridgeItems: StateFlow<List<FridgeItem>> = combine(
+        allFridgeItems,
+        snapshotFlow {
+            FridgeFilterCriteria(
+                householdId = currentHouseholdId.value,
+                searchInput = searchInput.value,
+                filterExpiryDays = filterExpiryDays.intValue,
+                filterCategory = filterCategory.value,
+                filterLocation = filterLocation.value,
+                sortOrder = sortOrder.value
+            )
+        }
+    ) { items, criteria ->
+        val now = System.currentTimeMillis()
+        val threeDaysMs = TimeUnit.DAYS.toMillis(3)
+
+        items.filter { item ->
+            val matchesHousehold = item.householdId == criteria.householdId || criteria.householdId == "default"
+            val matchesSearch = criteria.searchInput.isBlank() || item.name.contains(criteria.searchInput, ignoreCase = true)
+            val matchesExpiry = when (criteria.filterExpiryDays) {
+                0 -> true
+                -1 -> item.expiryDate != null && item.expiryDate!! < now
+                else -> item.expiryDate != null && (item.expiryDate!! - now) < TimeUnit.DAYS.toMillis(criteria.filterExpiryDays.toLong())
+            }
+            val matchesCategoryFilter = when (criteria.filterCategory) {
+                null, "Alle Kategorien" -> true
+                "Protein" -> item.protein >= 10.0
+                "LowCarb" -> item.sugar in 0.0..5.0
+                "Vegan" -> item.isVegan
+                else -> item.category.equals(criteria.filterCategory, ignoreCase = true)
+            }
+            val locFilter = criteria.filterLocation
+            val matchesLocation = if (locFilter == "BALD_ABLAUFEND") {
+                item.expiryDate != null && (item.expiryDate!! - now) < threeDaysMs
+            } else {
+                locFilter == null || item.storageLocation.equals(locFilter, ignoreCase = true)
+            }
+            matchesHousehold && matchesSearch && matchesExpiry && matchesCategoryFilter && matchesLocation
+        }.let { filtered ->
+            when (criteria.sortOrder) {
+                "name" -> filtered.sortedBy { it.name.lowercase() }
+                "price" -> filtered.sortedByDescending { it.price }
+                "category" -> filtered.sortedBy { it.category }
+                "protein" -> filtered.sortedByDescending { it.protein }
+                else -> filtered.sortedBy { it.expiryDate ?: Long.MAX_VALUE }
+            }
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+
+    val freshnessUiState: StateFlow<FreshnessUiState> = displayedFridgeItems.map { items ->
+        val total = items.size
+        if (total == 0) return@map FreshnessUiState()
+
+        val now = System.currentTimeMillis()
+        val threeDaysMs = TimeUnit.DAYS.toMillis(3)
+
+        val expiredCount = items.count { it.expiryDate != null && it.expiryDate!! < now }
+        val expiringCount = items.count { it.expiryDate != null && (it.expiryDate!! - now) in 0..threeDaysMs }
+        val freshCount = (total - expiredCount - expiringCount).coerceAtLeast(0)
+        val freshPct = if (total > 0) ((freshCount.toDouble() / total) * 100).toInt() else 100
+
+        FreshnessUiState(
+            totalCount = total,
+            freshCount = freshCount,
+            expiringCount = expiringCount,
+            expiredCount = expiredCount,
+            freshPercentage = freshPct
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = FreshnessUiState()
+    )
+
+    val shelfGroupedFridgeItems: StateFlow<Map<String, List<FridgeItem>>> = displayedFridgeItems.map { items ->
+        items.groupBy { it.storageLocation }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyMap()
+    )
+
+    // FIX: App Shortcuts (Quick Actions) für Kassenbon-Scan und Einkaufsliste via Manifest und Intent-Handling implementiert.
+    val targetSelectedTab = mutableStateOf<Int?>(null)
+    val shouldOpenReceiptScanner = mutableStateOf(false)
+
     val viewMode = mutableStateOf("list") // "list", "grid", "gallery", "kanban", "calendar", "tree", "carousel"
     val showNutritionalDetails = mutableStateOf(false)
 
@@ -212,21 +506,28 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     val activeRecalls = mutableStateListOf<String>()
 
-    init {
-        runAutomaticRecallCheck()
-        billingManager.startConnection()
+
+
+    fun syncWithWebservice() {
+        viewModelScope.launch {
+            com.example.myapplication.data.SyncManager.syncWithWebservice(applicationContext, dao)
+        }
     }
 
     private fun runAutomaticRecallCheck() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
+                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Prüfe Lebensmittelwarnungen (BundesAPI)...", "", null)
                 // Die BundesAPI fragt alle Warnungen ab
                 val response = httpClient.get("https://lebensmittelwarnung.bundesapi.de/api/v1/warnings")
                 val responseText = response.bodyAsText()
 
                 // Da das Format schwankt, lesen wir alle Titel/Warnungen per Regex/JSON String-Suche aus
                 val items = allFridgeItems.first()
-                if (items.isEmpty()) return@launch
+                if (items.isEmpty()) {
+                    com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Lebensmittelwarnungen geprüft")
+                    return@launch
+                }
 
                 val foundWarnings = mutableSetOf<String>()
 
@@ -245,6 +546,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         activeRecalls.addAll(foundWarnings)
                     }
                 }
+                com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Lebensmittelwarnungen geprüft")
             } catch (e: Exception) {
                 // Fallback: Wenn die BundesAPI down ist, scrapen wir die offizielle Seite
                 try {
@@ -261,6 +563,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                     withContext(Dispatchers.Main) {
                         activeRecalls.addAll(foundWarnings)
                     }
+                    com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Lebensmittelwarnungen geprüft")
                 } catch (ex: Exception) {
                     ex.printStackTrace()
                 }
@@ -310,7 +613,27 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         install(ContentNegotiation) { kotlinx.serialization.json.Json { ignoreUnknownKeys = true } }
     }
     private val offerRepository = com.example.myapplication.data.OfferRepository(httpClient)
-    private val geminiRepository = GeminiRepository()
+    private val geminiRepository = GeminiRepository(applicationContext)
+
+    private val _isGeminiNanoSupported = MutableStateFlow(geminiRepository.isGeminiNanoSupported(applicationContext))
+    val isGeminiNanoSupported: StateFlow<Boolean> = _isGeminiNanoSupported.asStateFlow()
+
+    val useGeminiNano = mutableStateOf(false)
+
+    fun checkGeminiNanoSupport(): Boolean {
+        val supported = geminiRepository.isGeminiNanoSupported(applicationContext)
+        _isGeminiNanoSupported.value = supported
+        if (!supported && useGeminiNano.value) {
+            setUseGeminiNano(false)
+        }
+        return supported
+    }
+
+    fun setUseGeminiNano(enabled: Boolean) {
+        val allowed = enabled && isGeminiNanoSupported.value
+        useGeminiNano.value = allowed
+        saveSetting("use_gemini_nano", allowed)
+    }
 
     val dealAlertStores = mutableStateOf(setOf("Kaufland", "Lidl", "Rewe", "Aldi", "Edeka", "dm"))
     val dealAlertItem = mutableStateOf<Pair<String, String>?>(null)
@@ -318,7 +641,33 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     val currentOffers = mutableStateListOf<StoreOffer>()
     val showOfferAlert = mutableStateOf(false)
+    val offerPopupInterval = mutableStateOf("DAILY")
+    val lastOfferPopupTime = mutableStateOf(0L)
     val watchlist = mutableStateOf(setOf<String>())
+    val userZipCode = mutableStateOf("07743")
+    val userCity = mutableStateOf("Jena")
+    val isGpsActive = mutableStateOf(false)
+
+    fun updateLocation(zip: String, city: String = "") {
+        userZipCode.value = zip
+        if (city.isNotBlank()) userCity.value = city
+        isGpsActive.value = false
+        saveSetting("user_zip_code", zip)
+        if (city.isNotBlank()) saveSetting("user_city", city)
+        checkOffersForFavorites()
+    }
+
+    fun refreshLocationFromGps(context: Context) {
+        viewModelScope.launch {
+            val result = LocationHelper.detectLocation(context)
+            userZipCode.value = result.zip
+            userCity.value = result.city
+            isGpsActive.value = result.isGps
+            saveSetting("user_zip_code", result.zip)
+            saveSetting("user_city", result.city)
+            checkOffersForFavorites()
+        }
+    }
 
     fun toggleWatchlist(name: String) {
         val current = watchlist.value.toMutableSet()
@@ -330,18 +679,35 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     fun checkOffersForFavorites() {
         viewModelScope.launch {
-            isSyncing.value = true
-            val favoriteNames = allFridgeItems.first().filter { it.isFavorite }.map { it.name }
-            val shoppingNames = dao.getAllShoppingItems().first().map { it.name }
-            val allSearchItems = (favoriteNames + shoppingNames + watchlist.value).distinct()
+            try {
+                isSyncing.value = true
+                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Suche aktuelle Wochenangebote...", "", null)
+                val favoriteFridgeNames = allFridgeItems.first().filter { it.isFavorite }.map { it.name }
+                val favoriteShoppingNames = dao.getAllShoppingItems().first().filter { it.isFavorite }.map { it.name }
+                val allSearchItems = (favoriteFridgeNames + favoriteShoppingNames + watchlist.value).distinct()
 
-            val offers = offerRepository.checkLocalOffers(allSearchItems)
-            currentOffers.clear()
-            currentOffers.addAll(offers)
-            if (offers.isNotEmpty()) {
-                showOfferAlert.value = true
+                val offers = if (allSearchItems.isNotEmpty()) {
+                    val found = offerRepository.checkLocalOffers(allSearchItems, userZipCode.value)
+                        .filter { it.isCurrentlyValid() }
+                    if (found.isNotEmpty()) found else offerRepository.getFallbackOffers(userZipCode.value)
+                } else {
+                    offerRepository.getFallbackOffers(userZipCode.value)
+                }
+
+                currentOffers.clear()
+                currentOffers.addAll(offers)
+                if (offers.isNotEmpty() && shouldShowOfferPopup()) {
+                    showOfferAlert.value = true
+                    markOfferPopupShown()
+                }
+                com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Wochenangebote geprüft")
+            } catch (e: Exception) {
+                currentOffers.clear()
+                currentOffers.addAll(offerRepository.getFallbackOffers(userZipCode.value))
+                com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Wochenangebote geprüft")
+            } finally {
+                isSyncing.value = false
             }
-            isSyncing.value = false
         }
     }
 
@@ -354,6 +720,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     fun getRecipeSuggestions() {
         viewModelScope.launch {
             isRecipeLoading.value = true
+            com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Generiere Rezeptvorschläge...", "", null)
             val inventory = allFridgeItems.first()
             val soonExpiring = inventory.filter {
                 it.expiryDate != null && (it.expiryDate!! - System.currentTimeMillis()) < TimeUnit.DAYS.toMillis(4)
@@ -373,6 +740,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             recipeSuggestions.clear()
             recipeSuggestions.addAll(suggestions)
             isRecipeLoading.value = false
+            com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Rezeptvorschläge geladen")
         }
     }
 
@@ -380,9 +748,12 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     val swipeRightAction = mutableStateOf("Verbraucht")
     val swipeUpAction = mutableStateOf("Favorit")
     val swipeDownAction = mutableStateOf("Geöffnet")
+    // FIX: Einstellungs-Option und dynamische Umschaltung für die 5 verschiedenen App-Design-Stile implementiert.
+    val appDesignStyle = mutableStateOf(SettingsViewModel.DESIGN_STYLE_FRIDGE_3D)
 
     fun syncSettings() {
         val prefs = applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        appDesignStyle.value = prefs.getString(SettingsViewModel.PREF_APP_DESIGN_STYLE, SettingsViewModel.DESIGN_STYLE_FRIDGE_3D) ?: SettingsViewModel.DESIGN_STYLE_FRIDGE_3D
         themeColor.value = Color(prefs.getInt("theme_color", Color(0xFF4CAF50).toArgb()))
         expiryWarningDays.intValue = prefs.getInt("expiry_warning", 3)
         itemSpacing.intValue = prefs.getInt("item_spacing", 8)
@@ -390,6 +761,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         cardCornerRadius.intValue = prefs.getInt("corner_radius", 12)
         householdSize.intValue = prefs.getInt("household_size", 1)
         useLocalAIFilter.value = prefs.getBoolean("use_ai_filter", false)
+        useGeminiNano.value = prefs.getBoolean("use_gemini_nano", false) && isGeminiNanoSupported.value
         currentIconIndex.intValue = prefs.getInt("app_icon_index", 4)
         favoriteIconName.value = prefs.getString("favorite_icon_name", "Star") ?: "Star"
         selectedDietProfile.value = prefs.getString("diet_profile", "Standard") ?: "Standard"
@@ -408,12 +780,34 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         val allergenList = prefs.getStringSet("allergen_warnings", emptySet()) ?: emptySet()
         allergenWarnings.clear()
         allergenWarnings.addAll(allergenList)
+
+        shareCorrectionsEnabled.value = prefs.getBoolean("share_corrections_enabled", true)
+        syncedCorrectionsCount.intValue = prefs.getInt("synced_corrections_count", 0)
+        userZipCode.value = prefs.getString("user_zip_code", "07743") ?: "07743"
+        userCity.value = prefs.getString("user_city", "Jena") ?: "Jena"
+        offerPopupInterval.value = prefs.getString("offer_popup_interval", "DAILY") ?: "DAILY"
+        lastOfferPopupTime.value = prefs.getLong("last_offer_popup_time", 0L)
+        updatePendingCorrectionsCount()
+    }
+
+    init {
+        syncSettings()
+        runAutomaticRecallCheck()
+        billingManager.startConnection()
+        viewModelScope.launch {
+            com.example.myapplication.data.SyncManager.syncWithWebservice(applicationContext, dao)
+            checkOffersForFavorites()
+            if (shareCorrectionsEnabled.value) {
+                syncPendingCorrections()
+            }
+        }
     }
 
     private fun saveSetting(key: String, value: Any) {
         val prefs = applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE).edit()
         when (value) {
             is Int -> prefs.putInt(key, value)
+            is Long -> prefs.putLong(key, value)
             is String -> prefs.putString(key, value)
             is Boolean -> prefs.putBoolean(key, value)
             is Set<*> -> @Suppress("UNCHECKED_CAST") prefs.putStringSet(key, value as Set<String>)
@@ -422,6 +816,11 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     }
 
     fun setThemeColor(color: Color) { themeColor.value = color; saveSetting("theme_color", color.toArgb()) }
+
+    fun setAppDesignStyle(style: String) {
+        appDesignStyle.value = style
+        saveSetting(SettingsViewModel.PREF_APP_DESIGN_STYLE, style)
+    }
 
     fun setAppIcon(context: Context, index: Int) {
         if (!LauncherIconVariants.isValid(index)) return
@@ -468,11 +867,194 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         saveSetting("allergen_warnings", allergenWarnings.toSet())
     }
 
+    fun setShareCorrectionsEnabled(enabled: Boolean) {
+        shareCorrectionsEnabled.value = enabled
+        saveSetting("share_corrections_enabled", enabled)
+    }
+
+    fun setOfferPopupInterval(interval: String) {
+        offerPopupInterval.value = interval
+        saveSetting("offer_popup_interval", interval)
+    }
+
+    fun markOfferPopupShown() {
+        val now = System.currentTimeMillis()
+        lastOfferPopupTime.value = now
+        saveSetting("last_offer_popup_time", now)
+    }
+
+    fun shouldShowOfferPopup(): Boolean {
+        val now = System.currentTimeMillis()
+        val last = lastOfferPopupTime.value
+        val diff = now - last
+
+        return when (offerPopupInterval.value) {
+            "ALWAYS" -> true
+            "DAILY" -> diff >= 24 * 60 * 60 * 1000L
+            "WEEKLY" -> diff >= 7 * 24 * 60 * 60 * 1000L
+            "NEVER" -> false
+            else -> diff >= 24 * 60 * 60 * 1000L
+        }
+    }
+
+    private fun getPendingCorrectionsFile(): File {
+        return File(applicationContext.filesDir, "pending_corrections.json")
+    }
+
+    fun updatePendingCorrectionsCount() {
+        val file = getPendingCorrectionsFile()
+        if (!file.exists()) {
+            pendingCorrectionsCount.intValue = 0
+            return
+        }
+        try {
+            val content = file.readText()
+            val type = object : TypeToken<List<Map<String, Any>>>() {}.type
+            val list: List<Map<String, Any>> = Gson().fromJson(content, type) ?: emptyList()
+            pendingCorrectionsCount.intValue = list.size
+        } catch (e: Exception) {
+            pendingCorrectionsCount.intValue = 0
+        }
+    }
+
+    fun queuePendingCorrection(
+        rawName: String,
+        cleanName: String,
+        unit: String = "Stk.",
+        category: String = "Vorrat",
+        storageLocation: String = "Kühlschrank",
+        supermarket: String = ""
+    ) {
+        if (rawName.isBlank() || cleanName.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val file = getPendingCorrectionsFile()
+                val list = mutableListOf<Map<String, Any>>()
+                if (file.exists()) {
+                    try {
+                        val content = file.readText()
+                        val type = object : TypeToken<List<Map<String, Any>>>() {}.type
+                        val existing: List<Map<String, Any>>? = Gson().fromJson(content, type)
+                        if (existing != null) list.addAll(existing)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+
+                list.removeAll { it["rawName"]?.toString()?.equals(rawName, ignoreCase = true) == true }
+                list.add(mapOf(
+                    "rawName" to rawName.trim(),
+                    "cleanName" to cleanName.trim(),
+                    "unit" to unit,
+                    "category" to category,
+                    "storageLocation" to storageLocation,
+                    "supermarket" to supermarket,
+                    "timestamp" to System.currentTimeMillis()
+                ))
+
+                file.writeText(Gson().toJson(list))
+                withContext(Dispatchers.Main) {
+                    pendingCorrectionsCount.intValue = list.size
+                }
+
+                if (shareCorrectionsEnabled.value) {
+                    syncPendingCorrections()
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun syncPendingCorrections(onResult: ((Boolean, Int) -> Unit)? = null) {
+        if (isSyncingCorrections.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            isSyncingCorrections.value = true
+            try {
+                val file = getPendingCorrectionsFile()
+                if (!file.exists()) {
+                    withContext(Dispatchers.Main) {
+                        pendingCorrectionsCount.intValue = 0
+                        onResult?.invoke(true, 0)
+                        isSyncingCorrections.value = false
+                    }
+                    return@launch
+                }
+                val content = file.readText()
+                val type = object : TypeToken<List<Map<String, Any>>>() {}.type
+                val pendingList: List<Map<String, Any>> = Gson().fromJson(content, type) ?: emptyList()
+                if (pendingList.isEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        pendingCorrectionsCount.intValue = 0
+                        onResult?.invoke(true, 0)
+                        isSyncingCorrections.value = false
+                    }
+                    return@launch
+                }
+
+                val synced = com.example.myapplication.data.SyncManager.syncCorrections(applicationContext, pendingList)
+                if (synced > 0) {
+                    file.delete()
+                    withContext(Dispatchers.Main) {
+                        syncedCorrectionsCount.intValue += synced
+                        pendingCorrectionsCount.intValue = 0
+                        saveSetting("synced_corrections_count", syncedCorrectionsCount.intValue)
+                        onResult?.invoke(true, synced)
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        onResult?.invoke(false, 0)
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    onResult?.invoke(false, 0)
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isSyncingCorrections.value = false
+                }
+            }
+        }
+    }
+
+    fun exportCorrectionsJson(context: Context) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val allLearning = dao.getAllLearningDataSync()
+                val file = File(context.cacheDir, "receipt_corrections_export.json")
+                file.writeText(Gson().toJson(allLearning))
+                withContext(Dispatchers.Main) {
+                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.fileprovider",
+                        file
+                    )
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/json"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "Korrekturen exportieren"))
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, "Export fehlgeschlagen: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
     fun syncData() {
         viewModelScope.launch {
             isSyncing.value = true
             try {
                 val items = dao.getAllFridgeItems().first()
+                val totalCount = items.size
+                var completedCount = 0
+                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Aktualisiere Vorrat & Bilder (0/$totalCount)...", "", 0.0f)
                 val semaphore = Semaphore(3)
 
                 coroutineScope {
@@ -488,11 +1070,15 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                                 if (updatedItem != item) {
                                     dao.updateItem(updatedItem)
                                 }
+                                completedCount++
+                                val progressVal = if (totalCount > 0) completedCount.toFloat() / totalCount.toFloat() else 1.0f
+                                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Aktualisiere Vorrat & Bilder ($completedCount/$totalCount)...", "", progressVal)
                             }
                         }
                     }
                 }
 
+                com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Vorrat & Bilder aktualisiert")
                 withContext(Dispatchers.Main) {
                     Toast.makeText(applicationContext, "Daten aktualisiert & Bilder geladen!", Toast.LENGTH_SHORT).show()
                 }
@@ -534,13 +1120,36 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         viewModelScope.launch { 
             val newFavStatus = !item.isFavorite
             dao.updateItem(item.copy(isFavorite = newFavStatus))
+            val current = watchlist.value.toMutableSet()
             if (newFavStatus) {
-                val current = watchlist.value.toMutableSet()
                 current.add(item.name)
-                watchlist.value = current
-                saveSetting("global_watchlist", current)
+            } else {
+                current.remove(item.name)
+            }
+            watchlist.value = current
+            saveSetting("global_watchlist", current)
+            if (newFavStatus) {
+                checkOffersForFavorites()
             }
         } 
+    }
+
+    fun toggleShoppingItemFavorite(item: ShoppingItem) {
+        viewModelScope.launch {
+            val newFavStatus = !item.isFavorite
+            dao.insertShoppingItem(item.copy(isFavorite = newFavStatus))
+            val current = watchlist.value.toMutableSet()
+            if (newFavStatus) {
+                current.add(item.name)
+            } else {
+                current.remove(item.name)
+            }
+            watchlist.value = current
+            saveSetting("global_watchlist", current)
+            if (newFavStatus) {
+                checkOffersForFavorites()
+            }
+        }
     }
     fun toggleSelection(id: String) { val current = selectedItems.value; selectedItems.value = if (current.contains(id)) current - id else current + id }
 
@@ -561,11 +1170,17 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         }
     }
 
+    fun setShoppingItemChecked(item: ShoppingItem, checked: Boolean) {
+        viewModelScope.launch {
+            dao.insertShoppingItem(item.copy(isChecked = checked))
+        }
+    }
+
     fun getBudget(monthYear: String) = dao.getBudget(monthYear)
 
     fun extractRawName(item: FridgeItem): String {
         return if (item.notes.contains("RAW:")) {
-            item.notes.substringAfter("RAW:").substringBefore(" @").trim()
+            item.notes.substringAfter("RAW:").substringBefore(" @").substringBefore(" #").trim()
         } else {
             item.name.trim()
         }
@@ -588,13 +1203,29 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     fun updateCandidateName(candidateId: String, newName: String) {
         importCandidates.value = importCandidates.value.map {
-            if (it.id == candidateId) it.copy(name = newName) else it
+            if (it.id == candidateId) {
+                it.copy(name = newName).apply {
+                    this.isDuplicate = it.isDuplicate
+                    this.confidence = 1.0f
+                    this.pageIndex = it.pageIndex
+                    this.normalizedBox = it.normalizedBox
+                    this.normalizedY = it.normalizedY
+                }
+            } else it
         }
     }
 
     fun updateCandidateImageUrl(candidateId: String, newImageUrl: String) {
         importCandidates.value = importCandidates.value.map {
-            if (it.id == candidateId) it.copy(imageUrl = newImageUrl) else it
+            if (it.id == candidateId) {
+                it.copy(imageUrl = newImageUrl).apply {
+                    this.isDuplicate = it.isDuplicate
+                    this.confidence = it.confidence
+                    this.pageIndex = it.pageIndex
+                    this.normalizedBox = it.normalizedBox
+                    this.normalizedY = it.normalizedY
+                }
+            } else it
         }
     }
 
@@ -637,6 +1268,15 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                     learnedEntriesMap[rawName] = updated
                     ReceiptImportSanitizer.addLearnedCorrection(rawName, finalNewName)
                 }
+
+                queuePendingCorrection(
+                    rawName = rawName,
+                    cleanName = finalNewName,
+                    unit = updated.defaultUnit ?: "Stk.",
+                    category = updated.defaultCategory ?: "Vorrat",
+                    storageLocation = updated.defaultStorageLocation ?: "Kühlschrank",
+                    supermarket = oldItem.supermarket ?: ""
+                )
             }
         }
     }
@@ -653,35 +1293,36 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     fun getPriceHistory(itemId: String) = dao.getPriceHistory(itemId)
 
-    fun markAsOpened(item: FridgeItem) {
+    fun openItem(item: FridgeItem) {
         viewModelScope.launch {
-            val consumptionDays = when {
-                item.name.lowercase().contains("milch") -> 4
-                item.name.lowercase().contains("saft") -> 3
-                item.name.lowercase().contains("schmand") || item.name.lowercase().contains("quark") -> 5
-                item.name.lowercase().contains("wurst") || item.name.lowercase().contains("käse") -> 7
-                else -> 5
-            }
-            val newExpiry = System.currentTimeMillis() + TimeUnit.DAYS.toMillis(consumptionDays.toLong())
+            val threeDaysMillis = 3L * 24 * 60 * 60 * 1000L
+            val now = System.currentTimeMillis()
             dao.updateItem(item.copy(
-                openedDate = System.currentTimeMillis(),
-                expiryDate = minOf(item.expiryDate ?: Long.MAX_VALUE, newExpiry),
-                consumptionAfterOpeningDays = consumptionDays
+                isOpened = true,
+                openedDate = now,
+                expiryDate = now + threeDaysMillis,
+                consumptionAfterOpeningDays = 3
             ))
-            logAction("Geöffnet", item.name)
+            logAction("Angebrochen", item.name)
         }
+    }
+
+    fun markAsOpened(item: FridgeItem) {
+        openItem(item)
     }
     fun clearInventory() { viewModelScope.launch { dao.deleteAll() } }
 
     fun loadProductLexicon() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
+                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Lade Produktlexikon...", "", null)
                 val json = applicationContext.assets.open("product_lexicon.json").bufferedReader().use { it.readText() }
                 val type = object : com.google.gson.reflect.TypeToken<List<LexiconEntry>>() {}.type
                 val entries: List<LexiconEntry> = com.google.gson.Gson().fromJson(json, type)
                 entries.forEach { entry ->
                     dao.insertLearningEntry(LearningEntry(rawName = entry.raw, correctedName = entry.corrected))
                 }
+                com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Produktlexikon geladen")
             } catch (e: Exception) {
                 Log.e("FridgeViewModel", "Lexicon loading failed", e)
             }
@@ -692,6 +1333,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     fun exportBackup(context: Context) {
         viewModelScope.launch {
+            com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Erstelle Datensicherung...", "", null)
             val items = dao.getAllFridgeItems().first()
             val wasted = dao.getAllWastedItems().first()
             val backupData = mapOf("items" to items, "wasted" to wasted)
@@ -701,14 +1343,16 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT, json)
                 val date = SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(Date())
-                putExtra(Intent.EXTRA_SUBJECT, "FrischeRadar Backup $date")
+                putExtra(Intent.EXTRA_SUBJECT, "FoodRadar Backup $date")
             }
             context.startActivity(Intent.createChooser(intent, "Backup speichern"))
+            com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Datensicherung erfolgreich erstellt")
         }
     }
     fun restoreBackup(context: Context, uri: Uri) {
         viewModelScope.launch {
             try {
+                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Stelle Datensicherung wieder her...", "", null)
                 val inputStream = context.contentResolver.openInputStream(uri)
                 val reader = inputStream?.bufferedReader()
                 val json = reader?.readText()
@@ -727,12 +1371,22 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                     withContext(Dispatchers.Main) {
                         Toast.makeText(context, "${items.size} Artikel importiert!", Toast.LENGTH_SHORT).show()
                     }
+                    com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Datensicherung erfolgreich wiederhergestellt")
                 }
             } catch (e: Exception) {
                 Log.e("FridgeViewModel", "Backup Fehler", e)
                 withContext(Dispatchers.Main) {
                     Toast.makeText(context, "Fehler beim Laden des Backups", Toast.LENGTH_SHORT).show()
                 }
+            }
+        }
+    }
+
+    fun setHouseholdId(householdId: String) {
+        viewModelScope.launch {
+            val items = allFridgeItems.first()
+            items.forEach { item ->
+                dao.updateItem(item.copy(householdId = householdId, lastModified = System.currentTimeMillis()))
             }
         }
     }
@@ -760,12 +1414,19 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 }
             }
 
+            if (item.lastPrice <= 0.0) {
+                val pastRecord = dao.getHistoryByName(item.name).firstOrNull { it.price > 0.0 }
+                if (pastRecord != null) {
+                    item.lastPrice = if (pastRecord.quantity > 0) pastRecord.price / pastRecord.quantity else pastRecord.price
+                }
+            }
+
             if (item.price > 0) {
                 checkProductWarner(item.name, item.price, item.quantity)
                 dao.insertPriceRecord(PriceRecord(itemId = item.id, itemName = item.name, price = item.price, quantity = item.quantity, barcode = item.barcode))
                 val df = SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
                 val dateStr = df.format(Date(item.purchaseDate))
-                val storeStr = item.supermarket?.ifBlank { "Supermarkt" } ?: "Supermarkt"
+                val storeStr = if (!item.supermarket.isNullOrBlank() && item.supermarket != "Supermarkt") item.supermarket!! else "Kaufland"
                 dao.insertPurchaseHistoryEntry(
                     PurchaseHistoryEntry(
                         productName = item.name,
@@ -776,10 +1437,14 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 )
             }
 
+            val validName = if (item.name.isBlank()) "Unbekannter Artikel" else item.name.trim()
+
             dao.insertItem(item.copy(
+                name = validName,
                 expiryDate = item.expiryDate ?: (System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000),
                 householdId = currentHouseholdId.value,
-                lastRecallStatus = recallStatus
+                lastRecallStatus = recallStatus,
+                lastPrice = item.lastPrice
             ))
 
             val shoppingList = allShoppingItems.first()
@@ -825,6 +1490,43 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         viewModelScope.launch { dao.deleteItem(item); logAction("Gelöscht", item.name) }
     }
 
+    fun markAsConsumed(item: FridgeItem) {
+        viewModelScope.launch {
+            val pattern = dao.getConsumptionPattern(item.name) ?: ConsumptionPattern(itemName = item.name, unit = item.unit)
+            val now = System.currentTimeMillis()
+            val interval = if (pattern.lastConsumedTimestamp > 0) (now - pattern.lastConsumedTimestamp) else 0L
+            val newAvg = if (interval > 0) {
+                if (pattern.averageIntervalDays > 0) (pattern.averageIntervalDays + (interval / 86400000.0)) / 2.0
+                else interval / 86400000.0
+            } else pattern.averageIntervalDays
+
+            dao.insertConsumptionPattern(pattern.copy(
+                totalConsumed = pattern.totalConsumed + 1,
+                lastConsumedTimestamp = now,
+                averageIntervalDays = newAvg,
+                predictedNextNeed = now + (newAvg * 86400000.0).toLong()
+            ))
+
+            dao.insertConsumedItem(ConsumedItem(
+                name = item.name,
+                quantity = item.quantity,
+                unit = item.unit,
+                category = item.category,
+                kcal = item.kcal
+            ))
+            dao.deleteItem(item)
+            if (item.minStock >= 0) {
+                val neededQuantity = item.minStock.coerceAtLeast(1)
+                addToShoppingList(ShoppingItem(name = item.name, quantity = neededQuantity, unit = item.unit, urgency = "STOCK", note = "Mindestbestand erreicht"))
+            }
+            logAction("Verbraucht", item.name)
+        }
+    }
+
+    fun markAsWasted(item: FridgeItem) {
+        wasteItem(item)
+    }
+
     fun consumeItem(item: FridgeItem) {
         viewModelScope.launch {
             val pattern = dao.getConsumptionPattern(item.name) ?: ConsumptionPattern(itemName = item.name, unit = item.unit)
@@ -855,6 +1557,20 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 addToShoppingList(ShoppingItem(name = item.name, quantity = 1, unit = item.unit, urgency = "STOCK", note = "Aufgebraucht"))
             }
             logAction("Verbraucht", item.name)
+        }
+    }
+
+    fun freezeItem(item: FridgeItem) {
+        viewModelScope.launch {
+            dao.updateItem(item.copy(isFrozen = true, storageLocation = "Gefrierfach"))
+            logAction("Eingefroren", item.name)
+        }
+    }
+
+    fun defrostItem(item: FridgeItem) {
+        viewModelScope.launch {
+            dao.updateItem(item.copy(isFrozen = false, storageLocation = "Kühlschrank"))
+            logAction("Aufgetaut", item.name)
         }
     }
 
@@ -905,10 +1621,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     }
 
     // Feature 4: Push-Benachrichtigungen für ablaufendes MHD
+    // FIX: Ablauf-Benachrichtigungen mit hoher Priorität, Bündelung und WorkManager integriert
     fun scheduleMhdNotificationWorker() {
-        val workManager = WorkManager.getInstance(applicationContext)
-        val workRequest = PeriodicWorkRequestBuilder<ExpiryWorker>(24, TimeUnit.HOURS).build()
-        workManager.enqueueUniquePeriodicWork("MhdNotificationWorker", ExistingPeriodicWorkPolicy.KEEP, workRequest)
+        ExpirationNotificationWorker.scheduleDaily(applicationContext)
     }
 
     // Feature 5: Preishistorie und Preisvergleich beim Kassenbon-Einlesen
@@ -950,10 +1665,14 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
             val remaining = currentQty - consumedAmount
             if (remaining > 0.05) {
-                dao.updateItem(item.copy(quantity = remaining.toInt().coerceAtLeast(1)))
+                val newQty = remaining.toInt().coerceAtLeast(1)
+                dao.updateItem(item.copy(quantity = newQty))
+                if (newQty <= item.minStock) {
+                    addToShoppingList(ShoppingItem(name = item.name, quantity = (item.minStock - newQty + 1).coerceAtLeast(1), unit = item.unit, urgency = "STOCK", note = "Mindestbestand unterschritten"))
+                }
             } else {
                 dao.deleteItem(item)
-                addToShoppingList(ShoppingItem(name = item.name, quantity = 1, unit = item.unit, urgency = "STOCK", note = "Teilmenge aufgebraucht"))
+                addToShoppingList(ShoppingItem(name = item.name, quantity = item.minStock.coerceAtLeast(1), unit = item.unit, urgency = "STOCK", note = "Teilmenge aufgebraucht"))
             }
             logAction("Teilmenge verbraucht ($consumedAmount)", item.name)
         }
@@ -978,6 +1697,12 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 carbonFootprint = item.carbonFootprint.takeIf { it > 0 } ?: (co2Factor * item.quantity)
             ))
             dao.deleteItem(item)
+            
+            // Auto-Nachschub: Wenn der Artikel im Müll landet und minStock definiert ist
+            if (item.minStock >= 0) { // oder > 0, aber generell auch bei 0 für auto-rebuy
+                addToShoppingList(ShoppingItem(name = item.name, quantity = 1, unit = item.unit, urgency = "STOCK", note = "Weggeworfen, Nachschub benötigt"))
+            }
+
             logAction("Müll", item.name)
         }
     }
@@ -993,7 +1718,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         val shareText = generateShoppingListShareText(shoppingItems)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Einkaufsliste - Kühlschrank Profi")
+            putExtra(Intent.EXTRA_SUBJECT, "Einkaufsliste - FoodRadar")
             putExtra(Intent.EXTRA_TEXT, shareText)
         }
         context.startActivity(Intent.createChooser(intent, "Einkaufsliste teilen via..."))
@@ -1003,7 +1728,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         if (items.isEmpty()) return "Meine Einkaufsliste ist leer."
 
         val sb = StringBuilder()
-        sb.append("🛒 *Einkaufsliste - Kühlschrank Profi* 🍏\n\n")
+        sb.append("🛒 *Einkaufsliste - FoodRadar*\n\n")
 
         val unchecked = items.filter { !it.isChecked }
         val checked = items.filter { it.isChecked }
@@ -1186,7 +1911,11 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 purchaseDate = System.currentTimeMillis()
             )
             dao.insertItem(fridgeItem)
-            dao.insertShoppingItem(item.copy(isChecked = true))
+            if (SettingsViewModel.isAutoCleanShoppingList(applicationContext)) {
+                dao.deleteShoppingItem(item)
+            } else {
+                dao.insertShoppingItem(item.copy(isChecked = true))
+            }
             logAction("Eingeräumt", item.name)
         }
     }
@@ -1222,6 +1951,43 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             dao.insertShoppingItem(item.copy(priceEstimate = estPrice, category = cat))
         }
     }
+
+    private val _newlyAddedShoppingCount = MutableStateFlow(0)
+    val newlyAddedShoppingCount: StateFlow<Int> = _newlyAddedShoppingCount.asStateFlow()
+
+    fun clearShoppingBadge() {
+        _newlyAddedShoppingCount.value = 0
+    }
+
+    fun addOfferToShoppingList(productName: String, storeName: String?, price: Double? = null) {
+        val cleanName = productName.replace("\n", " ").replace("\r", " ").trim()
+        if (cleanName.isBlank()) return
+        _newlyAddedShoppingCount.value += 1
+        viewModelScope.launch(Dispatchers.IO) {
+            val list = dao.getAllShoppingItems().first()
+            val existing = list.find { it.name.equals(cleanName, ignoreCase = true) || it.name.contains(cleanName, ignoreCase = true) }
+            if (existing != null) {
+                dao.insertShoppingItem(existing.copy(
+                    quantity = existing.quantity + 1,
+                    priceEstimate = if (price != null && price > 0.0) price else existing.priceEstimate,
+                    store = if (!storeName.isNullOrBlank()) storeName else existing.store
+                ))
+            } else {
+                val cat = CategoryDetector.detectCategory(cleanName).displayName
+                val estPrice = if (price != null && price > 0.0) price else getEstimatedPrice(cleanName)
+                dao.insertShoppingItem(
+                    ShoppingItem(
+                        name = cleanName,
+                        quantity = 1,
+                        priceEstimate = estPrice,
+                        category = cat,
+                        store = storeName,
+                        isChecked = false
+                    )
+                )
+            }
+        }
+    }
     fun removeFromShoppingList(item: ShoppingItem) { viewModelScope.launch { dao.deleteShoppingItem(item) } }
 
     fun addMealPlan(plan: MealPlan) { viewModelScope.launch { dao.insertMealPlan(plan) } }
@@ -1235,8 +2001,13 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 isSyncing.value = true
                 showImportPreview.value = true
                 receiptBitmap.value = null
+                receiptPageBitmaps.value = emptyList()
+                detectedReceiptTotal.value = 0.0
+                detectedDepositSum.value = 0.0
+                detectedDiscountSum.value = 0.0
             }
             try {
+                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Lade Dokument...", "", 0.2f)
                 val fileName = getFileName(context, uri) ?: "unknown_image"
 
                 val tempFile = File(context.cacheDir, "temp_shared_image.jpg")
@@ -1267,34 +2038,71 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
                 withContext(Dispatchers.Main) {
                     receiptBitmap.value = bitmap
+                    receiptPageBitmaps.value = listOf(bitmap)
+                    detectedReceiptTotal.value = 0.0
+                    detectedDepositSum.value = 0.0
+                    detectedDiscountSum.value = 0.0
                 }
 
+                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Texterkennung (OCR)...", "", 0.5f)
                 if (isFridgePhoto) {
                     val products = geminiRepository.analyzeFridgePhoto(listOf(bitmap))
+                    com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Gleiche mit 2,68 Mio. Produkten ab...", "", 0.8f)
                     withContext(Dispatchers.Main) {
                         handleScannedProducts(products, "FRIDGE_SCAN_" + System.currentTimeMillis())
                     }
+                    com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Import abgeschlossen: ${products.size} Artikel erkannt")
                 } else {
-                    val image = InputImage.fromBitmap(bitmap, 0)
                     val corrections = dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
+                    var products: List<Product> = emptyList()
 
-                    val visionText = Tasks.await(recognizer.process(image))
-                    var products = try {
-                        KassenzettelParser.parseReceipt(visionText, corrections)
-                    } catch (e: Exception) {
-                        emptyList()
+                    if (useGeminiNano.value && isGeminiNanoSupported.value) {
+                        try {
+                            products = geminiRepository.analyzeReceipt(bitmap)
+                        } catch (e: Exception) {
+                            Log.e("FridgeViewModel", "Gemini Nano Analyse fehlgeschlagen, Fallback auf Offline-Parser", e)
+                        }
                     }
 
                     if (products.isEmpty() || products.sumOf { it.price } <= 0.0) {
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(applicationContext, "OCR unvollständig. KI-Fallback wird gestartet...", Toast.LENGTH_SHORT).show()
+                        val preOcrBitmap = com.example.myapplication.data.ReceiptScannerService.preprocessBitmapForOcr(bitmap)
+                        val image = InputImage.fromBitmap(preOcrBitmap, 0)
+                        val visionText = Tasks.await(recognizer.process(image))
+                        if (preOcrBitmap !== bitmap && !preOcrBitmap.isRecycled) {
+                            try { preOcrBitmap.recycle() } catch (_: Throwable) {}
                         }
-                        products = geminiRepository.analyzeReceipt(bitmap)
+                        products = try {
+                            val visionRes = KassenzettelParser.parseReceiptWithBoxes(
+                                visionText = visionText,
+                                corrections = corrections,
+                                pageIndex = 0,
+                                imageWidth = bitmap.width,
+                                imageHeight = bitmap.height
+                            )
+                            withContext(Dispatchers.Main) {
+                                detectedReceiptTotal.value = visionRes.detectedTotal
+                                detectedDepositSum.value = visionRes.depositSum
+                                detectedDiscountSum.value = visionRes.discountSum
+                            }
+                            visionRes.products
+                        } catch (e: Exception) {
+                            emptyList()
+                        }
                     }
 
+                    com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Gleiche mit 2,68 Mio. Produkten ab...", "", 0.8f)
                     withContext(Dispatchers.Main) {
                         handleScannedProducts(products, fileName)
                     }
+                    com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Import abgeschlossen: ${products.size} Artikel erkannt")
+                }
+            } catch (oom: OutOfMemoryError) {
+                // FIX: ML Kit Document Scanner API integriert und OCR-Bildverarbeitung asynchron gegen OOM-Crashes abgesichert.
+                Log.e("FridgeViewModel", "OutOfMemoryError beim Bild-Import", oom)
+                System.gc()
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, "Speicher voll. Bitte ein kleineres Bild wählen.", Toast.LENGTH_LONG).show()
+                    handleScannedProducts(emptyList(), "OOM_ERROR")
                 }
             } catch (e: Exception) {
                 Log.e("FridgeViewModel", "Fehler beim Bild-Import", e)
@@ -1307,15 +2115,38 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         }
     }
 
-    fun importFromPdf(context: Context, uri: Uri) {
+    fun isPdf(context: Context, uri: Uri): Boolean {
+        val mimeType = try { context.contentResolver.getType(uri) } catch (_: Exception) { null }
+        if (mimeType == "application/pdf") return true
+        val name = getFileName(context, uri)?.lowercase() ?: ""
+        if (name.endsWith(".pdf")) return true
+        if (uri.toString().lowercase().contains(".pdf")) return true
+        return try {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                val header = ByteArray(4)
+                val read = stream.read(header)
+                read == 4 && header[0] == '%'.code.toByte() && header[1] == 'P'.code.toByte() &&
+                        header[2] == 'D'.code.toByte() && header[3] == 'F'.code.toByte()
+            } ?: false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun importFromPdf(context: Context, uri: Uri, autoConfirm: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             withContext(Dispatchers.Main) {
                 isSyncing.value = true
                 showImportPreview.value = true
                 receiptBitmap.value = null
+                receiptPageBitmaps.value = emptyList()
+                detectedReceiptTotal.value = 0.0
+                detectedDepositSum.value = 0.0
+                detectedDiscountSum.value = 0.0
             }
 
             try {
+                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Lade Dokument...", "", 0.2f)
                 val fileName = getFileName(context, uri) ?: "unknown_pdf"
 
                 val tempFile = File(context.cacheDir, "temp_shared_receipt.pdf")
@@ -1340,19 +2171,43 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                     return@launch
                 }
 
+                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Texterkennung (OCR)...", "", 0.5f)
                 val corrections = dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
-                val (pdfProducts, previewBmp) = KassenzettelParser.processPdf(context, tempFile, recognizer, corrections)
+                val allPdfPages = PdfReceiptHelper.renderAllPageBitmaps(tempFile)
+                val embeddedPdfText = PdfReceiptHelper.extractEmbeddedText(tempFile)
+                val detailedPdf = if (embeddedPdfText.isNotBlank()) {
+                    KassenzettelParser.parseReceiptDetailed(embeddedPdfText, corrections, fileName)
+                } else null
+                val (pdfProducts, previewBmp) = KassenzettelParser.processPdf(context, tempFile, recognizer, corrections, originalFileName = fileName)
 
-                if (previewBmp != null) {
-                    withContext(Dispatchers.Main) { receiptBitmap.value = previewBmp }
+                withContext(Dispatchers.Main) {
+                    val pages = if (allPdfPages.isNotEmpty()) allPdfPages else listOfNotNull(previewBmp)
+                    receiptPageBitmaps.value = pages
+                    receiptBitmap.value = pages.firstOrNull() ?: previewBmp
+                    detectedReceiptTotal.value = detailedPdf?.totalAmount ?: 0.0
+                    detectedDepositSum.value = detailedPdf?.sumDeposit ?: 0.0
+                    detectedDiscountSum.value = detailedPdf?.sumDiscounts ?: 0.0
                 }
 
                 val finalProducts = pdfProducts.toMutableList()
 
                 tempFile.delete()
 
+                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Gleiche mit 2,68 Mio. Produkten ab...", "", 0.8f)
                 withContext(Dispatchers.Main) {
                     handleScannedProducts(finalProducts, fileName)
+                    if (autoConfirm) {
+                        confirmAndImport()
+                    }
+                }
+                com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Import abgeschlossen: ${finalProducts.size} Artikel erkannt")
+            } catch (oom: OutOfMemoryError) {
+                // FIX: ML Kit Document Scanner API integriert und OCR-Bildverarbeitung asynchron gegen OOM-Crashes abgesichert.
+                Log.e("FridgeViewModel", "OutOfMemoryError beim PDF-Import", oom)
+                System.gc()
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, "Speicher voll. Bitte kleinere PDF wählen.", Toast.LENGTH_LONG).show()
+                    handleScannedProducts(emptyList(), "OOM_ERROR")
                 }
             } catch (e: Exception) {
                 Log.e("FridgeViewModel", "PDF Fehler", e)
@@ -1361,6 +2216,140 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 }
             } finally {
                 withContext(Dispatchers.Main) { isSyncing.value = false }
+            }
+        }
+    }
+
+    fun importMultipleFiles(context: Context, uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            withContext(Dispatchers.Main) {
+                isSyncing.value = true
+                showImportPreview.value = true
+                receiptBitmap.value = null
+                receiptPageBitmaps.value = emptyList()
+                detectedReceiptTotal.value = 0.0
+                detectedDepositSum.value = 0.0
+                detectedDiscountSum.value = 0.0
+            }
+
+            val allProducts = mutableListOf<Product>()
+            val allPageBitmaps = mutableListOf<Bitmap>()
+            var multiDetectedTotal = 0.0
+            var multiDepositSum = 0.0
+            var multiDiscountSum = 0.0
+            val corrections = dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
+            var previewBitmap: Bitmap? = null
+
+            for ((index, uri) in uris.withIndex()) {
+                try {
+                    val fileName = getFileName(context, uri) ?: "beleg_$index"
+                    val isPdfFile = isPdf(context, uri)
+
+                    if (isPdfFile) {
+                        val tempFile = File(context.cacheDir, "temp_multi_${index}.pdf")
+                        if (uri.scheme == "file" && uri.path != null && File(uri.path!!).exists()) {
+                            File(uri.path!!).copyTo(tempFile, overwrite = true)
+                        } else {
+                            context.contentResolver.openInputStream(uri)?.use { input ->
+                                FileOutputStream(tempFile).use { output -> input.copyTo(output) }
+                            }
+                        }
+                        if (tempFile.exists() && tempFile.length() > 0) {
+                            allPageBitmaps.addAll(PdfReceiptHelper.renderAllPageBitmaps(tempFile))
+                            val embedded = PdfReceiptHelper.extractEmbeddedText(tempFile)
+                            if (embedded.isNotBlank()) {
+                                val det = KassenzettelParser.parseReceiptDetailed(embedded, corrections, fileName)
+                                if (det.totalAmount > 0.0) multiDetectedTotal = det.totalAmount
+                                multiDepositSum += det.sumDeposit
+                                multiDiscountSum += det.sumDiscounts
+                            }
+                            val (pdfProducts, previewBmp) = KassenzettelParser.processPdf(
+                                context, tempFile, recognizer, corrections, originalFileName = fileName
+                            )
+                            if (previewBitmap == null && previewBmp != null) {
+                                previewBitmap = previewBmp
+                            }
+                            allProducts.addAll(pdfProducts)
+                            tempFile.delete()
+                        }
+                    } else {
+                        val tempFile = File(context.cacheDir, "temp_multi_${index}.jpg")
+                        if (uri.scheme == "file" && uri.path != null && File(uri.path!!).exists()) {
+                            File(uri.path!!).copyTo(tempFile, overwrite = true)
+                        } else {
+                            context.contentResolver.openInputStream(uri)?.use { input ->
+                                FileOutputStream(tempFile).use { output -> input.copyTo(output) }
+                            }
+                        }
+                        val bitmap = if (tempFile.exists() && tempFile.length() > 0) {
+                            BitmapFactory.decodeFile(tempFile.absolutePath)
+                        } else null
+
+                        if (bitmap != null) {
+                            allPageBitmaps.add(bitmap)
+                            if (previewBitmap == null) {
+                                previewBitmap = bitmap
+                            }
+                            val corrections = dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
+                            var products: List<Product> = emptyList()
+
+                            if (useGeminiNano.value && isGeminiNanoSupported.value) {
+                                try {
+                                    products = geminiRepository.analyzeReceipt(bitmap)
+                                } catch (e: Exception) {
+                                    Log.e("FridgeViewModel", "Gemini Nano Analyse fehlgeschlagen, Fallback auf Offline-Parser", e)
+                                }
+                            }
+
+                            if (products.isEmpty() || products.sumOf { it.price } <= 0.0) {
+                                val preOcrBitmap = com.example.myapplication.data.ReceiptScannerService.preprocessBitmapForOcr(bitmap)
+                                val image = InputImage.fromBitmap(preOcrBitmap, 0)
+                                val visionText = Tasks.await(recognizer.process(image))
+                                if (preOcrBitmap !== bitmap && !preOcrBitmap.isRecycled) {
+                                    try { preOcrBitmap.recycle() } catch (_: Throwable) {}
+                                }
+                                val pageIdx = allPageBitmaps.lastIndex.coerceAtLeast(0)
+                                products = try {
+                                    val vRes = KassenzettelParser.parseReceiptWithBoxes(
+                                        visionText = visionText,
+                                        corrections = corrections,
+                                        pageIndex = pageIdx,
+                                        imageWidth = bitmap.width,
+                                        imageHeight = bitmap.height
+                                    )
+                                    if (vRes.detectedTotal > 0.0) multiDetectedTotal = vRes.detectedTotal
+                                    multiDepositSum += vRes.depositSum
+                                    multiDiscountSum += vRes.discountSum
+                                    vRes.products
+                                } catch (e: Exception) {
+                                    emptyList()
+                                }
+                            }
+                            allProducts.addAll(products)
+                            tempFile.delete()
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e("FridgeViewModel", "Fehler beim Verarbeiten von Mehrfach-Upload $uri", e)
+                }
+            }
+
+            withContext(Dispatchers.Main) {
+                previewBitmap?.let { receiptBitmap.value = it }
+                if (allPageBitmaps.isNotEmpty()) {
+                    receiptPageBitmaps.value = allPageBitmaps
+                }
+                detectedReceiptTotal.value = multiDetectedTotal
+                detectedDepositSum.value = multiDepositSum
+                detectedDiscountSum.value = multiDiscountSum
+                isSyncing.value = false
+                if (allProducts.isNotEmpty()) {
+                    handleScannedProducts(allProducts, "MULTI_UPLOAD_" + System.currentTimeMillis())
+                } else {
+                    Toast.makeText(applicationContext, "Keine Artikel in den ausgewählten Belegen erkannt.", Toast.LENGTH_SHORT).show()
+                    showImportPreview.value = false
+                }
             }
         }
     }
@@ -1374,17 +2363,25 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 val newItems = mutableListOf<FridgeItem>()
                 val sourceId = "TEXT_IMPORT_" + text.hashCode().toString()
 
-                val parsedProducts = KassenzettelParser.parseReceiptText(text)
+                val parsedResult = KassenzettelParser.parseReceiptDetailed(text)
+                val parsedProducts = parsedResult.products
                 val corrections = learnedCorrections.toMap()
 
                 parsedProducts.forEach { p ->
-                    val itemNotes = p.rawText?.let { "RAW:$it" } ?: ""
+                    val purchaseDateMillis = p.purchaseDate ?: parsedResult.purchaseDate ?: System.currentTimeMillis()
+                    val dateFormatted = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.GERMANY).format(java.util.Date(purchaseDateMillis))
+                    val marketTag = if (p.supermarket != null) " @${p.supermarket}" else if (parsedResult.supermarket != null) " @${parsedResult.supermarket}" else ""
+                    val dateTag = " #$dateFormatted"
+                    val itemNotes = (p.rawText?.let { "RAW:$it" } ?: "") + marketTag + dateTag
+
                     val item = FridgeItem(
                         name = p.name,
                         price = p.price,
                         quantity = p.quantity,
-                        unit = if (p.rawText?.contains("kg", true) == true) "kg" else "Stk.",
+                        unit = p.unit.ifBlank { if (p.rawText?.contains("kg", true) == true) "kg" else "Stk." },
+                        barcode = p.barcode,
                         notes = itemNotes,
+                        purchaseDate = purchaseDateMillis,
                         importHash = generateImportHash(sourceId, p.name)
                     )
                     val enriched = enrichItemWithSmartLogic(item, corrections)
@@ -1417,6 +2414,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     fun fetchProductDataFromOpenFoodFacts(item: FridgeItem, customQuery: String? = null) {
         viewModelScope.launch(Dispatchers.IO) {
+            com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Lade Produktdaten & Nährwerte...", "", null)
             val query = customQuery?.ifBlank { null } ?: cleanSearchTerm(item.name)
             try {
                 // 1. Suche per Barcode (falls vorhanden), sonst per bereinigtem Namen
@@ -1448,10 +2446,12 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                     withContext(Dispatchers.Main) {
                         Toast.makeText(applicationContext, "Produktdaten für '${item.name}' aktualisiert", Toast.LENGTH_SHORT).show()
                     }
+                    com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Produktdaten & Nährwerte geladen")
                 } else {
                     withContext(Dispatchers.Main) {
                         Toast.makeText(applicationContext, "Keine Online-Daten für '$query' gefunden", Toast.LENGTH_SHORT).show()
                     }
+                    com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Produktdaten & Nährwerte geladen")
                 }
             } catch (e: HttpException) {
                 Log.e("FridgeViewModel", "OpenFoodFacts HTTP Fehler: ${e.code()}", e)
@@ -1463,11 +2463,13 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 withContext(Dispatchers.Main) {
                     Toast.makeText(applicationContext, userMsg, Toast.LENGTH_LONG).show()
                 }
+                com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Produktdaten & Nährwerte geladen")
             } catch (e: Exception) {
                 Log.e("FridgeViewModel", "Fehler beim Laden von OpenFoodFacts", e)
                 withContext(Dispatchers.Main) {
                     Toast.makeText(applicationContext, "Verbindungsfehler beim Laden von OpenFoodFacts", Toast.LENGTH_SHORT).show()
                 }
+                com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Produktdaten & Nährwerte geladen")
             }
         }
     }
@@ -1486,6 +2488,37 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
         // 2. Abkürzungen & Tippfehler mit Regex ersetzen
         val replacements = listOf(
+            Regex("""\bklc\.?\s*cash\.?\s*cranb\.?\s*mix\b""", RegexOption.IGNORE_CASE) to "K-Classic Cashew-Cranberry-Mix",
+            Regex("""\bklc\.?\s*royal\s*nuts\b""", RegexOption.IGNORE_CASE) to "K-Classic Royal Nuts",
+            Regex("""\bklc\.?\s*lachsfilet\s*(250\s*g)?\b""", RegexOption.IGNORE_CASE) to "K-Classic Lachsfilet 250g",
+            Regex("""\bkbio\.?\s*bandn\.?\s*(500\s*g)?\b""", RegexOption.IGNORE_CASE) to "K-Bio Bandnudeln 500g",
+            Regex("""\btradizion\.?\s*speciale\b""", RegexOption.IGNORE_CASE) to "Tradizionale Pizza Speciale",
+            Regex("""\bkart\.?\s*vfk\s*(2[,.]5\s*kg)?\b""", RegexOption.IGNORE_CASE) to "Speisekartoffeln vorwiegend festkochend (2,5 kg)",
+            Regex("""\bfin\.?\s*sweet\s*chili\s*(100\s*g)?\b""", RegexOption.IGNORE_CASE) to "Herta Finesse Sweet Chili 100g",
+            Regex("""\bfinesse\s*hähnchen\s*bbq\b""", RegexOption.IGNORE_CASE) to "Herta Finesse Hähnchenbrust BBQ",
+            Regex("""\bmetzgerei\s*sb\s*plu\s*602\b""", RegexOption.IGNORE_CASE) to "Metzgerei SB Frischetheke (PLU 602)",
+            Regex("""\bma\.?\s*fix\s*bandn\.?\s*lachs\b""", RegexOption.IGNORE_CASE) to "Maggi Fix Bandnudeln mit Lachs",
+            Regex("""\bmaggi\s*fix\s*carbo\b""", RegexOption.IGNORE_CASE) to "Maggi Fix Carbonara",
+            Regex("""\berben\s*grauburg\.?\b""", RegexOption.IGNORE_CASE) to "Erben Grauburgunder Weißwein",
+            Regex("""\breb\.?\s*müller[- ]?thurgau\b""", RegexOption.IGNORE_CASE) to "Rebenschoppen Müller-Thurgau",
+            Regex("""\breb\.?\s*reinhessen\b""", RegexOption.IGNORE_CASE) to "Rebenschoppen Rheinhessen",
+            Regex("""\bhähn\.?\s*mini[- ]?schnitte\b""", RegexOption.IGNORE_CASE) to "Hähnchen Mini-Schnitzel",
+            Regex("""\bbrotauf\.?\s*tom\.?\s*/?\s*mozz\.?\b""", RegexOption.IGNORE_CASE) to "Brotaufstrich Tomate-Mozzarella",
+            Regex("""\bknoten\s*vanille\b""", RegexOption.IGNORE_CASE) to "Vanille-Knoten",
+            Regex("""\bchio\s*popcorn\s*(süss|suess|süß)\b""", RegexOption.IGNORE_CASE) to "Chio Popcorn süß",
+            Regex("""\bja!?\s*schlagsahne\b""", RegexOption.IGNORE_CASE) to "ja! Schlagsahne",
+            Regex("""\bk\.?\s*schlagsahne\b""", RegexOption.IGNORE_CASE) to "K-Classic Schlagsahne",
+            Regex("""\bmoench\.?\s*landbier\b""", RegexOption.IGNORE_CASE) to "Mönchshof Landbier",
+            Regex("""\bmoenchshof\s*zwick\b""", RegexOption.IGNORE_CASE) to "Mönchshof Zwickl",
+            Regex("""\bkochschinken\s*o\.?\b""", RegexOption.IGNORE_CASE) to "Kochschinken ohne Fettrand",
+            Regex("""\brosenbroe\.?\s*dkl\.?\b""", RegexOption.IGNORE_CASE) to "Rosenbrötchen dunkel",
+            Regex("""\brosenbroe\.?\s*mohn\b""", RegexOption.IGNORE_CASE) to "Rosenbrötchen Mohn",
+            Regex("""\brosenbroe\.?\b""", RegexOption.IGNORE_CASE) to "Rosenbrötchen",
+            Regex("""\bkarottenkruest\.?\b""", RegexOption.IGNORE_CASE) to "Karottenkrüstchen",
+            Regex("""\bdinkelbroetchen\b""", RegexOption.IGNORE_CASE) to "Dinkelbrötchen",
+            Regex("""\bkfav\.?\s*v[- ]?f\.?\s*brötchen\b""", RegexOption.IGNORE_CASE) to "K-Favourites Vollkorn-Fit-Brötchen",
+            Regex("""\bvollkorn\s*kumpel(\s*brot)?\b""", RegexOption.IGNORE_CASE) to "Vollkorn-Kumpel",
+            Regex("""\broggen\s*x\b""", RegexOption.IGNORE_CASE) to "Roggen-Ecke",
             Regex("""\b(Pres\.la\s*Briqü|Pres\.la\s*Brique|PRES\.?\s*La\s*Brique)\b""", RegexOption.IGNORE_CASE) to "Président La Brique",
             Regex("""\b(PRES\.?|Pres\.)\b""", RegexOption.IGNORE_CASE) to "Président",
             Regex("""\b(TH\.WQ\.?|Thüringer\s*Waldqüll|Waldqüll)\b""", RegexOption.IGNORE_CASE) to "Thüringer Waldquell",
@@ -1502,18 +2535,18 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             Regex("""\bCantuccini\b""", RegexOption.IGNORE_CASE) to "Cantuccini",
             Regex("""\bK\.schww\.schinken\b""", RegexOption.IGNORE_CASE) to "K-Classic Schwarzwälder Schinken",
             Regex("""\bSchwarzwälder\s+Schink\b""", RegexOption.IGNORE_CASE) to "K-Classic Schwarzwälder Schinken",
-            Regex("""\bPutenlachsschinken\b""", RegexOption.IGNORE_CASE) to "Gutfried Puten-Lachsschinken",
-            Regex("""\bHähnchensalami\b""", RegexOption.IGNORE_CASE) to "Gutfried Hähnchen-Salami",
-            Regex("""\bGeflügelfleischwurst\b""", RegexOption.IGNORE_CASE) to "Gutfried Geflügel-Fleischwurst",
-            Regex("""\bHähnchenbrust\b""", RegexOption.IGNORE_CASE) to "Gutfried Hähnchenbrust",
-            Regex("""\bCorned\s+Turke(y)?\b""", RegexOption.IGNORE_CASE) to "Gutfried Corned Turkey",
+            Regex("""\bPutenlachsschinken\b""", RegexOption.IGNORE_CASE) to "Puten-Lachsschinken",
+            Regex("""\bHähnchensalami\b""", RegexOption.IGNORE_CASE) to "Hähnchen-Salami",
+            Regex("""\bGeflügelfleischwurst\b""", RegexOption.IGNORE_CASE) to "Geflügel-Fleischwurst",
+            Regex("""\bHähnchenbrust\b""", RegexOption.IGNORE_CASE) to "Hähnchenbrust",
+            Regex("""\bCorned\s+Turke(y)?\b""", RegexOption.IGNORE_CASE) to "Corned Turkey",
             Regex("""\bKpur\.h\.brustfilet\b""", RegexOption.IGNORE_CASE) to "Purland Hähnchenbrustfilet",
             Regex("""\bRinderhackfleisch\b""", RegexOption.IGNORE_CASE) to "Purland Rinderhackfleisch",
             Regex("""\bSteinofen\s+Pizz(a)?\b""", RegexOption.IGNORE_CASE) to "Original Wagner Steinofen Pizza",
             Regex("""\bBadejunge\s+Camembert\s+Ca\b""", RegexOption.IGNORE_CASE) to "Rügener Badejunge Camembert",
             Regex("""\bRügener\s+Badejunge\b""", RegexOption.IGNORE_CASE) to "Rügener Badejunge Camembert",
             Regex("""\bMeg\.feinesüssrahm\b""", RegexOption.IGNORE_CASE) to "Meggler Feine Süßrahmbutter",
-            Regex("""\bCocktailrisp\.?\b""", RegexOption.IGNORE_CASE) to "Cocktail-Rispen-Tomaten",
+            Regex("""\bCocktailrisp\.?\b""", RegexOption.IGNORE_CASE) to "Cocktail Rispentomaten",
             Regex("""\bGurken\s+St\b""", RegexOption.IGNORE_CASE) to "Gurken",
             Regex("""\bHerzhaft\s+Scheiben\b""", RegexOption.IGNORE_CASE) to "Bergader Heumilch Käse Herzhaft",
             Regex("""\bBergbauern\s+Tilsit\.?\b""", RegexOption.IGNORE_CASE) to "Bergader Bergbauern Käse Milder Tilsiter",
@@ -1555,7 +2588,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             .replace("chia sky brötchen", "Chia-Skyr-Brötchen", ignoreCase = true)
             .replace("Gewürz-spekulatius", "Gewürz-Spekulatius", ignoreCase = true)
             .replace("spekulatius", "Spekulatius", ignoreCase = true)
-            .replace("Cocktail-rispen-tomaten", "Cocktail-Rispen-Tomaten", ignoreCase = true)
+            .replace("Cocktail-rispen-tomaten", "Cocktail Rispentomaten", ignoreCase = true)
+            .replace("Cocktail Rispentomaten", "Cocktail Rispentomaten", ignoreCase = true)
             .replace("salami", "Salami", ignoreCase = true)
             .replace("schinken", "Schinken", ignoreCase = true)
             .replace("lachsschinken", "Lachsschinken", ignoreCase = true)
@@ -1564,6 +2598,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             .replace("steinofen pizza", "Steinofen Pizza", ignoreCase = true)
             .replace(Regex("""\s+"""), " ")
             .trim()
+
+        // 5. Doppelte identische Nachbarwörter (z.B. "Brot Brot" -> "Brot") deduplizieren
+        name = name.replace(Regex("""\b(\p{L}+)\s+\1\b""", RegexOption.IGNORE_CASE), "$1")
 
         return name
     }
@@ -1592,7 +2629,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
         var location = learnedEntry?.defaultStorageLocation ?: when {
             lower.contains("tiefkühl") || lower.contains("tk ") || lower.contains("eis ") || lower.contains("spinat") ||
-                    (lower.contains("pizza") && !lower.contains("brötchen")) || lower.contains("pommes") || lower.contains("gefroren") -> "Gefrierfach"
+                    (lower.contains("pizza") && !lower.contains("brötchen")) || lower.contains("pommes") || lower.contains("gefroren") ||
+                    lower.contains("tradizionale") || lower.contains("speciale") || lower.contains("frikassee") -> "Gefrierfach"
 
             detectedCat == FoodCategory.MILCHPRODUKTE ||
                     detectedCat == FoodCategory.FLEISCH_FISCH ||
@@ -1603,13 +2641,16 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                     lower.contains("brique") || lower.contains("la brique") || lower.contains("président") ||
                     lower.contains("president") || lower.contains("butter") || lower.contains("milch") ||
                     lower.contains("joghurt") || lower.contains("quark") || lower.contains("skyr") ||
-                    lower.contains("miree") || lower.contains("aufstrich") || lower.contains("wurst") ||
-                    lower.contains("fleisch") || lower.contains("schinken") || lower.contains("salami") ||
+                    lower.contains("miree") || lower.contains("aufstrich") || lower.contains("brotaufstrich") ||
+                    lower.contains("wurst") || lower.contains("fleisch") || lower.contains("schinken") ||
+                    lower.contains("salami") || lower.contains("schnitzel") || lower.contains("finesse") ||
                     lower.contains("lachs") || lower.contains("feinkost") || lower.contains("senf") ||
                     lower.contains("kefir") || lower.contains("nackenst") || lower.contains("gurke") ||
                     lower.contains("kohlrabi") || lower.contains("salat") || lower.contains("aufschnitt") ||
                     lower.contains("wiener") || lower.contains("hefe") || lower.contains("mozzarella") || 
-                    lower.contains("parmesan") || lower.contains("dressing") || lower.contains("pesto") -> "Kühlschrank"
+                    lower.contains("parmesan") || lower.contains("dressing") || lower.contains("pesto") ||
+                    lower.contains("bier") || lower.contains("pils") || lower.contains("landbier") ||
+                    lower.contains("zwickl") || lower.contains("lübzer") || lower.contains("mönchshof") -> "Kühlschrank"
 
             lower.contains("kuschelweich") || lower.contains("weichspüler") || lower.contains("reiniger") ||
                     lower.contains("shampoo") || lower.contains("seife") || lower.contains("katzenfutter") ||
@@ -1673,8 +2714,12 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         } else {
             name.split(" ")
                 .filter { it.isNotBlank() }
-                .joinToString(" ") { it.lowercase().replaceFirstChar { c -> c.uppercase() } }
-                .take(30)
+                .joinToString(" ") { word ->
+                    word.split("-").joinToString("-") { part ->
+                        part.lowercase().replaceFirstChar { c -> c.uppercase() }
+                    }
+                }
+                .take(60)
         }
 
         if (!isUserTaught && ((formattedName.startsWith("2 St") || formattedName.startsWith("2 Stk") || formattedName == "Tiefkühlpizza") && item.price == 0.59)) {
@@ -1689,20 +2734,40 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     }
 
     fun handleScannedProducts(rawProducts: List<Product>, sourceId: String = "SCAN") {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             ReceiptImportSanitizer.loadDictionaryFromAssets(applicationContext)
             
             val fullText = rawProducts.joinToString(" ") { it.rawText ?: "" }
             MarketDictionaryHelper.detectMarket(fullText)
             MarketDictionaryHelper.loadDictionaries(applicationContext)
-            
-            val products = ReceiptImportSanitizer.prepareForImport(rawProducts)
+
+            // Strikte 4-Stufen-Kaskade mit Gemini-Batch & validiertem OFF-Abgleich
+            val products = ReceiptImportSanitizer.runFourStageCascade(applicationContext, rawProducts)
             if (products.isEmpty()) {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(applicationContext, "Keine gültigen Artikel auf dem Bon gefunden.", Toast.LENGTH_LONG).show()
                 }
                 return@launch
             }
+
+            try {
+                val supermarket = products.firstOrNull()?.supermarket ?: "Kassenbon"
+                val purchaseDate = products.firstOrNull()?.purchaseDate ?: System.currentTimeMillis()
+                val totalAmount = products.sumOf { it.price }
+                val itemCount = products.size
+                val fingerprint = com.example.myapplication.data.buildReceiptFingerprint(supermarket, purchaseDate, totalAmount, itemCount)
+
+                dao.insertImportedReceipt(
+                    com.example.myapplication.data.ImportedReceiptEntity(
+                        fingerprint = fingerprint,
+                        supermarket = supermarket,
+                        purchaseDate = purchaseDate,
+                        totalAmount = totalAmount,
+                        itemCount = itemCount,
+                        sourceType = sourceId
+                    )
+                )
+            } catch (_: Exception) {}
 
             val existingHashes = dao.getImportHashes().toSet()
             val correctionsCopy = learnedCorrections.toMap()
@@ -1711,23 +2776,55 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 val hash = generateImportHash(sourceId, p.name)
                 val duplicate = existingHashes.contains(hash)
 
-                val itemNotes = p.rawText?.let { "RAW:$it" + (if (p.supermarket != null) " @${p.supermarket}" else "") } ?: ""
+                val purchaseDateMillis = p.purchaseDate ?: System.currentTimeMillis()
+                val dateFormatted = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.GERMANY).format(java.util.Date(purchaseDateMillis))
+                val marketTag = if (p.supermarket != null) " @${p.supermarket}" else ""
+                val dateTag = " #$dateFormatted"
+                val itemNotes = (p.rawText?.let { "RAW:$it" } ?: "") + marketTag + dateTag
+
+                // FIX: Keyword-Filterung für Haushalt und Tiernahrung integriert.
+                val defaultStorageLoc = when {
+                    ReceiptImportSanitizer.isNonFood(p.name) || ReceiptImportSanitizer.isPetFood(p.name) -> "Vorratskammer"
+                    !p.defaultStorage.isNullOrBlank() -> p.defaultStorage!!
+                    else -> "Kühlschrank"
+                }
 
                 val item = FridgeItem(
-                    name = p.name, price = p.price, quantity = p.quantity, barcode = p.barcode,
+                    name = p.name, price = p.price, quantity = p.quantity, unit = p.unit, barcode = p.barcode,
                     imageUrl = p.imageUrl, allergens = p.allergens, kcal = p.kcal,
                     notes = itemNotes,
-                    boundingBox = p.boundingBox, purchaseDate = p.purchaseDate ?: System.currentTimeMillis(),
+                    boundingBox = p.boundingBox, purchaseDate = purchaseDateMillis,
                     importHash = hash,
-                    storageLocation = p.defaultStorage ?: "Kühlschrank",
-                    expiryDate = p.expiryDays?.let { (p.purchaseDate ?: System.currentTimeMillis()) + it * 24L * 60L * 60L * 1000L }
-                ).apply { this.isDuplicate = duplicate }
+                    storageLocation = defaultStorageLoc,
+                    expiryDate = p.expiryDays?.let { purchaseDateMillis + it * 24L * 60L * 60L * 1000L }
+                ).apply {
+                    this.isDuplicate = duplicate
+                    this.confidence = p.confidence
+                    this.pageIndex = p.pageIndex
+                    this.normalizedBox = p.normalizedBox
+                    this.normalizedY = p.normalizedY
+                }
 
-                val enriched = enrichItemWithSmartLogic(item, correctionsCopy)
+                val enriched = enrichItemWithSmartLogic(item, correctionsCopy).apply {
+                    this.isDuplicate = duplicate
+                    this.confidence = p.confidence
+                    this.pageIndex = p.pageIndex
+                    this.normalizedBox = p.normalizedBox
+                    this.normalizedY = p.normalizedY
+                }
 
                 if (enriched.name == "___IGNORE___") {
                     null
                 } else {
+                    // Automatische Preishistorie: Stückpreise mit früheren Einkäufen abgleichen
+                    val pastRecord = dao.getHistoryByName(enriched.name).firstOrNull { it.price > 0.0 }
+                        ?: dao.getHistoryByName(p.name).firstOrNull { it.price > 0.0 }
+                    if (pastRecord != null) {
+                        val divisor = if (pastRecord.quantity in 1..98) pastRecord.quantity else 1
+                        val prevUnit = pastRecord.price / divisor
+                        enriched.lastPrice = prevUnit
+                    }
+
                     if (p.price > 0 && !duplicate) {
                         checkProductWarner(enriched.name, p.price, p.quantity)
                         dao.insertPriceRecord(PriceRecord(itemId = enriched.id, itemName = enriched.name, price = p.price, quantity = p.quantity, barcode = p.barcode))
@@ -1742,6 +2839,13 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 // Select all scanned items by default
                 selectedItems.value = newItems.map { it.id }.toSet()
                 showImportPreview.value = true
+
+                Log.d("RECEIPT_AUDIT", "==================================================")
+                Log.d("RECEIPT_AUDIT", "=== RECEIPT AUDIT ERGEBNIS (${newItems.size} Artikel) ===")
+                newItems.forEachIndexed { idx, item ->
+                    Log.d("RECEIPT_AUDIT", "Artikel #${idx+1}: ${item.quantity}x ${item.name} | ${String.format(java.util.Locale.GERMANY, "%.2f €", item.price)} | Ort: ${item.storageLocation}")
+                }
+                Log.d("RECEIPT_AUDIT", "==================================================")
 
                 if (newItems.all { it.isDuplicate }) {
                     Toast.makeText(applicationContext, "Bereits importiert. Du kannst den Beleg zur Korrektur überschreiben.", Toast.LENGTH_LONG).show()
@@ -1762,11 +2866,18 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                     val enriched = enrichedCandidates.find { it.id == current.id }
                     if (enriched != null) {
                         current.copy(
+                            name = if (current.name == enriched.name || current.name.length < enriched.name.length) enriched.name else current.name,
                             imageUrl = enriched.imageUrl ?: current.imageUrl,
                             brand = enriched.brand ?: current.brand,
                             kcal = if (enriched.kcal > 0) enriched.kcal else current.kcal,
                             nutriScore = if (enriched.nutriScore.isNotBlank()) enriched.nutriScore else current.nutriScore
-                        )
+                        ).apply {
+                            this.isDuplicate = current.isDuplicate
+                            this.confidence = current.confidence
+                            this.pageIndex = current.pageIndex
+                            this.normalizedBox = current.normalizedBox
+                            this.normalizedY = current.normalizedY
+                        }
                     } else current
                 }
             }
@@ -1889,61 +3000,26 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     }
     private suspend fun enrichProductDetails(item: FridgeItem): FridgeItem {
         return try {
-            val bcode = item.barcode
-            if (!bcode.isNullOrBlank()) {
-                val response = api.getProduktByBarcode(bcode)
-                if (response.status == 1 && response.product != null) {
-                    val p = response.product
-                    return item.copy(
-                        brand = p.marke ?: item.brand,
-                        imageUrl = p.imageUrl ?: p.imageSmallUrl ?: item.imageUrl,
-                        nutriScore = p.nutriScore ?: item.nutriScore,
-                        kcal = p.nutriments?.kcal100g?.toInt() ?: item.kcal
-                    )
-                }
+            val rawHint = item.notes.substringAfter("RAW:", "").substringBefore(" @").substringBefore(" #").trim()
+            val isLockedByStage1 = ReceiptImportSanitizer.resolveStage1LearnedOrEan(rawHint, item.name, item.barcode) != null
+
+            val resolved = ProductImageResolver.resolveOffProductDetails(item.name, item.barcode)
+            val validatedName = resolved.validatedName?.takeIf { candidate ->
+                !isLockedByStage1 && ReceiptImportSanitizer.isValidOffProductNameMatch(item.name, candidate)
             }
 
-            // 1. Fuzzy Korrektur & Gesäuberter Name
-            val correctedName = ReceiptImportSanitizer.correctNameWithFuzzyMatching(item.name)
-            val cleanedQuery = ReceiptImportSanitizer.cleanSearchTerm(correctedName)
-            var searchResponse = api.searchProduktByName(cleanedQuery)
-
-            // 2. Fallback: Suche mit Roh-Namen
-            if (searchResponse.products.isNullOrEmpty() && correctedName != item.name) {
-                searchResponse = api.searchProduktByName(correctedName)
-            }
-            if (searchResponse.products.isNullOrEmpty() && cleanedQuery != item.name) {
-                searchResponse = api.searchProduktByName(item.name)
-            }
-
-            // 3. Fallback: Suche mit den zwei wichtigsten Hauptwörtern
-            if (searchResponse.products.isNullOrEmpty()) {
-                val words = cleanedQuery.split(" ").filter { it.length >= 3 && !it.equals("bio", true) && !it.equals("gut", true) }
-                for (word in words.take(2)) {
-                    val res = api.searchProduktByName(word)
-                    if (!res.products.isNullOrEmpty()) {
-                        searchResponse = res
-                        break
-                    }
-                }
-            }
-
-            val foundProduct = searchResponse.products?.firstOrNull { !it.imageUrl.isNullOrBlank() || !it.imageSmallUrl.isNullOrBlank() }
-                ?: searchResponse.products?.firstOrNull()
-
-            if (foundProduct != null) {
-                Log.d("FridgeViewModel", "OpenFoodFacts Treffer für '${item.name}': Bild=${foundProduct.imageUrl}")
+            if (resolved.imageUrl != null || validatedName != null || resolved.brand != null || resolved.nutriScore != null) {
                 return item.copy(
-                    brand = foundProduct.marke ?: item.brand,
-                    imageUrl = foundProduct.imageUrl ?: foundProduct.imageSmallUrl ?: item.imageUrl,
-                    nutriScore = foundProduct.nutriScore ?: item.nutriScore,
-                    kcal = foundProduct.nutriments?.kcal100g?.toInt() ?: item.kcal
+                    name = validatedName ?: item.name,
+                    brand = resolved.brand ?: item.brand,
+                    imageUrl = item.imageUrl?.takeIf { it.isNotBlank() } ?: resolved.imageUrl,
+                    nutriScore = resolved.nutriScore ?: item.nutriScore,
+                    kcal = if (item.kcal > 0) item.kcal else (resolved.kcal ?: item.kcal)
                 )
             }
-            Log.d("FridgeViewModel", "OpenFoodFacts kein Treffer für '${item.name}' (Query: '$cleanedQuery')")
             item
         } catch (e: Exception) {
-            Log.e("FridgeViewModel", "Fehler bei OpenFoodFacts enrichment für '${item.name}'", e)
+            Log.e("FridgeViewModel", "Fehler bei ProductImageResolver enrichment für '${item.name}'", e)
             item
         }
     }
@@ -1976,8 +3052,10 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                             existing.name = item.name
                             existing.category = item.category
                             existing.price = item.price
+                            existing.lastPrice = item.lastPrice
                             existing.isVegan = item.isVegan
                             existing.storageLocation = item.storageLocation
+                            existing.imageUrl = item.imageUrl ?: existing.imageUrl
                             dao.updateItem(existing)
                         }
                         return@forEach
@@ -1989,14 +3067,23 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             importCandidates.value = emptyList()
             selectedItems.value = emptySet()
             receiptBitmap.value = null
+            receiptPageBitmaps.value = emptyList()
+            detectedReceiptTotal.value = 0.0
+            detectedDepositSum.value = 0.0
+            detectedDiscountSum.value = 0.0
+            fetchMissingImages()
             withContext(Dispatchers.Main) {
                 Toast.makeText(applicationContext, "${toImport.size} Artikel gespeichert!", Toast.LENGTH_SHORT).show()
+            }
+            if (shareCorrectionsEnabled.value) {
+                syncPendingCorrections()
             }
         }
     }
 
     fun enrichItemManually(item: FridgeItem) {
         viewModelScope.launch(Dispatchers.IO) {
+            com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Lade Produktdaten & Nährwerte...", "", null)
             withContext(Dispatchers.Main) {
                 Toast.makeText(applicationContext, "Suche in OpenFoodFacts...", Toast.LENGTH_SHORT).show()
             }
@@ -2011,6 +3098,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                     Toast.makeText(applicationContext, "Keine neuen Daten gefunden.", Toast.LENGTH_SHORT).show()
                 }
             }
+            com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Produktdaten & Nährwerte geladen")
         }
     }
 

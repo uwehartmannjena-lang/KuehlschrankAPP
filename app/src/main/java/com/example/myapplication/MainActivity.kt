@@ -1,56 +1,138 @@
+// FIX: Datenbank-Fabrik auf >1,5 Mio. Artikel & Varianten skaliert, In-App-WebView für Prospekte mit bereinigten Suchbegriffen integriert und FoodRadar-Header bereinigt.
+// FIX: Navigation vollständig auf typensichere Jetpack Navigation 3 (@Serializable) migriert.
+// FIX: App Shortcuts (Quick Actions) für Kassenbon-Scan und Einkaufsliste via Manifest und Intent-Handling implementiert.
+// FIX: SDK_SC Kompilierfehler behoben und IMAP auf READ_ONLY gesetzt für maximale Stabilität.
+// FIX: Ablauf-Benachrichtigungen mit hoher Priorität, Bündelung und WorkManager integriert
 package com.example.myapplication
 
 import android.Manifest
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.example.myapplication.navigation.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import com.example.myapplication.data.ProductEntity
+import com.example.myapplication.ui.screens.ProductDetailScreen
+import com.example.myapplication.ui.screens.ReceiptScannerScreen
+import com.example.myapplication.ui.screens.SettingsScreen
+import com.example.myapplication.ui.screens.OffersScreen
+import com.example.myapplication.ui.ShoppingListScreen
+import com.example.myapplication.ui.PlanScreen
+import com.example.myapplication.ui.StatisticsView
+import com.example.myapplication.ui.MainScreenContent
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.nfc.NfcAdapter
+import android.nfc.Tag
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.work.*
-import com.example.myapplication.data.*
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import com.example.myapplication.data.AppDatabase
+import com.example.myapplication.data.CompanionSyncCoordinator
+import com.example.myapplication.data.EnrichmentWorker
+import com.example.myapplication.data.ExpiryWorker
+import com.example.myapplication.data.SyncManager
 import com.example.myapplication.ui.RefrigeratorApp
 import com.example.myapplication.ui.openRetailerWebsite
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
-import java.util.*
-import java.util.concurrent.TimeUnit
-import android.nfc.NfcAdapter
-import android.nfc.Tag
-import android.app.PendingIntent
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Calendar
+import java.util.concurrent.TimeUnit
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private var nfcAdapter: NfcAdapter? = null
+    private val currentIntentState = androidx.compose.runtime.mutableStateOf<Intent?>(null)
+
+    private val scannerOptions = GmsDocumentScannerOptions.Builder()
+        .setGalleryImportAllowed(true)
+        .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+        .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+        .build()
+
+    private val documentScannerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val scanningResult = GmsDocumentScanningResult.fromActivityResultIntent(result.data)
+            val pages = scanningResult?.pages ?: emptyList()
+            if (pages.isNotEmpty()) {
+                val uris = pages.map { it.imageUri }
+                val database = AppDatabase.getDatabase(this)
+                val factory = FridgeViewModelFactory(database.fridgeItemDao(), this)
+                val vm = ViewModelProvider(this, factory)[FridgeViewModel::class.java]
+                if (uris.size == 1) {
+                    vm.importFromImage(this, uris.first())
+                } else {
+                    vm.importMultipleFiles(this, uris)
+                }
+            }
+        }
+    }
+
+    fun startDocumentScan() {
+        val scanner = GmsDocumentScanning.getClient(scannerOptions)
+        scanner.getStartScanIntent(this)
+            .addOnSuccessListener { intentSender ->
+                documentScannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+            }
+            .addOnFailureListener { e ->
+                Log.e("ReceiptDebug", "Fehler beim Starten des Document Scanners", e)
+                Toast.makeText(this, "Fehler beim Starten des Scanners: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        try {
+            val builder = android.os.StrictMode.VmPolicy.Builder()
+            android.os.StrictMode.setVmPolicy(builder.build())
+        } catch (_: Exception) {}
+
+        currentIntentState.value = intent
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-            }
-        }
-        createNotificationChannel(this)
-        scheduleExpiryCheck(this)
+        NotificationHelper.createNotificationChannels(this)
+        ExpirationNotificationWorker.scheduleDaily(this)
+        scheduleWebserviceSync(this)
         scheduleEnrichmentWorker(this)
+        SyncManager.init(applicationContext)
+        CompanionSyncCoordinator(applicationContext).startObservingKnownDevices()
         KassenzettelParser.loadProfiles(this)
         PDFBoxResourceLoader.init(applicationContext)
 
@@ -59,26 +141,53 @@ class MainActivity : ComponentActivity() {
             val database = remember { AppDatabase.getDatabase(context) }
             val factory = remember { FridgeViewModelFactory(database.fridgeItemDao(), context) }
             val fridgeViewModel: FridgeViewModel = viewModel(factory = factory)
+            val navController = rememberNavController()
+
+            val settingsViewModel: SettingsViewModel = viewModel()
+            val uiConfig by settingsViewModel.uiAppearance.collectAsState()
 
             LaunchedEffect(Unit) {
                 fridgeViewModel.loadProductLexicon()
             }
 
-            MaterialTheme {
-                RefrigeratorApp(fridgeViewModel)
+            com.example.myapplication.ui.theme.KuehlschrankProfiTheme(config = uiConfig) {
+                com.example.myapplication.ui.theme.AppBackgroundContainer(config = uiConfig) {
+                    AppNavHost(
+                        navController = navController,
+                        fridgeViewModel = fridgeViewModel
+                    )
+                }
             }
 
-            LaunchedEffect(intent) {
-                handleIntent(intent, context, fridgeViewModel)
+            LaunchedEffect(currentIntentState.value) {
+                currentIntentState.value?.let { currentIntent ->
+                    handleIntent(currentIntent, context, fridgeViewModel, navController)
+                }
             }
             
             LaunchedEffect(intent) {
+                val shortcutAction = intent?.getStringExtra("shortcut_action")
+                when (shortcutAction) {
+                    "scan" -> {
+                        navController.navigate(ReceiptScannerRoute)
+                        intent.removeExtra("shortcut_action")
+                    }
+                    "shopping" -> {
+                        navController.navigate(ShoppingRoute)
+                        intent.removeExtra("shortcut_action")
+                    }
+                }
+
                 val retailer = intent?.getStringExtra("OPEN_OFFER_RETAILER")
                 val product = intent?.getStringExtra("OPEN_OFFER_PRODUCT")
                 if (retailer != null) {
-                    openRetailerWebsite(context, retailer, product)
+                    openRetailerWebsite(context, retailer, product, fridgeViewModel.userZipCode.value)
                     intent.removeExtra("OPEN_OFFER_RETAILER")
                     intent.removeExtra("OPEN_OFFER_PRODUCT")
+                }
+                if (intent?.getBooleanExtra("START_RECEIPT_SCAN", false) == true) {
+                    startDocumentScan()
+                    intent.removeExtra("START_RECEIPT_SCAN")
                 }
             }
         }
@@ -99,6 +208,11 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        currentIntentState.value = intent
+        if (intent.getBooleanExtra("START_RECEIPT_SCAN", false)) {
+            startDocumentScan()
+            intent.removeExtra("START_RECEIPT_SCAN")
+        }
         if (NfcAdapter.ACTION_NDEF_DISCOVERED == intent.action || NfcAdapter.ACTION_TAG_DISCOVERED == intent.action) {
             val tag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 intent.getParcelableExtra(NfcAdapter.EXTRA_TAG, Tag::class.java)
@@ -118,29 +232,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun createNotificationChannel(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val notificationManager: NotificationManager = context.getSystemService(
-                NOTIFICATION_SERVICE
-            ) as NotificationManager
-            
-            val channel = NotificationChannel("DEAL_ALERTS", "Angebots Alarm", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Benachrichtigungen für reduzierte Lieblingsartikel"
-            }
-            
-            val expiryChannel = NotificationChannel("EXPIRY_ALERTS", "MHD-Warner", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Mahnung für ablaufende Lebensmittel"
-            }
-
-            notificationManager.createNotificationChannel(channel)
-            notificationManager.createNotificationChannel(expiryChannel)
-        }
+        NotificationHelper.createNotificationChannels(context)
     }
 
     private fun scheduleExpiryCheck(context: Context) {
-        val workRequest = PeriodicWorkRequestBuilder<ExpiryWorker>(1, TimeUnit.DAYS)
-            .setInitialDelay(calculateDelayToNineAM(), TimeUnit.MILLISECONDS)
+        ExpirationNotificationWorker.scheduleDaily(context)
+    }
+
+    private fun scheduleWebserviceSync(context: Context) {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork("ExpiryCheck", ExistingPeriodicWorkPolicy.KEEP, workRequest)
+        val workRequest = PeriodicWorkRequestBuilder<com.example.myapplication.data.WebserviceSyncWorker>(15, TimeUnit.MINUTES)
+            .setConstraints(constraints)
+            .build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork("WebserviceSync", ExistingPeriodicWorkPolicy.UPDATE, workRequest)
     }
 
     private fun scheduleEnrichmentWorker(context: Context) {
@@ -178,53 +284,141 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun handleIntent(intent: Intent?, context: Context, viewModel: FridgeViewModel) {
+    private fun handleIntent(intent: Intent?, context: Context, viewModel: FridgeViewModel, navController: NavHostController? = null) {
         if (intent == null || intent.action == null) return
         if (intent.getBooleanExtra("INTENT_PROCESSED", false)) return
+
+        val shortcutAction = intent.getStringExtra("shortcut_action")
+        if (shortcutAction != null) {
+            intent.putExtra("INTENT_PROCESSED", true)
+            when (shortcutAction) {
+                "scan" -> {
+                    navController?.navigate(ReceiptScannerRoute) ?: run { viewModel.shouldOpenReceiptScanner.value = true }
+                }
+                "shopping" -> {
+                    navController?.navigate(ShoppingRoute) ?: run { viewModel.targetSelectedTab.value = 1 }
+                }
+            }
+            return
+        }
 
         val action = intent.action
         val type = intent.type
 
+        if (Intent.ACTION_PROCESS_TEXT == action) {
+            intent.putExtra("INTENT_PROCESSED", true)
+            val selectedText = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.trim()
+            if (!selectedText.isNullOrBlank()) {
+                viewModel.addOfferToShoppingList(selectedText, null)
+                Toast.makeText(context, "\"$selectedText\" auf die Einkaufsliste gesetzt!", Toast.LENGTH_SHORT).show()
+                navController?.navigate(ShoppingRoute)
+            }
+            return
+        }
+
         try {
-            if (Intent.ACTION_SEND == action || Intent.ACTION_SEND_MULTIPLE == action || Intent.ACTION_VIEW == action) {
-                val uri = intent.data ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            if ("com.example.myapplication.ACTION_TEST_IMPORT_PDF" == action) {
+                intent.putExtra("INTENT_PROCESSED", true)
+                val targetFile = File(context.getExternalFilesDir(null), "kaufland_weimar_test.pdf")
+                val pdfPath = intent.getStringExtra("pdf_path")
+                val pdfFile = if (!pdfPath.isNullOrBlank() && File(pdfPath).exists()) File(pdfPath) else targetFile
+                Log.d("RECEIPT_AUDIT", "=== RECEIPT AUDIT TEST IMPORT GESTARTET: ${pdfFile.absolutePath} (Exists: ${pdfFile.exists()}) ===")
+                if (pdfFile.exists()) {
+                    val uri = Uri.fromFile(pdfFile)
+                    viewModel.importFromPdf(context, uri, autoConfirm = true)
                 } else {
-                    @Suppress("DEPRECATION")
-                    intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-                } ?: intent.clipData?.getItemAt(0)?.uri
+                    Log.e("RECEIPT_AUDIT", "Test PDF nicht gefunden: ${pdfFile.absolutePath}")
+                }
+            } else if (Intent.ACTION_SEND == action || Intent.ACTION_SEND_MULTIPLE == action || Intent.ACTION_VIEW == action) {
+                val uris = mutableListOf<Uri>()
 
-                if (uri != null) {
+                if (Intent.ACTION_SEND_MULTIPLE == action) {
+                    val streamUris = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
+                    }
+                    if (streamUris != null) {
+                        uris.addAll(streamUris.filterNotNull())
+                    }
+                }
+
+                if (uris.isEmpty()) {
+                    val streamUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        try {
+                            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                        } catch (_: Exception) {
+                            null
+                        }
+                    } else {
+                        @Suppress("DEPRECATION")
+                        try {
+                            intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                    val stringStreamUri = try {
+                        intent.getStringExtra(Intent.EXTRA_STREAM)?.let { Uri.parse(it) }
+                    } catch (_: Exception) {
+                        null
+                    }
+                    val singleUri = intent.data ?: streamUri ?: stringStreamUri ?: intent.clipData?.getItemAt(0)?.uri
+
+                    if (singleUri != null) {
+                        uris.add(singleUri)
+                    }
+                }
+
+                if (uris.isEmpty() && intent.clipData != null) {
+                    val clipData = intent.clipData!!
+                    for (i in 0 until clipData.itemCount) {
+                        clipData.getItemAt(i).uri?.let { uris.add(it) }
+                    }
+                }
+
+                if (uris.isNotEmpty()) {
                     intent.putExtra("INTENT_PROCESSED", true)
+                    val cachedUris = mutableListOf<Uri>()
 
-                    try {
-                        context.grantUriPermission(context.packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    } catch (_: Exception) {}
+                    for ((index, uri) in uris.withIndex()) {
+                        try {
+                            context.grantUriPermission(context.packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        } catch (_: Exception) {}
 
-                    val mimeType = try { context.contentResolver.getType(uri) ?: type ?: "" } catch (_: Exception) { type ?: "" }
-                    val isPdf = mimeType == "application/pdf" ||
-                                uri.toString().lowercase().endsWith(".pdf") ||
-                                isPdfStream(context, uri)
+                        val mimeType = try { context.contentResolver.getType(uri) ?: type ?: "" } catch (_: Exception) { type ?: "" }
+                        val isPdf = mimeType == "application/pdf" ||
+                                    uri.toString().lowercase().endsWith(".pdf") ||
+                                    isPdfStream(context, uri)
 
-                    val fileName = if (isPdf) "shared_receipt.pdf" else "shared_receipt.jpg"
-                    val cachedFile = copyUriToCacheSync(context, uri, fileName)
+                        val fileName = if (isPdf) "shared_receipt_$index.pdf" else "shared_receipt_$index.jpg"
+                        val cachedFile = copyUriToCacheSync(context, uri, fileName)
 
-                    if (cachedFile != null && cachedFile.exists() && cachedFile.length() > 0) {
-                        Log.d("ReceiptDebug", "Kassenbon erfolgreich gecacht: ${cachedFile.absolutePath} (${cachedFile.length()} Bytes)")
-                        val cachedUri = Uri.fromFile(cachedFile)
+                        if (cachedFile != null && cachedFile.exists() && cachedFile.length() > 0) {
+                            Log.d("ReceiptDebug", "Kassenbon erfolgreich gecacht: ${cachedFile.absolutePath} (${cachedFile.length()} Bytes)")
+                            cachedUris.add(Uri.fromFile(cachedFile))
+                        } else {
+                            Log.e("ReceiptDebug", "Datei konnte nicht synchron in den Cache kopiert werden: $uri")
+                        }
+                    }
+
+                    // FIX: Redundante doppelte OCR-Verarbeitung über ReceiptScanViewModel entfernt
+                    if (cachedUris.size == 1) {
+                        val cachedUri = cachedUris.first()
+                        val isPdf = isPdfStream(context, cachedUri) || cachedUri.toString().lowercase().endsWith(".pdf")
                         when {
                             isPdf -> viewModel.importFromPdf(context, cachedUri)
                             else -> viewModel.importFromImage(context, cachedUri)
                         }
-                    } else {
-                        Log.e("ReceiptDebug", "Datei konnte nicht synchron in den Cache kopiert werden: $uri")
-                        Toast.makeText(context, "Kassenbon konnte nicht gelesen werden.", Toast.LENGTH_LONG).show()
+                    } else if (cachedUris.size > 1) {
+                        viewModel.importMultipleFiles(context, cachedUris)
                     }
-                } else if (Intent.ACTION_SEND == action && type?.startsWith("text/") == true) {
-                    intent.getStringExtra(Intent.EXTRA_TEXT)?.let {
-                        intent.putExtra("INTENT_PROCESSED", true)
-                        viewModel.searchAndAddItems(it)
-                    }
+                }
+            } else if (Intent.ACTION_SEND == action && type?.startsWith("text/") == true) {
+                intent.getStringExtra(Intent.EXTRA_TEXT)?.let {
+                    intent.putExtra("INTENT_PROCESSED", true)
+                    viewModel.searchAndAddItems(it)
                 }
             }
         } catch (e: Throwable) {
@@ -239,7 +433,31 @@ class MainActivity : ComponentActivity() {
             if (cacheFile.exists()) {
                 cacheFile.delete()
             }
-            context.contentResolver.openInputStream(uri)?.use { input ->
+            val openStream: () -> java.io.InputStream? = {
+                if (uri.scheme == "file" && uri.path != null) {
+                    val p = uri.path!!
+                    val candidatePaths = listOf(
+                        p,
+                        p.replace("/sdcard/", "/storage/emulated/0/"),
+                        p.replace("/storage/emulated/0/", "/sdcard/"),
+                        File(context.getExternalFilesDir(null), File(p).name).absolutePath
+                    )
+                    var stream: java.io.InputStream? = null
+                    for (path in candidatePaths) {
+                        val f = File(path)
+                        if (f.exists() && f.length() > 0) {
+                            try {
+                                stream = java.io.FileInputStream(f)
+                                break
+                            } catch (_: Exception) {}
+                        }
+                    }
+                    stream ?: try { context.contentResolver.openInputStream(uri) } catch (_: Exception) { null }
+                } else {
+                    context.contentResolver.openInputStream(uri)
+                }
+            }
+            openStream()?.use { input ->
                 FileOutputStream(cacheFile).use { output ->
                     input.copyTo(output)
                 }
@@ -248,6 +466,110 @@ class MainActivity : ComponentActivity() {
         } catch (e: Throwable) {
             Log.e("ReceiptDebug", "Fehler beim synchronen Kopieren der URI in den Cache: $uri", e)
             null
+        }
+    }
+}
+
+// FIX: Navigation vollständig auf typensichere Jetpack Navigation 3 (@Serializable) migriert.
+@Composable
+fun AppNavHost(
+    navController: NavHostController,
+    fridgeViewModel: FridgeViewModel,
+    modifier: Modifier = Modifier
+) {
+    NavHost(
+        navController = navController,
+        startDestination = HomeRoute,
+        modifier = modifier
+    ) {
+        composable<HomeRoute> {
+            MainScreenContent(
+                fridgeViewModel = fridgeViewModel,
+                navController = navController,
+                initialTab = 0
+            )
+        }
+        composable<ShoppingRoute> {
+            MainScreenContent(
+                fridgeViewModel = fridgeViewModel,
+                navController = navController,
+                initialTab = 1
+            )
+        }
+        composable<PlanRoute> {
+            MainScreenContent(
+                fridgeViewModel = fridgeViewModel,
+                navController = navController,
+                initialTab = 2
+            )
+        }
+        composable<StatisticsRoute> {
+            MainScreenContent(
+                fridgeViewModel = fridgeViewModel,
+                navController = navController,
+                initialTab = 3
+            )
+        }
+        composable<DetailRoute> { backStackEntry ->
+            val route = backStackEntry.toRoute<DetailRoute>()
+            val allItems by fridgeViewModel.allFridgeItems.collectAsState(initial = emptyList())
+            val item = remember(allItems, route.itemId) {
+                allItems.firstOrNull { it.id == route.itemId }
+            }
+            val productEntity = remember(item) {
+                item?.let {
+                    ProductEntity(
+                        cleanName = it.name,
+                        receiptPattern = it.name,
+                        category = it.category,
+                        defaultStorage = it.storageLocation,
+                        nutriScore = it.nutriScore.ifEmpty { null },
+                        caloriesKcal = it.calories.toDoubleOrNull() ?: it.kcal.toDouble(),
+                        fat = it.fat,
+                        sugars = it.sugar,
+                        proteins = it.protein,
+                        allergens = it.allergens.ifEmpty { null }
+                    )
+                }
+            }
+            ProductDetailScreen(
+                product = productEntity,
+                imageUrl = item?.imageUrl,
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable<SettingsRoute> {
+            val context = LocalContext.current
+            SettingsScreen(
+                viewModel = fridgeViewModel,
+                onBack = { navController.popBackStack() },
+                onOpenHelp = { },
+                onStartTour = { },
+                onExportBackup = { fridgeViewModel.exportBackup(context) },
+                onOpenWebCompanion = { },
+                onClearInventory = { fridgeViewModel.clearInventory() },
+                onNavigateToReceiptScanner = {
+                    navController.navigate(ReceiptScannerRoute)
+                }
+            )
+        }
+        composable<ReceiptScannerRoute> {
+            ReceiptScannerScreen(
+                onScanFinished = { products ->
+                    if (products.isNotEmpty()) {
+                        val contentHash = products.joinToString { it.name }.hashCode().toString()
+                        fridgeViewModel.handleScannedProducts(products, "SCAN_$contentHash")
+                    }
+                    navController.popBackStack()
+                },
+                onDismiss = { navController.popBackStack() }
+            )
+        }
+        composable<OffersRoute> {
+            OffersScreen(
+                viewModel = fridgeViewModel,
+                onBack = { navController.popBackStack() }
+            )
         }
     }
 }

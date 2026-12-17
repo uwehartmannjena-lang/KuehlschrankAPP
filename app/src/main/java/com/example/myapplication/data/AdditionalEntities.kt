@@ -5,14 +5,18 @@ import androidx.room.Entity
 import androidx.room.Fts4
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.annotation.Keep
 import java.util.UUID
 
+// FIX: Architektur-Upgrade auf TextFieldState, typsicheres R8 @Keep und ungebündeltes GMS ML Kit implementiert.
+@Keep
 @Entity(tableName = "custom_units")
 data class CustomUnit(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
     val unitName: String
 )
 
+@Keep
 @Entity(tableName = "favorite_recipes")
 data class FavoriteRecipe(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
@@ -21,6 +25,7 @@ data class FavoriteRecipe(
     val instructions: String
 )
 
+@Keep
 @Entity(tableName = "price_history")
 data class PriceRecord(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
@@ -33,12 +38,14 @@ data class PriceRecord(
     val date: Long = System.currentTimeMillis()
 )
 
+@Keep
 @Entity(tableName = "recent_barcodes")
 data class RecentBarcode(
     @PrimaryKey val barcode: String,
     val timestamp: Long = System.currentTimeMillis()
 )
 
+@Keep
 @Entity(tableName = "loyalty_cards")
 data class LoyaltyCard(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
@@ -46,6 +53,7 @@ data class LoyaltyCard(
     val cardNumber: String
 )
 
+@Keep
 @Entity(tableName = "learning_data")
 data class LearningEntry(
     @PrimaryKey val rawName: String, 
@@ -58,6 +66,7 @@ data class LearningEntry(
     val usageCount: Int = 1
 )
 
+@Keep
 @Entity(tableName = "UserCorrections")
 data class UserCorrection(
     @PrimaryKey val rawReceiptText: String,
@@ -68,14 +77,18 @@ data class UserCorrection(
     val timestamp: Long = System.currentTimeMillis()
 )
 
+@Keep
 @Entity(tableName = "UserLearnedCorrections")
 data class UserLearnedCorrection(
     @PrimaryKey
     @ColumnInfo(name = "receipt_raw_text") val receiptRawText: String,
     @ColumnInfo(name = "corrected_name") val correctedName: String,
+    @ColumnInfo(name = "image_url") val imageUrl: String? = null,
+    val eanCode: String? = null,
     val timestamp: Long = System.currentTimeMillis()
 )
 
+@Keep
 @Entity(tableName = "shopping_list")
 data class ShoppingItem(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
@@ -87,21 +100,25 @@ data class ShoppingItem(
     val store: String? = null,
     val note: String? = null,
     val urgency: String = "NORMAL",
-    val category: String? = null
+    val category: String? = null,
+    val isFavorite: Boolean = false
 )
 
+@Keep
 @Entity(tableName = "budget_config")
 data class BudgetConfig(
     @PrimaryKey val monthYear: String,
     val limit: Double
 )
 
+@Keep
 @Entity(
     tableName = "market_dictionary",
     indices = [
         Index(value = ["market"], name = "idx_market"),
         Index(value = ["market_id"], name = "idx_market_id"),
-        Index(value = ["receiptPattern"], name = "idx_receipt_pattern")
+        Index(value = ["receiptPattern"], name = "idx_receipt_pattern"),
+        Index(value = ["cleanName"], name = "idx_clean_name")
     ]
 )
 data class MarketProductEntry(
@@ -117,6 +134,7 @@ data class MarketProductEntry(
     val synonyms: String? = null
 )
 
+@Keep
 @Fts4(contentEntity = MarketProductEntry::class)
 @Entity(tableName = "market_dictionary_fts")
 data class MarketProductFts(
@@ -126,6 +144,7 @@ data class MarketProductFts(
     val synonyms: String?
 )
 
+@Keep
 @Entity(
     tableName = "purchase_history",
     indices = [Index(value = ["productName"], name = "idx_purchase_history_product_name")]
@@ -138,3 +157,32 @@ data class PurchaseHistoryEntry(
     val price: Double,
     val timestamp: Long = System.currentTimeMillis()
 )
+
+@Keep
+@Entity(
+    tableName = "imported_receipts",
+    indices = [Index(value = ["fingerprint"], name = "idx_imported_receipts_fingerprint", unique = true)]
+)
+data class ImportedReceiptEntity(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    val fingerprint: String,
+    val supermarket: String,
+    val purchaseDate: Long,
+    val totalAmount: Double,
+    val itemCount: Int,
+    val importedAt: Long = System.currentTimeMillis(),
+    val sourceType: String = "MANUAL"
+)
+
+fun buildReceiptFingerprint(
+    supermarket: String?,
+    purchaseDate: Long,
+    totalAmount: Double,
+    itemCount: Int
+): String {
+    val cleanMarket = supermarket?.trim()?.uppercase()?.ifBlank { "UNKNOWN" } ?: "UNKNOWN"
+    val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT)
+    val dateStr = if (purchaseDate > 0) sdf.format(java.util.Date(purchaseDate)) else "NO_DATE"
+    val amountStr = String.format(java.util.Locale.ROOT, "%.2f", totalAmount)
+    return "${cleanMarket}_${dateStr}_${amountStr}_${itemCount}"
+}

@@ -1,12 +1,27 @@
+// FIX: Mindestbestand-Automatik, Laufweg-Sortierung für Einkäufe und JSON-Backup-Funktion implementiert.
 package com.example.myapplication.ui
 
 import android.app.Activity
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -15,11 +30,65 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.RemoveCircleOutline
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +96,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -34,17 +104,282 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.myapplication.FridgeViewModel
+import com.example.myapplication.R
+import com.example.myapplication.ShoppingListViewModel
 import com.example.myapplication.data.CategoryDetector
 import com.example.myapplication.data.FoodCategory
-import com.example.myapplication.data.FridgeItem
 import com.example.myapplication.data.ShoppingItem
-import android.content.Intent
-import android.speech.RecognizerIntent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ShoppingListScreen(
+    viewModel: ShoppingListViewModel = viewModel()
+) {
+    val haptic = LocalHapticFeedback.current
+    val items by viewModel.shoppingItems.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var newItemName by remember { mutableStateOf("") }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = MaterialTheme.colorScheme.background
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            // Schnelleingabe mit Hinzufügen-Button
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.elevatedCardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
+                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = newItemName,
+                        onValueChange = { newItemName = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("Neuer Artikel (z.B. Milch, Brot)...") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = {
+                            if (newItemName.isNotBlank()) {
+                                viewModel.addItem(newItemName.trim())
+                                newItemName = ""
+                            }
+                        })
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    IconButton(
+                        onClick = {
+                            if (newItemName.isNotBlank()) {
+                                viewModel.addItem(newItemName.trim())
+                                newItemName = ""
+                            }
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .background(MaterialTheme.colorScheme.primary, CircleShape)
+                    ) {
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = "Hinzufügen",
+                            tint = MaterialTheme.colorScheme.onPrimary
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // Liste oder freundlicher Empty State
+            if (items.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = 64.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(24.dp)
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(96.dp),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.ShoppingCart,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(48.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            text = "Deine Einkaufsliste ist leer",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Füge neue Artikel oben hinzu oder plane deinen nächsten Einkauf.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                val groupedByAisle = remember(items) {
+                    items.groupBy { CategoryDetector.detectCategory(it.name) }
+                        .toSortedMap(compareBy<FoodCategory> { it.aisleOrder })
+                }
+
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 80.dp)
+                ) {
+                    groupedByAisle.forEach { (category, categoryItems) ->
+                        item(key = "header_${category.name}") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 10.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = category.icon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = category.displayName,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                androidx.compose.material3.HorizontalDivider(
+                                    modifier = Modifier.weight(1f),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                                )
+                            }
+                        }
+
+                        items(categoryItems, key = { it.id }) { item ->
+                            var isChecked by remember { mutableStateOf(false) }
+
+                            ElevatedCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateItem(),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.elevatedCardColors(
+                                    containerColor = if (isChecked) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                    else MaterialTheme.colorScheme.surface
+                                ),
+                                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = isChecked,
+                                        onCheckedChange = { checked ->
+                                            if (checked) {
+                                                isChecked = true
+                                                viewModel.onItemChecked(item) { msg ->
+                                                    scope.launch {
+                                                        snackbarHostState.showSnackbar(msg)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = item.name,
+                                            style = MaterialTheme.typography.bodyLarge.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                textDecoration = if (isChecked) TextDecoration.LineThrough else TextDecoration.None
+                                            ),
+                                            color = if (isChecked) MaterialTheme.colorScheme.onSurfaceVariant
+                                            else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        val cat = CategoryDetector.detectCategory(item.name)
+                                        Text(
+                                            text = "${item.quantity} ${item.unit} • ${cat.displayName}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(
+                                            onClick = { viewModel.updateQuantity(item, item.quantity - 1) },
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.RemoveCircleOutline,
+                                                contentDescription = "Weniger",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = "${item.quantity}",
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                            modifier = Modifier.padding(horizontal = 4.dp)
+                                        )
+                                        IconButton(
+                                            onClick = { viewModel.updateQuantity(item, item.quantity + 1) },
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.AddCircleOutline,
+                                                contentDescription = "Mehr",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { viewModel.deleteItem(item) },
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                contentDescription = "Löschen",
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 /**
  * Modernisierte Einkaufsliste für Kühlschrank Profi 🍏
@@ -61,11 +396,17 @@ import java.util.*
 fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     var newItemInput by remember { mutableStateOf("") }
     var isSupermarketMode by remember { mutableStateOf(false) }
     var showQuickInputDialog by remember { mutableStateOf(false) }
     var showCleanupMenu by remember { mutableStateOf(false) }
+
+    val barcodeScanner = rememberBarcodeScanner { scanned ->
+        newItemInput = scanned.productName
+    }
 
     // State for Transfer-Dialog ("Gekauft & Einräumen")
     var itemToTransfer by remember { mutableStateOf<ShoppingItem?>(null) }
@@ -75,11 +416,14 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
 
     var isCheckedSectionExpanded by remember { mutableStateOf(true) }
 
+    // Collect predictive shopping list directly from the ViewModel
+    val predictiveList by viewModel.predictiveShoppingList.collectAsState(initial = emptyList())
+    
     // Collect consumed and low stock items for refill recommendations
     val consumedItems by viewModel.consumedItems.collectAsState(initial = emptyList())
     val allFridgeItems by viewModel.allFridgeItems.collectAsState(initial = emptyList())
 
-    val refillSuggestions = remember(consumedItems, allFridgeItems, items) {
+    val refillSuggestions = remember(consumedItems, allFridgeItems, items, predictiveList) {
         val existingNames = items.map { it.name.lowercase() }.toSet()
         val lowStockNames = allFridgeItems
             .filter { it.quantity <= it.minStock }
@@ -87,8 +431,10 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
         val consumedNames = consumedItems
             .take(15)
             .map { Pair(it.name, it.unit) }
+        val predictiveNames = predictiveList
+            .map { Pair(it.name, it.unit) }
 
-        (lowStockNames + consumedNames)
+        (predictiveNames + lowStockNames + consumedNames)
             .distinctBy { it.first.lowercase() }
             .filter { !existingNames.contains(it.first.lowercase()) }
             .take(12)
@@ -102,6 +448,9 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
     val totalCost = remember(items) { items.sumOf { it.quantity * it.priceEstimate } }
     val openCost = remember(uncheckedItems) { uncheckedItems.sumOf { it.quantity * it.priceEstimate } }
     val inCartCost = remember(checkedItems) { checkedItems.sumOf { it.quantity * it.priceEstimate } }
+    val missingPriceCount = remember(uncheckedItems) { uncheckedItems.count { it.priceEstimate <= 0.0 } }
+    val monthYear = remember { SimpleDateFormat("yyyy-MM", Locale.GERMANY).format(Date()) }
+    val monthlyBudget by viewModel.getBudget(monthYear).collectAsState(initial = null)
 
     // Group unchecked items by category sorted along supermarket aisle route
     val groupedUnchecked = remember(uncheckedItems) {
@@ -120,30 +469,47 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
         // --- 1. TOP HEADER & MODE SWITCHER ---
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(bottom = 8.dp)
         ) {
             // Mode Switcher (Standard vs. Supermarkt-Modus)
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 SegmentedButton(
                     selected = !isSupermarketMode,
                     onClick = { isSupermarketMode = false },
                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = Color(0xFFE8F5E9),
+                        activeContentColor = Color(0xFF1B5E20)
+                    ),
                     icon = {}
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.List, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Liste", style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Checklist,
+                            contentDescription = "Einkaufsliste",
+                            tint = if (!isSupermarketMode) Color(0xFF2E7D32) else MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "Einkaufsliste",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (!isSupermarketMode) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
                 }
                 SegmentedButton(
                     selected = isSupermarketMode,
@@ -158,16 +524,34 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                     ),
                     icon = {}
                 ) {
-                    Icon(Icons.Default.ShoppingCart, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Supermarkt 🛒", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ShoppingCart,
+                            contentDescription = "Supermarkt-Tour",
+                            tint = if (isSupermarketMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "Supermarkt-Tour",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
 
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.height(12.dp))
 
             // Quick Action Buttons
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 // Mikrofon (Speech-to-Text)
                 IconButton(
                     onClick = {
@@ -224,28 +608,28 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                         onDismissRequest = { showCleanupMenu = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("🧹 Abgehakte aufräumen") },
+                            text = { Text("Abgehakte aufräumen") },
                             onClick = {
                                 viewModel.clearCheckedShoppingItems()
                                 showCleanupMenu = false
                             },
-                            leadingIcon = { Icon(Icons.Default.DeleteSweep, null) }
+                            leadingIcon = { Icon(Icons.Outlined.DeleteSweep, null) }
                         )
                         DropdownMenuItem(
-                            text = { Text("📦 Alle abgehakten ins Lager einräumen") },
+                            text = { Text("Alle abgehakten einlagern") },
                             onClick = {
                                 viewModel.transferAllCheckedShoppingItemsToInventory()
                                 showCleanupMenu = false
                             },
-                            leadingIcon = { Icon(Icons.Default.Archive, null) }
+                            leadingIcon = { Icon(Icons.Outlined.Archive, null) }
                         )
                         DropdownMenuItem(
-                            text = { Text("📋 In Zwischenablage kopieren") },
+                            text = { Text("In Zwischenablage kopieren") },
                             onClick = {
                                 viewModel.copyShoppingListToClipboard(context, items)
                                 showCleanupMenu = false
                             },
-                            leadingIcon = { Icon(Icons.Default.ContentCopy, null) }
+                            leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) }
                         )
                     }
                 }
@@ -259,11 +643,51 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
             inCartCost = inCartCost,
             checkedCount = checkedItems.size,
             totalCount = items.size,
+            shoppingLimit = monthlyBudget?.limit,
+            missingPriceCount = missingPriceCount,
             isSupermarketMode = isSupermarketMode,
             themeColor = viewModel.themeColor.value
         )
 
         Spacer(Modifier.height(8.dp))
+
+        // --- 2b. INTELLIGENTE NACHKAUF-VORSCHLÄGE (SMART STOCK) ---
+        if (!isSupermarketMode && refillSuggestions.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.Lightbulb,
+                    contentDescription = null,
+                    tint = viewModel.themeColor.value,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "Könnte ausgehen (Smart Stock)",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = viewModel.themeColor.value
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                items(refillSuggestions) { (suggestName, suggestUnit) ->
+                    SuggestionChip(
+                        onClick = {
+                            viewModel.addToShoppingList(ShoppingItem(name = suggestName, quantity = 1, unit = suggestUnit))
+                        },
+                        label = { Text("+ $suggestName", fontSize = 12.sp) },
+                        icon = { Icon(Icons.Default.Add, null, modifier = Modifier.size(14.dp)) },
+                        colors = SuggestionChipDefaults.suggestionChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
 
         // --- 3. INPUT FIELD (If in standard mode) ---
         if (!isSupermarketMode) {
@@ -279,6 +703,13 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
                         if (newItemInput.isNotBlank()) {
+                            val currentBarcode = barcodeScanner.lastScannedBarcode
+                            if (!currentBarcode.isNullOrBlank()) {
+                                barcodeScanner.saveLearnedMapping(
+                                    barcode = currentBarcode,
+                                    finalName = newItemInput.trim()
+                                )
+                            }
                             viewModel.addQuickInputShoppingItems(newItemInput)
                             newItemInput = ""
                         }
@@ -286,9 +717,12 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(16.dp),
                     trailingIcon = {
-                        if (newItemInput.isNotBlank()) {
-                            IconButton(onClick = { newItemInput = "" }) {
-                                Icon(Icons.Default.Close, "Löschen")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            BarcodeScannerIconButton(controller = barcodeScanner)
+                            if (newItemInput.isNotBlank()) {
+                                IconButton(onClick = { newItemInput = "" }) {
+                                    Icon(Icons.Default.Close, "Löschen")
+                                }
                             }
                         }
                     }
@@ -297,6 +731,13 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                 Button(
                     onClick = {
                         if (newItemInput.isNotBlank()) {
+                            val currentBarcode = barcodeScanner.lastScannedBarcode
+                            if (!currentBarcode.isNullOrBlank()) {
+                                barcodeScanner.saveLearnedMapping(
+                                    barcode = currentBarcode,
+                                    finalName = newItemInput.trim()
+                                )
+                            }
                             viewModel.addQuickInputShoppingItems(newItemInput)
                             newItemInput = ""
                         }
@@ -351,6 +792,31 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
         Spacer(Modifier.height(8.dp))
 
         // --- 5. SHOPPING LIST MAIN CONTENT ---
+        // Begrüßungs-Banner Einkaufsliste
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f))
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp)
+            ) {
+                Text(
+                    text = "Dein Einkaufszettel",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = if (items.isEmpty()) "Alles besorgt!" else "${items.count { !it.isChecked }} Artikel fehlen noch.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                )
+            }
+        }
+
         if (items.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -359,11 +825,10 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.Outlined.ShoppingCart,
-                        null,
-                        modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    Premium3DIcon(
+                        R.drawable.ic_nav_einkauf,
+                        isSelected = false,
+                        modifier = Modifier.size(64.dp)
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
@@ -382,7 +847,8 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxSize()
+                contentPadding = PaddingValues(bottom = 96.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth()
             ) {
                 // A) UNCHECKED ITEMS GROUPED BY AISLE/CATEGORY
                 var stationIndex = 1
@@ -399,21 +865,24 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                     }
 
                     items(categoryItems, key = { it.id }) { item ->
-                        ModernShoppingItemCard(
-                            item = item,
-                            viewModel = viewModel,
-                            isSupermarketMode = isSupermarketMode,
-                            onToggle = {
-                                if (!item.isChecked) {
-                                    // When checking off, trigger "Gekauft & Einräumen" dialog prompt
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    itemToTransfer = item
-                                } else {
-                                    viewModel.toggleShoppingItem(item)
-                                }
-                            },
-                            onEdit = { itemToEdit = item }
-                        )
+                        Box(modifier = Modifier.animateItem()) {
+                            ModernShoppingItemCard(
+                                item = item,
+                                viewModel = viewModel,
+                                isSupermarketMode = isSupermarketMode,
+                                onToggle = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    if (!item.isChecked) {
+                                        // When checking off, trigger "Gekauft & Einräumen" dialog prompt
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        itemToTransfer = item
+                                    } else {
+                                        viewModel.toggleShoppingItem(item)
+                                    }
+                                },
+                                onEdit = { itemToEdit = item }
+                            )
+                        }
                     }
                 }
 
@@ -454,13 +923,15 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
 
                     if (isCheckedSectionExpanded) {
                         items(checkedItems, key = { it.id }) { item ->
-                            ModernShoppingItemCard(
-                                item = item,
-                                viewModel = viewModel,
-                                isSupermarketMode = isSupermarketMode,
-                                onToggle = { viewModel.toggleShoppingItem(item) },
-                                onEdit = { itemToEdit = item }
-                            )
+                            Box(modifier = Modifier.animateItem()) {
+                                ModernShoppingItemCard(
+                                    item = item,
+                                    viewModel = viewModel,
+                                    isSupermarketMode = isSupermarketMode,
+                                    onToggle = { viewModel.toggleShoppingItem(item) },
+                                    onEdit = { itemToEdit = item }
+                                )
+                            }
                         }
                     }
                 }
@@ -468,6 +939,14 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                 item { Spacer(Modifier.height(80.dp)) }
             }
         }
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        )
     }
 
     // --- DIALOGS ---
@@ -482,8 +961,17 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                 itemToTransfer = null
             },
             onJustCheckOff = {
-                viewModel.toggleShoppingItem(item)
+                viewModel.setShoppingItemChecked(item, checked = true)
                 itemToTransfer = null
+                coroutineScope.launch {
+                    if (snackbarHostState.showSnackbar(
+                            message = "${item.name} nur abgehakt",
+                            actionLabel = "RÜCKGÄNGIG"
+                        ) == SnackbarResult.ActionPerformed
+                    ) {
+                        viewModel.setShoppingItemChecked(item, checked = false)
+                    }
+                }
             }
         )
     }
@@ -518,6 +1006,8 @@ fun LiveBudgetCard(
     inCartCost: Double,
     checkedCount: Int,
     totalCount: Int,
+    shoppingLimit: Double?,
+    missingPriceCount: Int,
     isSupermarketMode: Boolean,
     themeColor: Color
 ) {
@@ -550,10 +1040,12 @@ fun LiveBudgetCard(
 
                 if (totalCost > 0) {
                     Text(
-                        String.format(Locale.GERMANY, "ca. %.2f €", totalCost),
+                        "ca.\u00A0${String.format(Locale.GERMANY, "%.2f\u00A0€", totalCost)}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (isSupermarketMode) MaterialTheme.colorScheme.primary else themeColor
+                        color = if (isSupermarketMode) MaterialTheme.colorScheme.primary else themeColor,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 } else {
                     Text(
@@ -595,6 +1087,30 @@ fun LiveBudgetCard(
                             fontWeight = FontWeight.Bold
                         )
                     }
+                }
+
+                if (shoppingLimit != null && shoppingLimit > 0.0) {
+                    val remaining = shoppingLimit - totalCost
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = if (remaining >= 0.0) {
+                            String.format(Locale.GERMANY, "Für diesen Einkauf noch verfügbar: %.2f €", remaining)
+                        } else {
+                            String.format(Locale.GERMANY, "Einkaufsrahmen um %.2f € überschritten", -remaining)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (remaining >= 0.0) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error
+                    )
+                }
+
+                if (missingPriceCount > 0) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "$missingPriceCount ${if (missingPriceCount == 1) "Artikel ohne Preis" else "Artikel ohne Preise"}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             }
         }
@@ -656,6 +1172,8 @@ fun ModernShoppingItemCard(
     onToggle: () -> Unit,
     onEdit: () -> Unit
 ) {
+    val config = com.example.myapplication.data.LocalUiAppearanceConfig.current
+    val shape = RoundedCornerShape(config.cardCornerRadiusDp.coerceAtLeast(8).dp)
     val urgencyColor = when (item.urgency) {
         "URGENT" -> Color(0xFFE53935) // Red
         "STOCK" -> Color(0xFF757575)  // Gray
@@ -665,14 +1183,15 @@ fun ModernShoppingItemCard(
     ElevatedCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .animateContentSize()
+            .clip(shape)
             .then(
                 if (urgencyColor != Color.Transparent && !item.isChecked) {
-                    Modifier.border(1.5.dp, urgencyColor.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+                    Modifier.border(1.5.dp, urgencyColor.copy(alpha = 0.7f), shape)
                 } else Modifier
             ),
         colors = CardDefaults.elevatedCardColors(
-            containerColor = if (item.isChecked) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surface
+            containerColor = if (item.isChecked) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = config.cardOpacity * 0.5f) else MaterialTheme.colorScheme.surface.copy(alpha = config.cardOpacity)
         )
     ) {
         Row(
@@ -695,12 +1214,18 @@ fun ModernShoppingItemCard(
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (item.urgency == "URGENT" && !item.isChecked) {
-                        Text("🔴 ", style = MaterialTheme.typography.bodySmall)
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.error)
+                        )
+                        Spacer(Modifier.width(6.dp))
                     }
                     Text(
                         item.name,
                         style = if (isSupermarketMode) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
-                        fontWeight = if (item.isChecked) FontWeight.Normal else FontWeight.Bold,
+                        fontWeight = if (item.isChecked) FontWeight.Normal else if (config.highContrastText) FontWeight.ExtraBold else FontWeight.Bold,
                         textDecoration = if (item.isChecked) TextDecoration.LineThrough else TextDecoration.None,
                         color = if (item.isChecked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
@@ -722,28 +1247,51 @@ fun ModernShoppingItemCard(
                     }
 
                     if (!item.note.isNullOrBlank()) {
-                        Text(
-                            "📝 ${item.note}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Outlined.EditNote,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.width(2.dp))
+                            Text(
+                                item.note,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
 
                     if (item.priceEstimate > 0) {
                         Text(
-                            String.format(Locale.GERMANY, "ca. %.2f €", item.priceEstimate * item.quantity),
+                            "ca.\u00A0${String.format(Locale.GERMANY, "%.2f\u00A0€", item.priceEstimate * item.quantity)}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary
+                            color = MaterialTheme.colorScheme.secondary,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
             }
 
-            // Controls (Quantity Stepper & Edit Button in standard mode)
+            // Controls (Quantity Stepper, Edit Button & Favorite Button in standard mode)
             if (!isSupermarketMode && !item.isChecked) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { viewModel.toggleShoppingItemFavorite(item) },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = getFavoriteIconVector(viewModel.favoriteIconName.value),
+                            contentDescription = if (item.isFavorite) "Favorit entfernen" else "Als Favorit markieren",
+                            tint = if (item.isFavorite) viewModel.favoriteIconColor.value else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
                     IconButton(
                         onClick = { viewModel.updateShoppingItemQuantity(item, item.quantity - 1) },
                         modifier = Modifier.size(32.dp)
@@ -770,14 +1318,27 @@ fun ModernShoppingItemCard(
                     }
                 }
             } else if (isSupermarketMode && !item.isChecked) {
-                // Large "Gekauft" button in Supermarket mode
-                IconButton(onClick = onToggle) {
-                    Icon(
-                        Icons.Default.CheckCircle,
-                        "Abhaken",
-                        tint = MaterialTheme.colorScheme.primary,
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { viewModel.toggleShoppingItemFavorite(item) },
                         modifier = Modifier.size(32.dp)
-                    )
+                    ) {
+                        Icon(
+                            imageVector = getFavoriteIconVector(viewModel.favoriteIconName.value),
+                            contentDescription = if (item.isFavorite) "Favorit entfernen" else "Als Favorit markieren",
+                            tint = if (item.isFavorite) viewModel.favoriteIconColor.value else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    // Large "Gekauft" button in Supermarket mode
+                    IconButton(onClick = onToggle) {
+                        Icon(
+                            Icons.Default.CheckCircle,
+                            "Abhaken",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
                 }
             }
 
@@ -920,19 +1481,22 @@ fun EditShoppingItemDialog(
                     FilterChip(
                         selected = selectedUrgency == "URGENT",
                         onClick = { selectedUrgency = "URGENT" },
-                        label = { Text("🔴 Dringend") },
+                        leadingIcon = { Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFE53935))) },
+                        label = { Text("Dringend") },
                         modifier = Modifier.weight(1f)
                     )
                     FilterChip(
                         selected = selectedUrgency == "NORMAL",
                         onClick = { selectedUrgency = "NORMAL" },
-                        label = { Text("🟡 Normal") },
+                        leadingIcon = { Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFFB8C00))) },
+                        label = { Text("Normal") },
                         modifier = Modifier.weight(1f)
                     )
                     FilterChip(
                         selected = selectedUrgency == "STOCK",
                         onClick = { selectedUrgency = "STOCK" },
-                        label = { Text("⚪ Auf Vorrat") },
+                        leadingIcon = { Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF757575))) },
+                        label = { Text("Vorrat") },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -1013,5 +1577,15 @@ fun QuickInputDialog(
                 Text("Abbrechen")
             }
         }
+    )
+}
+
+@Composable
+fun Premium3DIcon(resId: Int, isSelected: Boolean, modifier: Modifier = Modifier) {
+    Icon(
+        painter = painterResource(id = resId),
+        contentDescription = null,
+        modifier = modifier,
+        tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
     )
 }

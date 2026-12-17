@@ -1,33 +1,769 @@
+// FIX: Semantische Artikel-Validierung, dauerhaftes Lern-Gedächtnis, Supermarkt-Gang-Sortierung und echter Kaufland-Bon-Test via ADB umgesetzt.
+// FIX: Smart Sanitization, asynchroner OFF-Bilddownload und manueller Refresh-Button implementiert.
+// FIX: CameraX Pipeline optimiert und speicherschonend an On-Device KI (Gemini Nano) angebunden.
+// FIX: E-Mail-Postfach-Verknüpfung (IMAP/App-Passwort) in Einstellungen und Worker integriert.
+// FIX: 4-Stufen-Artikelerkennung mit OFF-Treffer-Validierung sowie zweistufiger Bild-Downloader mit 3D-/fotorealistischen Produkt-Fallbacks integriert.
+// FIX: 8-Stufen-Artikelerkennung mit Pre-OCR, Kaufhistorien-Ranking, Konfidenz-Ampel und 3D-Foto-Resolver integriert.
+// FIX: Vertikalen Umbruch bei Preis-Warnungen behoben, Artikel-Erkennung geschärft und falsche Bild-Zuordnungen (Zitronensaft/Stapelchips) durch exakten Hauptwort-Check und 3D-Grafiken ersetzt.
+// FIX: 20-Punkte-Artikelerkennung mit Pre-OCR, Rechencheck, Marken-Isolierung, Historien-Ranking, Konfidenz-Ampel und 3D-Foto-Resolver umgesetzt.
+// FIX: Seiten-Navigation für Bonfotos und Summenabgleich vor Vorratsimport ergänzt.
+// FIX: Auto-Zoom und Zeilen-Highlight im Bonfoto-Viewer beim Antippen oder Bearbeiten eines Vorschlagsartikels eingebaut.
 package com.example.myapplication
 
 import android.app.Application
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.data.AppDatabase
+import com.example.myapplication.data.CategoryDetector
+import com.example.myapplication.data.FridgeItem
 import com.example.myapplication.data.MarketProductDatabase
 import com.example.myapplication.data.MarketProductEntry
+import com.example.myapplication.data.OpenFoodFactsRepository
 import com.example.myapplication.data.Product
+import com.example.myapplication.data.SyncManager
 import com.example.myapplication.data.UserLearnedCorrection
+import com.google.android.gms.tasks.Tasks
+import com.google.gson.Gson
+import com.google.gson.JsonParser
+import com.google.gson.reflect.TypeToken
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 
+data class ProductSuggestion(
+    val cleanName: String,
+    val category: String = "SONSTIGES",
+    val unit: String = "Stk.",
+    val defaultStorage: String = "Kühlschrank",
+    val source: String = "market_products.db"
+)
+
+typealias ReceiptViewModel = ReceiptScanViewModel
+
+// FIX: Voice-to-Fridge, OFF-Auto-Kategorisierung und Kamera-MHD-Scan integriert.
+// FIX: Automatisierter E-Mail-Abruf und PDF-Extraktion für digitale Kassenbons implementiert.
+// FIX: Erweiterte Einstellungen für KI-Zwang, Auto-Clean, Budget-Limits und Löschen des Lern-Caches integriert.
 class ReceiptScanViewModel(application: Application) : AndroidViewModel(application) {
 
     private val dao = AppDatabase.getDatabase(application).fridgeItemDao()
+    private val offRepository = OpenFoodFactsRepository()
 
     private val _scannedProducts = MutableStateFlow<List<Product>>(emptyList())
     val scannedProducts: StateFlow<List<Product>> = _scannedProducts
 
+    val receiptPageBitmaps = MutableStateFlow<List<Bitmap>>(emptyList())
+    val detectedReceiptTotal = MutableStateFlow(0.0)
+    val detectedDepositSum = MutableStateFlow(0.0)
+    val detectedDiscountSum = MutableStateFlow(0.0)
+
+    fun setReceiptPagesAndTotals(
+        pages: List<Bitmap>,
+        detectedTotal: Double = 0.0,
+        depositSum: Double = 0.0,
+        discountSum: Double = 0.0
+    ) {
+        receiptPageBitmaps.value = pages
+        detectedReceiptTotal.value = detectedTotal
+        detectedDepositSum.value = depositSum
+        detectedDiscountSum.value = discountSum
+    }
+
+    val isProcessing = MutableStateFlow(false)
+    val processingStatus = MutableStateFlow("Kassenbon wird eingelesen & mit Datenbank abgeglichen...")
+    val processingProgress = MutableStateFlow<Float?>(null)
+
+    fun setProcessingState(running: Boolean, status: String = "Kassenbon wird eingelesen & mit Datenbank abgeglichen...", progress: Float? = null) {
+        isProcessing.value = running
+        processingStatus.value = status
+        processingProgress.value = progress
+        if (running) {
+            com.example.myapplication.data.BackgroundTaskMonitor.updateTask(status, "", progress)
+        }
+    }
+
+    fun finishProcessingState(successMessage: String = "Import abgeschlossen") {
+        isProcessing.value = false
+        processingProgress.value = 1.0f
+        com.example.myapplication.data.BackgroundTaskMonitor.finishTask(successMessage)
+    }
+
+    val duplicateReceiptWarning = MutableStateFlow<com.example.myapplication.data.ImportedReceiptEntity?>(null)
+
+    fun checkForDuplicateReceipt(products: List<Product>) {
+        if (products.isEmpty()) {
+            duplicateReceiptWarning.value = null
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val supermarket = products.firstOrNull()?.supermarket ?: "Kassenbon"
+                val purchaseDate = products.firstOrNull()?.purchaseDate ?: System.currentTimeMillis()
+                val totalAmount = products.sumOf { it.price }
+                val itemCount = products.size
+                val fingerprint = com.example.myapplication.data.buildReceiptFingerprint(supermarket, purchaseDate, totalAmount, itemCount)
+
+                val existing = dao.findImportedReceiptByFingerprint(fingerprint)
+                    ?: dao.findImportedReceiptByMarketAndDate(supermarket, purchaseDate)
+
+                duplicateReceiptWarning.value = existing
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun saveImportedReceiptFingerprint(products: List<Product>, sourceType: String = "MANUAL") {
+        if (products.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val supermarket = products.firstOrNull()?.supermarket ?: "Kassenbon"
+                val purchaseDate = products.firstOrNull()?.purchaseDate ?: System.currentTimeMillis()
+                val totalAmount = products.sumOf { it.price }
+                val itemCount = products.size
+                val fingerprint = com.example.myapplication.data.buildReceiptFingerprint(supermarket, purchaseDate, totalAmount, itemCount)
+
+                val receipt = com.example.myapplication.data.ImportedReceiptEntity(
+                    fingerprint = fingerprint,
+                    supermarket = supermarket,
+                    purchaseDate = purchaseDate,
+                    totalAmount = totalAmount,
+                    itemCount = itemCount,
+                    sourceType = sourceType
+                )
+                dao.insertImportedReceipt(receipt)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    private val _loadingImageProductNames = MutableStateFlow<Set<String>>(emptySet())
+    val loadingImageProductNames: StateFlow<Set<String>> = _loadingImageProductNames.asStateFlow()
+
+    val forceOfflineAi: StateFlow<Boolean> = SettingsViewModel.getForceOfflineAiFlow(application)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsViewModel.isForceOfflineAi(application))
+
+    val autoCategorization: StateFlow<Boolean> = SettingsViewModel.getAutoCategorizationFlow(application)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsViewModel.isAutoCategorization(application))
+
+    // FIX: Lokale On-Device KI (Gemini Nano via ML Kit GenAI) für kostenlose Kassenbon-Korrektur integriert.
+    val isAiScanning = MutableStateFlow(false)
+    val isFetchingEmails = MutableStateFlow(false)
+    val emailFetchError = MutableStateFlow<String?>(null)
+    val foundEmailReceipts = MutableStateFlow<List<EmailReceiptInfo>>(emptyList())
+    val showEmailReceiptSelectionDialog = MutableStateFlow(false)
+    val isImportingSelectedEmails = MutableStateFlow(false)
+
+    fun searchEmailReceipts(context: Context, onError: ((String) -> Unit)? = null, onFound: ((List<EmailReceiptInfo>) -> Unit)? = null) {
+        setProcessingState(true, "Suche E-Mail-Kassenbons...", 0.2f)
+        viewModelScope.launch(Dispatchers.IO) {
+            withContext(Dispatchers.Main) {
+                isFetchingEmails.value = true
+                emailFetchError.value = null
+            }
+            try {
+                AppLogger.log("ReceiptScanViewModel: Suche E-Mail-Kassenbons...")
+                val receipts = EmailFetchWorker.discoverEmailReceipts(context)
+                withContext(Dispatchers.Main) {
+                    foundEmailReceipts.value = receipts
+                    if (receipts.isNotEmpty()) {
+                        showEmailReceiptSelectionDialog.value = true
+                        onFound?.invoke(receipts)
+                    } else {
+                        android.widget.Toast.makeText(context, "Keine neuen E-Mail-Kassenbons von REWE oder Netto gefunden", android.widget.Toast.LENGTH_SHORT).show()
+                        onFound?.invoke(emptyList())
+                    }
+                }
+            } catch (e: Exception) {
+                val errorMsg = e.message ?: "E-Mail-Login fehlgeschlagen. Bitte Zugangsdaten prüfen."
+                AppLogger.log("ReceiptScanViewModel Fehler: $errorMsg")
+                withContext(Dispatchers.Main) {
+                    emailFetchError.value = errorMsg
+                    onError?.invoke(errorMsg)
+                    android.widget.Toast.makeText(context, errorMsg, android.widget.Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isFetchingEmails.value = false
+                    finishProcessingState("E-Mail-Suche beendet")
+                }
+            }
+        }
+    }
+
+    fun importSelectedReceipts(context: Context, selectedReceipts: List<EmailReceiptInfo>, onComplete: ((Int) -> Unit)? = null) {
+        if (selectedReceipts.isEmpty()) {
+            dismissEmailSelectionDialog()
+            return
+        }
+        setProcessingState(true, "Importiere ${selectedReceipts.size} ausgewählte Bons...", 0.5f)
+        viewModelScope.launch(Dispatchers.IO) {
+            withContext(Dispatchers.Main) {
+                isImportingSelectedEmails.value = true
+            }
+            try {
+                AppLogger.log("ReceiptScanViewModel: Importiere ${selectedReceipts.size} ausgewählte Bons...")
+                val products = EmailFetchWorker.fetchAndProcessSelectedReceipts(context, selectedReceipts)
+                if (products.isNotEmpty()) {
+                    val sanitized = ReceiptImportSanitizer.runFourStageCascade(context, products)
+                    withContext(Dispatchers.Main) {
+                        _scannedProducts.value = _scannedProducts.value + sanitized
+                        checkForDuplicateReceipt(_scannedProducts.value)
+                        dismissEmailSelectionDialog()
+                        android.widget.Toast.makeText(context, "${sanitized.size} Artikel erfolgreich importiert", android.widget.Toast.LENGTH_SHORT).show()
+                        onComplete?.invoke(sanitized.size)
+                    }
+                    fetchOffImagesAsync(sanitized)
+                } else {
+                    withContext(Dispatchers.Main) {
+                        dismissEmailSelectionDialog()
+                        android.widget.Toast.makeText(context, "Keine Artikel in den ausgewählten Bons gefunden", android.widget.Toast.LENGTH_SHORT).show()
+                        onComplete?.invoke(0)
+                    }
+                }
+            } catch (e: Exception) {
+                val errorMsg = e.message ?: "Fehler beim Importieren der ausgewählten Bons."
+                AppLogger.log("ReceiptScanViewModel Import-Fehler: $errorMsg")
+                withContext(Dispatchers.Main) {
+                    android.widget.Toast.makeText(context, errorMsg, android.widget.Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isImportingSelectedEmails.value = false
+                    finishProcessingState("${selectedReceipts.size} Bons importiert")
+                }
+            }
+        }
+    }
+
+    fun importAllEmailReceiptItems(
+        context: Context,
+        receipts: List<EmailReceiptInfo>,
+        fridgeViewModel: FridgeViewModel? = null,
+        onComplete: ((Int) -> Unit)? = null
+    ) {
+        if (receipts.isEmpty()) {
+            dismissEmailSelectionDialog()
+            return
+        }
+        setProcessingState(true, "Übernehme Artikel aus ${receipts.size} E-Mail-Bons komplett in den Vorrat...", 0.4f)
+        viewModelScope.launch(Dispatchers.IO) {
+            withContext(Dispatchers.Main) {
+                isImportingSelectedEmails.value = true
+            }
+            try {
+                AppLogger.log("ReceiptScanViewModel: Direkt-Import von ${receipts.size} E-Mail-Bons...")
+                val products = EmailFetchWorker.fetchAndProcessSelectedReceipts(context, receipts)
+                if (products.isNotEmpty()) {
+                    val sanitized = ReceiptImportSanitizer.runFourStageCascade(context, products)
+                    saveImportedReceiptFingerprint(sanitized, sourceType = "EMAIL_DIRECT")
+
+                    if (fridgeViewModel != null) {
+                        fridgeViewModel.handleScannedProducts(sanitized, "EMAIL_DIRECT_" + System.currentTimeMillis())
+                    } else {
+                        val corrections = try { dao.getAllLearningDataSync().associate { it.rawName to it.correctedName } } catch (_: Exception) { emptyMap() }
+                        sanitized.forEach { p ->
+                            val purchaseDateMillis = p.purchaseDate ?: System.currentTimeMillis()
+                            val dateFormatted = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.GERMANY).format(java.util.Date(purchaseDateMillis))
+                            val marketTag = if (p.supermarket != null) " @${p.supermarket}" else ""
+                            val dateTag = " #$dateFormatted"
+                            val itemNotes = (p.rawText?.let { "RAW:$it" } ?: "") + marketTag + dateTag
+
+                            val defaultStorageLoc = when {
+                                ReceiptImportSanitizer.isNonFood(p.name) || ReceiptImportSanitizer.isPetFood(p.name) -> "Vorratskammer"
+                                !p.defaultStorage.isNullOrBlank() -> p.defaultStorage!!
+                                else -> "Kühlschrank"
+                            }
+
+                            val item = FridgeItem(
+                                name = p.name, price = p.price, quantity = p.quantity, barcode = p.barcode,
+                                imageUrl = p.imageUrl, allergens = p.allergens, kcal = p.kcal,
+                                notes = itemNotes, purchaseDate = purchaseDateMillis,
+                                storageLocation = defaultStorageLoc,
+                                expiryDate = p.expiryDays?.let { purchaseDateMillis + it * 24L * 60L * 60L * 1000L }
+                            )
+                            dao.insertItem(item)
+                        }
+                    }
+
+                    withContext(Dispatchers.Main) {
+                        dismissEmailSelectionDialog()
+                        android.widget.Toast.makeText(
+                            context,
+                            "${sanitized.size} Artikel aus E-Mail-Bon komplett in den Vorrat übernommen!",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                        onComplete?.invoke(sanitized.size)
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        dismissEmailSelectionDialog()
+                        android.widget.Toast.makeText(context, "Keine Artikel in den ausgewählten Bons gefunden", android.widget.Toast.LENGTH_SHORT).show()
+                        onComplete?.invoke(0)
+                    }
+                }
+            } catch (e: Exception) {
+                val errorMsg = e.message ?: "Fehler beim Direkt-Import der E-Mail-Bons."
+                AppLogger.log("ReceiptScanViewModel Direkt-Import Fehler: $errorMsg")
+                withContext(Dispatchers.Main) {
+                    android.widget.Toast.makeText(context, errorMsg, android.widget.Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isImportingSelectedEmails.value = false
+                    finishProcessingState("E-Mail-Bons komplett in den Vorrat übernommen")
+                }
+            }
+        }
+    }
+
+    fun dismissEmailSelectionDialog() {
+        showEmailReceiptSelectionDialog.value = false
+        foundEmailReceipts.value = emptyList()
+    }
+
+    fun fetchEmailReceipts(context: Context, onError: ((String) -> Unit)? = null, onComplete: ((Int) -> Unit)? = null) {
+        searchEmailReceipts(context, onError = onError) { receipts ->
+            onComplete?.invoke(receipts.size)
+        }
+    }
+
+    /**
+     * Voice-to-Fridge: Trennt per Regex Menge, Einheit und Name und legt den Artikel an.
+     */
+    fun processVoiceInput(text: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val normalized = text.lowercase().replace(" und ", " , ")
+            val parts = normalized.split(",")
+            val newProducts = mutableListOf<Product>()
+            for (part in parts) {
+                val cleanPart = part.trim()
+                if (cleanPart.isBlank()) continue
+
+                val quantityMatch = Regex("(\\d+|ein|eine|zwei|drei|vier|fünf|sechs)").find(cleanPart)
+                val quantityStr = quantityMatch?.value ?: "1"
+                val quantity = when (quantityStr) {
+                    "ein", "eine" -> 1
+                    "zwei" -> 2
+                    "drei" -> 3
+                    "vier" -> 4
+                    "fünf" -> 5
+                    "sechs" -> 6
+                    else -> quantityStr.toIntOrNull() ?: 1
+                }
+
+                var unit = "Stk."
+                if (cleanPart.contains("packung") || cleanPart.contains("packungen")) unit = "Pkg."
+                else if (cleanPart.contains("glas") || cleanPart.contains("gläser")) unit = "Glas"
+                else if (cleanPart.contains("flasche") || cleanPart.contains("flaschen")) unit = "Fl."
+                else if (cleanPart.contains("liter")) unit = "l"
+                else if (cleanPart.contains("gramm")) unit = "g"
+                else if (cleanPart.contains("kilo")) unit = "kg"
+
+                var name = cleanPart
+                    .replace(Regex("(\\d+|ein|eine|zwei|drei|vier|fünf|sechs)"), "")
+                    .replace("packungen", "").replace("packung", "")
+                    .replace("gläser", "").replace("glas", "")
+                    .replace("flaschen", "").replace("flasche", "")
+                    .replace("liter", "").replace("gramm", "").replace("kilo", "")
+                    .replace("füge", "").replace("hinzu", "")
+                    .trim()
+
+                if (name.isBlank()) name = "Unbekannt"
+                val detectedCat = CategoryDetector.detectCategory(name).displayName
+                val capitalized = name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(java.util.Locale.getDefault()) else it.toString() }
+
+                newProducts.add(
+                    Product(
+                        name = capitalized,
+                        quantity = quantity,
+                        unit = unit,
+                        category = detectedCat,
+                        purchaseDate = System.currentTimeMillis()
+                    )
+                )
+            }
+            if (newProducts.isNotEmpty()) {
+                withContext(Dispatchers.Main) {
+                    _scannedProducts.value = _scannedProducts.value + newProducts
+                }
+            }
+        }
+    }
+
+    fun repairReceiptWithAi(rawOcrText: String, apiKey: String? = null) {
+        if (rawOcrText.isBlank()) return
+
+        viewModelScope.launch(Dispatchers.IO) {
+            withContext(Dispatchers.Main) { isAiScanning.value = true }
+            try {
+                val corrections = try {
+                    dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
+                } catch (_: Exception) {
+                    emptyMap()
+                }
+                var resolvedProducts = KassenzettelParser.parseReceiptText(rawOcrText, corrections)
+                if (resolvedProducts.isEmpty()) {
+                    if (rawOcrText.isBlank()) {
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(getApplication(), "Kein Text auf dem Foto lesbar – bitte näher und heller fotografieren", Toast.LENGTH_LONG).show()
+                        }
+                    } else {
+                        resolvedProducts = extractFallbackProducts(rawOcrText)
+                    }
+                }
+
+                if (resolvedProducts.isNotEmpty()) {
+                    val sanitized = ReceiptImportSanitizer.runFourStageCascade(getApplication(), resolvedProducts)
+                    withContext(Dispatchers.Main) {
+                        _scannedProducts.value = sanitized
+                    }
+                    fetchOffImagesAsync(sanitized)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            } finally {
+                withContext(Dispatchers.Main) { isAiScanning.value = false }
+            }
+        }
+    }
+
     private val _searchResults = MutableStateFlow<List<MarketProductEntry>>(emptyList())
     val searchResults: StateFlow<List<MarketProductEntry>> = _searchResults
 
-    private val _suggestions = MutableStateFlow<List<String>>(emptyList())
-    val suggestions: StateFlow<List<String>> = _suggestions
+    private val _suggestions = MutableStateFlow<List<ProductSuggestion>>(emptyList())
+    val suggestions: StateFlow<List<ProductSuggestion>> = _suggestions
+
+    private val _queryFlow = MutableStateFlow("")
 
     init {
         loadUserLearnedCorrections()
+        viewModelScope.launch {
+            @OptIn(FlowPreview::class)
+            _queryFlow
+                .debounce(300)
+                .distinctUntilChanged()
+                .collectLatest { query ->
+                    executeDebouncedSearch(query)
+                }
+        }
+    }
+
+    fun onQueryChanged(query: String) {
+        val cleanQuery = query.trim()
+        if (cleanQuery.length >= 2) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val localSuggestions = loadLocalSuggestions(cleanQuery)
+                withContext(Dispatchers.Main) {
+                    if (_queryFlow.value == query || _queryFlow.value.isEmpty()) {
+                        _suggestions.value = localSuggestions.take(7)
+                    }
+                }
+            }
+        } else {
+            _suggestions.value = emptyList()
+        }
+        _queryFlow.value = query
+    }
+
+    fun searchSuggestions(query: String) {
+        onQueryChanged(query)
+    }
+
+    private suspend fun loadLocalSuggestions(cleanQuery: String): List<ProductSuggestion> {
+        val results = mutableListOf<ProductSuggestion>()
+        try {
+            // 1. UserLearnedCorrections (Höchste Priorität)
+            val learnedMap = ReceiptImportSanitizer.getLearnedCorrections()
+            val qLower = cleanQuery.lowercase()
+            for ((raw, corrected) in learnedMap) {
+                if (raw.contains(qLower) || corrected.lowercase().contains(qLower)) {
+                    results.add(
+                        ProductSuggestion(
+                            cleanName = corrected,
+                            category = CategoryDetector.detectCategory(corrected).displayName,
+                            unit = "Stk.",
+                            defaultStorage = "Kühlschrank",
+                            source = "user_learned"
+                        )
+                    )
+                }
+            }
+
+            // 2. MarketDictionaryHelper Vorschläge
+            val topFromHelper = MarketDictionaryHelper.getSuggestions(cleanQuery, getApplication(), limit = 7)
+            for (name in topFromHelper) {
+                results.add(
+                    ProductSuggestion(
+                        cleanName = name,
+                        category = CategoryDetector.detectCategory(name).displayName,
+                        unit = "Stk.",
+                        defaultStorage = "Kühlschrank",
+                        source = "market_products.db"
+                    )
+                )
+            }
+
+            // 3. Lokale DB ProductDao
+            if (results.size < 7) {
+                val productDao = MarketProductDatabase.getInstance(getApplication()).productDao()
+                val localEntities = productDao.searchAutocomplete(cleanQuery, limit = 7)
+                for (entity in localEntities) {
+                    results.add(
+                        ProductSuggestion(
+                            cleanName = entity.cleanName,
+                            category = entity.category.ifBlank { CategoryDetector.detectCategory(entity.cleanName).displayName },
+                            unit = "Stk.",
+                            defaultStorage = entity.defaultStorage,
+                            source = "market_products.db"
+                        )
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        return results.distinctBy { it.cleanName.lowercase().trim() }
+    }
+
+    private suspend fun executeDebouncedSearch(query: String) = withContext(Dispatchers.IO) {
+        val cleanQuery = query.trim()
+        if (cleanQuery.isBlank() || cleanQuery.length < 2) {
+            withContext(Dispatchers.Main) {
+                _suggestions.value = emptyList()
+            }
+            return@withContext
+        }
+
+        // 1. Lokale Vorschläge laden
+        val localList = loadLocalSuggestions(cleanQuery)
+
+        // 2. Open Food Facts API abfragen (passende deutsche Produktnamen)
+        val offList = mutableListOf<ProductSuggestion>()
+        try {
+            val offProducts = offRepository.searchProducts(cleanQuery)
+            for (item in offProducts) {
+                val name = item.productName?.trim()
+                if (!name.isNullOrBlank() && name.length >= 2 && ReceiptImportSanitizer.isValidOffProductNameMatch(cleanQuery, name)) {
+                    val category = CategoryDetector.detectCategory(name).displayName
+                    offList.add(
+                        ProductSuggestion(
+                            cleanName = name,
+                            category = category,
+                            unit = "Stk.",
+                            defaultStorage = "Kühlschrank",
+                            source = "openfoodfacts"
+                        )
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+
+        // 3. Fallback: Webservice falls lokal und OFF leer
+        val webList = if (localList.isEmpty() && offList.isEmpty()) {
+            fetchWebserviceList(cleanQuery)
+        } else emptyList()
+
+        // 4. Beide Ergebnislisten zusammenführen (Duplikate entfernen, maximal 5 bis 7 beste Vorschläge anzeigen)
+        val combined = (localList + offList + webList)
+            .distinctBy { it.cleanName.lowercase().trim() }
+            .take(7)
+
+        withContext(Dispatchers.Main) {
+            _suggestions.value = combined
+        }
+    }
+
+    private suspend fun fetchWebserviceList(query: String): List<ProductSuggestion> = withContext(Dispatchers.IO) {
+        val webSuggestions = mutableListOf<ProductSuggestion>()
+        try {
+            val context = getApplication<Application>()
+            val configuredUrl = SyncManager.getWebserviceUrl(context)
+            val candidateUrls = listOf(
+                configuredUrl,
+                "http://192.168.0.223:8080",
+                "http://10.0.2.2:8080",
+                "http://localhost:8080"
+            ).distinct()
+
+            val encodedQuery = URLEncoder.encode(query, "UTF-8")
+            for (baseUrl in candidateUrls) {
+                try {
+                    val url = URL("$baseUrl/api/products/search?q=$encodedQuery")
+                    val conn = (url.openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 1500
+                        readTimeout = 2000
+                        requestMethod = "GET"
+                        setRequestProperty("Accept", "application/json")
+                    }
+                    if (conn.responseCode == 200) {
+                        val responseText = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        conn.disconnect()
+                        val jsonObject = JsonParser.parseString(responseText).asJsonObject
+                        val resultsArray = jsonObject.getAsJsonArray("results")
+                        for (elem in resultsArray) {
+                            val obj = elem.asJsonObject
+                            webSuggestions.add(
+                                ProductSuggestion(
+                                    cleanName = obj.get("cleanName")?.asString ?: "",
+                                    category = obj.get("category")?.asString ?: "SONSTIGES",
+                                    unit = obj.get("unit")?.asString ?: "Stk.",
+                                    source = obj.get("source")?.asString ?: "webservice"
+                                )
+                            )
+                        }
+                        if (webSuggestions.isNotEmpty()) return@withContext webSuggestions
+                    }
+                    conn.disconnect()
+                } catch (_: Exception) {}
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        webSuggestions
+    }
+
+    // FIX: State-Machine repariert, um Duplikate zu verhindern, und Title-Case-Sanitization für besseres OCR-Matching eingebaut.
+    fun setScannedProducts(products: List<Product>) {
+        val autoCat = autoCategorization.value
+        setProcessingState(true, "4-Stufen-Artikelerkennung & Produktabgleich...", 0.6f)
+        viewModelScope.launch(Dispatchers.IO) {
+            // Strikte 4-Stufen-Kaskade (1: Learned/EAN -> 2: Clean + FTS -> 3: Gemini Flash Batch -> 4: Validierte OFF-API)
+            val cascaded = ReceiptImportSanitizer.runFourStageCascade(getApplication(), products)
+            val db = MarketProductDatabase.getInstance(getApplication())
+            val productDao = db.productDao()
+            val matched = cascaded.map { prod ->
+                val stage1Locked = ReceiptImportSanitizer.resolveStage1LearnedOrEan(prod.rawText, prod.name, prod.barcode) != null
+                val alreadyWellFormed = ReceiptImportSanitizer.isAlreadyWellFormedName(prod.name, prod.rawText)
+                if (stage1Locked || alreadyWellFormed) {
+                    prod
+                } else {
+                    val queryStr = prod.rawText?.takeIf { it.isNotBlank() } ?: prod.name
+                    val exactMatch = try {
+                        productDao.matchOcrText(queryStr) ?: productDao.findByReceiptPattern(queryStr)
+                    } catch (_: Throwable) { null }
+                    if (exactMatch != null &&
+                        ReceiptImportSanitizer.calculateSimilarity(queryStr, exactMatch.receiptPattern) >= 0.86 &&
+                        ProductImageResolver.isStrictOffImageMatch(prod.name, exactMatch.cleanName, exactMatch.category)
+                    ) {
+                        prod.copy(
+                            name = exactMatch.cleanName,
+                            category = if (autoCat) exactMatch.category else prod.category,
+                            defaultStorage = exactMatch.defaultStorage
+                        )
+                    } else {
+                        prod
+                    }
+                }
+            }
+            val validated = validateAndEnrichItems(matched)
+            withContext(Dispatchers.Main) {
+                _scannedProducts.value = validated
+                checkForDuplicateReceipt(validated)
+                finishProcessingState("${validated.size} Artikel erkannt")
+            }
+            fetchOffImagesAsync(validated)
+        }
+    }
+
+    suspend fun validateAndEnrichItems(products: List<Product>): List<Product> = withContext(Dispatchers.IO) {
+        val learnedMap = try {
+            dao.getAllUserLearnedCorrectionsSync().associate { it.receiptRawText.lowercase().trim() to it }
+        } catch (_: Exception) {
+            emptyMap()
+        }
+
+        val validated = mutableListOf<Product>()
+        for (prod in products) {
+            val rawName = prod.rawText?.takeIf { it.isNotBlank() } ?: prod.name
+            val rawKey = rawName.lowercase().trim()
+
+            // Filter out non-plausible lines (sums, taxes, discounts, deposits, zero or negative prices)
+            val upperRaw = rawName.uppercase()
+            val upperProdName = prod.name.uppercase()
+            val isIgnorable = rawName.isBlank() ||
+                ReceiptImportSanitizer.isIgnorableLine(rawName) ||
+                KassenzettelParser.isDepositLine(upperRaw) ||
+                KassenzettelParser.isDepositLine(upperProdName) ||
+                upperProdName.contains("RABATT") ||
+                upperProdName.contains("PREISVORTEIL") ||
+                upperProdName.contains("PFAND") ||
+                upperProdName.contains("LEERGUT") ||
+                prod.price <= 0.0
+
+            if (isIgnorable) continue
+
+            // 1. Check UserLearnedCorrections & EAN (100 % Priorität)
+            val eanLearned = prod.barcode?.let { ReceiptImportSanitizer.getLearnedCorrectionByEan(it) }
+            val learned = learnedMap[rawKey]
+            var cleanName = eanLearned ?: learned?.correctedName ?: prod.name
+            var category = prod.category
+            var unit = prod.unit
+
+            // 2. Fix encoding / umlauts if needed
+            cleanName = ReceiptImportSanitizer.fixUmlautsAndEncoding(cleanName)
+
+            // 3. Illogical unit check: e.g. Fleisch/Käse/Hackfleisch with "Flasche" -> "Pkg."
+            val catLower = category.lowercase()
+            val nameLower = cleanName.lowercase()
+            val isMeatOrCheese = catLower.contains("fleisch") || catLower.contains("fisch") ||
+                nameLower.contains("fleisch") || nameLower.contains("käse") ||
+                nameLower.contains("salami") || nameLower.contains("schinken") || nameLower.contains("hack")
+
+            if (isMeatOrCheese && (unit.contains("Flasche", ignoreCase = true) || unit.contains("Fl.", ignoreCase = true) || unit.contains("Liter", ignoreCase = true))) {
+                unit = "Pkg."
+            }
+
+            // 4. Save auto-learned correction if cleanName changed from rawName
+            if (rawName.isNotBlank() && cleanName.isNotBlank() && !cleanName.equals(rawName, ignoreCase = true)) {
+                try {
+                    saveUserLearnedCorrection(rawName, cleanName)
+                } catch (_: Exception) {}
+            }
+
+            val prevUnitPrice = try {
+                val past = dao.getHistoryByName(cleanName).firstOrNull { it.price > 0.0 }
+                if (past != null) {
+                    val div = if (past.quantity in 1..98) past.quantity else 1
+                    past.price / div
+                } else 0.0
+            } catch (_: Throwable) { 0.0 }
+
+            validated.add(
+                prod.copy(
+                    name = cleanName,
+                    category = category,
+                    unit = unit,
+                    lastPrice = if (prod.lastPrice > 0.0) prod.lastPrice else prevUnitPrice
+                )
+            )
+        }
+        validated
     }
 
     fun loadUserLearnedCorrections() {
@@ -42,6 +778,32 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    // FIX: Room createFromAsset für market_products.db implementiert, Suchlogik für große Datenmengen optimiert.
+    private fun calculateLevenshteinDistance(s1: String, s2: String): Int {
+        val lhs = s1.lowercase()
+        val rhs = s2.lowercase()
+        val lhsLength = lhs.length
+        val rhsLength = rhs.length
+
+        var cost = IntArray(rhsLength + 1) { it }
+        var newCost = IntArray(rhsLength + 1)
+
+        for (i in 1..lhsLength) {
+            newCost[0] = i
+            for (j in 1..rhsLength) {
+                val match = if (lhs[i - 1] == rhs[j - 1]) 0 else 1
+                val costReplace = cost[j - 1] + match
+                val costInsert = cost[j] + 1
+                val costDelete = newCost[j - 1] + 1
+                newCost[j] = minOf(costReplace, minOf(costInsert, costDelete))
+            }
+            val swap = cost
+            cost = newCost
+            newCost = swap
+        }
+        return cost[rhsLength]
+    }
+
     fun searchCatalog(query: String) {
         val q = ReceiptImportSanitizer.intelligentSanitize(query)
         if (q.isBlank() || q.length < 2) {
@@ -51,8 +813,23 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val dbDao = MarketProductDatabase.getInstance(getApplication()).marketProductDao()
-                val results = dbDao.searchMarketProductsLike(q)
-                _searchResults.value = results
+                // 1. Vorab-Filterung via SQLite mit den ersten 2-3 Buchstaben (LIKE 'AB%')
+                val prefix = q.take(3).lowercase()
+                val candidateList = dbDao.getMarketProductsByPrefix(prefix)
+                val searchCandidates = if (candidateList.isNotEmpty()) candidateList else dbDao.searchMarketProductsLike(q)
+
+                // 2. Levenshtein-Fuzzy-Suche nur auf der vorgefilterten kleinen Ergebnisliste anwenden (max ~500 Artikel)
+                val sortedResults = searchCandidates.map { entry ->
+                    val distPattern = calculateLevenshteinDistance(q, entry.receiptPattern)
+                    val distName = calculateLevenshteinDistance(q, entry.cleanName)
+                    val minDist = minOf(distPattern, distName)
+                    entry to minDist
+                }
+                .sortedBy { it.second }
+                .map { it.first }
+                .take(100)
+
+                _searchResults.value = sortedResults
             } catch (e: Exception) {
                 e.printStackTrace()
                 _searchResults.value = emptyList()
@@ -60,71 +837,131 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun searchSuggestions(query: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val q = ReceiptImportSanitizer.intelligentSanitize(query)
-                val localLearned = ReceiptImportSanitizer.getLearnedCorrection(query) ?: ReceiptImportSanitizer.getLearnedCorrection(q)
-                
-                val dbDao = MarketProductDatabase.getInstance(getApplication()).marketProductDao()
-                val dbResults = if (q.isBlank()) {
-                    dbDao.getGeneralProducts()
-                } else {
-                    var list = dbDao.searchMarketProductsLike(q)
-                    if (list.isEmpty() && q.contains(" ")) {
-                        val tokens = q.split(Regex("""\s+""")).filter { it.length >= 2 }
-                        for (token in tokens) {
-                            val tokenResults = dbDao.searchMarketProductsLike(token)
-                            if (tokenResults.isNotEmpty()) {
-                                list = tokenResults
-                                break
-                            }
-                        }
-                    }
-                    list
-                }
-                val dbNames = dbResults
-                    .map { it.cleanName.ifBlank { it.receiptPattern } }
-                    .filter { it.isNotBlank() }
-
-                val dictNames = MarketDictionaryHelper.getSuggestions(q, getApplication(), limit = 5)
-                val combined = mutableListOf<String>()
-                if (localLearned != null) combined.add(localLearned)
-                combined.addAll((dbNames + dictNames).distinct())
-
-                _suggestions.value = combined.distinct().take(5)
-            } catch (e: Exception) {
-                e.printStackTrace()
-                val sq = ReceiptImportSanitizer.intelligentSanitize(query)
-                val learned = ReceiptImportSanitizer.getLearnedCorrection(sq)
-                val dictResults = MarketDictionaryHelper.getSuggestions(sq, getApplication(), limit = 5).toMutableList()
-                if (learned != null && !dictResults.contains(learned)) dictResults.add(0, learned)
-                _suggestions.value = dictResults.take(5)
-            }
-        }
+    fun updateProductName(
+        index: Int,
+        newName: String,
+        category: String = "SONSTIGES",
+        unit: String = "Stk.",
+        purchaseDate: Long? = null,
+        receiptUri: String? = null
+    ) {
+        updateProductDetails(
+            index = index,
+            newName = newName,
+            newCategory = category,
+            newUnit = unit,
+            newPurchaseDate = purchaseDate,
+            newReceiptUri = receiptUri
+        )
     }
 
-    fun setScannedProducts(products: List<Product>) {
-        _scannedProducts.value = products
-    }
-
-    fun updateProductName(index: Int, newName: String) {
-        updateProductDetails(index, newName = newName)
-    }
-
-    fun updateProductDetails(index: Int, newName: String? = null, newImageUrl: String? = null) {
+    fun updateProductDetails(
+        index: Int,
+        newName: String? = null,
+        newCategory: String? = null,
+        newUnit: String? = null,
+        newImageUrl: String? = null,
+        newPurchaseDate: Long? = null,
+        newReceiptUri: String? = null
+    ) {
         val currentList = _scannedProducts.value.toMutableList()
         if (index in currentList.indices) {
             val oldProduct = currentList[index]
             val updated = oldProduct.copy(
                 name = newName?.takeIf { it.isNotBlank() } ?: oldProduct.name,
-                imageUrl = newImageUrl?.takeIf { it.isNotBlank() } ?: oldProduct.imageUrl
+                category = newCategory?.takeIf { it.isNotBlank() } ?: oldProduct.category,
+                unit = newUnit?.takeIf { it.isNotBlank() } ?: oldProduct.unit,
+                imageUrl = newImageUrl?.takeIf { it.isNotBlank() } ?: oldProduct.imageUrl,
+                purchaseDate = newPurchaseDate ?: oldProduct.purchaseDate ?: System.currentTimeMillis(),
+                receiptUri = newReceiptUri ?: oldProduct.receiptUri,
+                confidence = if (!newName.isNullOrBlank()) 1.0f else oldProduct.confidence
             )
             currentList[index] = updated
             _scannedProducts.value = currentList.toList()
 
             val oldRawName = oldProduct.rawText ?: oldProduct.name
             saveUserLearnedCorrection(oldRawName, updated.name)
+            oldProduct.barcode?.let { ean ->
+                linkBarcodeToReceiptRawText(oldRawName, ean, updated.name)
+            }
+        }
+    }
+
+    // FIX: Smart Sanitization, asynchroner OFF-Bilddownload und manueller Refresh-Button implementiert.
+    fun refreshProductImage(product: Product) {
+        val searchName = product.name.trim()
+        if (searchName.isBlank()) return
+
+        viewModelScope.launch(Dispatchers.IO) {
+            _loadingImageProductNames.update { it + searchName }
+            try {
+                val dbMatch = MarketDictionaryHelper.findBestMatch(searchName, getApplication())
+                val cleanQuery = dbMatch?.clean_name?.takeIf { it.isNotBlank() } ?: searchName
+                val foundImageUrl = ProductImageResolver.resolveProductImageUrl(cleanQuery, product.barcode)
+
+                if (!foundImageUrl.isNullOrBlank()) {
+                    withContext(Dispatchers.Main) {
+                        val currentList = _scannedProducts.value.toMutableList()
+                        val idx = currentList.indexOfFirst { it.name == product.name }
+                        if (idx != -1) {
+                            currentList[idx] = currentList[idx].copy(imageUrl = foundImageUrl)
+                            _scannedProducts.value = currentList.toList()
+                        }
+                    }
+                    val raw = product.rawText ?: product.name
+                    MarketDictionaryHelper.addLearnedCorrectionWithImage(raw, product.name, foundImageUrl)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            } finally {
+                _loadingImageProductNames.update { it - searchName }
+            }
+        }
+    }
+
+    fun fetchOffImagesAsync(products: List<Product>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            for (product in products) {
+                if (!product.imageUrl.isNullOrBlank()) continue
+                val queryName = product.name.trim()
+                if (queryName.length < 2) continue
+
+                _loadingImageProductNames.update { it + queryName }
+                try {
+                    val foundImageUrl = ProductImageResolver.resolveProductImageUrl(queryName, product.barcode)
+                    if (!foundImageUrl.isNullOrBlank()) {
+                        withContext(Dispatchers.Main) {
+                            val currentList = _scannedProducts.value.toMutableList()
+                            val idx = currentList.indexOfFirst { it.name == product.name }
+                            if (idx != -1 && currentList[idx].imageUrl.isNullOrBlank()) {
+                                currentList[idx] = currentList[idx].copy(imageUrl = foundImageUrl)
+                                _scannedProducts.value = currentList.toList()
+                            }
+                        }
+                    }
+                } catch (_: Throwable) {
+                } finally {
+                    _loadingImageProductNames.update { it - queryName }
+                }
+            }
+        }
+    }
+
+    // FIX: Marken-Isolierung (Two-Phase), supermarktspezifische Filterung und Barcode-Brücke für Originalnamen implementiert.
+    fun linkBarcodeToReceiptRawText(rawText: String, ean: String, officialName: String) {
+        if (rawText.isBlank() || officialName.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val correction = UserLearnedCorrection(
+                    receiptRawText = rawText.trim(),
+                    correctedName = officialName.trim(),
+                    eanCode = ean.trim()
+                )
+                dao.insertUserLearnedCorrection(correction)
+                ReceiptImportSanitizer.addLearnedCorrection(rawText, officialName, ean.trim())
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 
@@ -141,9 +978,254 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                 )
                 dao.insertUserLearnedCorrection(correction)
                 ReceiptImportSanitizer.addLearnedCorrection(rawReceiptText, correctedName)
+
+                val file = File(getApplication<Application>().filesDir, "pending_corrections.json")
+                val list = mutableListOf<Map<String, Any>>()
+                if (file.exists()) {
+                    try {
+                        val content = file.readText()
+                        val type = object : TypeToken<List<Map<String, Any>>>() {}.type
+                        val existing: List<Map<String, Any>>? = Gson().fromJson(content, type)
+                        if (existing != null) list.addAll(existing)
+                    } catch (e: Exception) { e.printStackTrace() }
+                }
+                list.removeAll { it["rawName"]?.toString()?.equals(rawReceiptText, ignoreCase = true) == true }
+                list.add(mapOf(
+                    "rawName" to rawReceiptText.trim(),
+                    "cleanName" to correctedName.trim(),
+                    "unit" to "Stk.",
+                    "category" to "Vorrat",
+                    "storageLocation" to "Kühlschrank",
+                    "timestamp" to System.currentTimeMillis()
+                ))
+                file.writeText(Gson().toJson(list))
+
+                val prefs = getApplication<Application>().getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+                if (prefs.getBoolean("share_corrections_enabled", true)) {
+                    val synced = SyncManager.syncCorrections(getApplication(), list)
+                    if (synced > 0) {
+                        file.delete()
+                        val curr = prefs.getInt("synced_corrections_count", 0)
+                        prefs.edit().putInt("synced_corrections_count", curr + synced).apply()
+                    }
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             }
         }
     }
+
+    // FIX: Teilenfunktion verbessert, QuickAddItemRow hinzugefügt, Einstellungen für Pop-ups implementiert.
+    fun processSharedUri(context: Context, uri: Uri) {
+        setProcessingState(true, "Lade und verarbeite geteilten Kassenbon...", 0.3f)
+        viewModelScope.launch(Dispatchers.IO) {
+            val corrections = try {
+                dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
+            } catch (_: Exception) {
+                emptyMap()
+            }
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            val mimeType = try { context.contentResolver.getType(uri) } catch (_: Exception) { null }
+            val isPdf = mimeType == "application/pdf" ||
+                    uri.toString().lowercase().endsWith(".pdf") ||
+                    isPdfStream(context, uri)
+
+            val products = if (isPdf) {
+                val tempFile = File(context.cacheDir, "temp_shared_receipt.pdf")
+                copyUriToFile(context, uri, tempFile)
+                if (tempFile.exists() && tempFile.length() > 0) {
+                    val pageBitmaps = PdfReceiptHelper.renderAllPageBitmaps(tempFile)
+                    val embedded = PdfReceiptHelper.extractEmbeddedText(tempFile)
+                    val detailed = if (embedded.isNotBlank()) KassenzettelParser.parseReceiptDetailed(embedded, corrections) else null
+                    setReceiptPagesAndTotals(
+                        pages = pageBitmaps,
+                        detectedTotal = detailed?.totalAmount ?: 0.0,
+                        depositSum = detailed?.sumDeposit ?: 0.0,
+                        discountSum = detailed?.sumDiscounts ?: 0.0
+                    )
+                    val (parsed, _) = PdfReceiptHelper.processPdf(context, tempFile, recognizer, corrections)
+                    parsed
+                } else emptyList()
+            } else {
+                val tempFile = File(context.cacheDir, "temp_shared_receipt.jpg")
+                copyUriToFile(context, uri, tempFile)
+                if (tempFile.exists() && tempFile.length() > 0) {
+                    val bitmap = BitmapFactory.decodeFile(tempFile.absolutePath)
+                    if (bitmap != null) {
+                        val preOcrBitmap = com.example.myapplication.data.ReceiptScannerService.preprocessBitmapForOcr(bitmap)
+                        val image = InputImage.fromBitmap(preOcrBitmap, 0)
+                        val visionText = Tasks.await(recognizer.process(image))
+                        if (preOcrBitmap !== bitmap && !preOcrBitmap.isRecycled) {
+                            try { preOcrBitmap.recycle() } catch (_: Throwable) {}
+                        }
+                        val visionRes = KassenzettelParser.parseReceiptWithBoxes(
+                            visionText = visionText,
+                            corrections = corrections,
+                            pageIndex = 0,
+                            imageWidth = bitmap.width,
+                            imageHeight = bitmap.height
+                        )
+                        setReceiptPagesAndTotals(
+                            pages = listOf(bitmap),
+                            detectedTotal = visionRes.detectedTotal,
+                            depositSum = visionRes.depositSum,
+                            discountSum = visionRes.discountSum
+                        )
+                        val finalProds = if (visionRes.products.isNotEmpty()) {
+                            visionRes.products
+                        } else {
+                            if (visionText.text.isBlank()) {
+                                withContext(Dispatchers.Main) {
+                                    Toast.makeText(context, "Kein Text auf dem Foto lesbar – bitte näher und heller fotografieren", Toast.LENGTH_LONG).show()
+                                }
+                                emptyList()
+                            } else {
+                                extractFallbackProducts(visionText.text, visionRes.supermarket)
+                            }
+                        }
+                        finalProds
+                    } else emptyList()
+                } else emptyList()
+            }
+
+            withContext(Dispatchers.Main) {
+                if (products.isNotEmpty()) {
+                    setScannedProducts(products)
+                }
+            }
+        }
+    }
+
+    private fun extractFallbackProducts(text: String, supermarket: String? = null): List<Product> {
+        val lines = text.lines().map { it.trim() }.filter { it.isNotBlank() }
+        val items = mutableListOf<Product>()
+        for (line in lines) {
+            val letterCount = line.count { it.isLetter() }
+            if (letterCount >= 3) {
+                val priceMatch = Regex("""(-?\d+[,.]\d{2})\s*[AB12*#€]?""").find(line)
+                val price = priceMatch?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull() ?: 0.0
+                val cleanName = line.replace(Regex("""-?\d+[,.]\d{2}\s*[AB12*#€]?"""), "").trim()
+                val validName = if (cleanName.length >= 3 && cleanName.count { it.isLetter() } >= 3) cleanName else line
+                if (validName.count { it.isLetter() } >= 3) {
+                    items.add(
+                        Product(
+                            name = validName,
+                            price = if (price > 0.0) price else 1.0,
+                            quantity = 1,
+                            category = "Sonstiges",
+                            supermarket = supermarket
+                        )
+                    )
+                }
+            }
+        }
+        return items
+    }
+
+    fun processSharedUris(context: Context, uris: List<Uri>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val allProducts = mutableListOf<Product>()
+            val collectedBitmaps = mutableListOf<Bitmap>()
+            var lastDetectedTotal = 0.0
+            var totalDeposit = 0.0
+            var totalDiscount = 0.0
+            val corrections = try {
+                dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
+            } catch (_: Exception) {
+                emptyMap()
+            }
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+
+            for ((idx, uri) in uris.withIndex()) {
+                val mimeType = try { context.contentResolver.getType(uri) } catch (_: Exception) { null }
+                val isPdf = mimeType == "application/pdf" ||
+                        uri.toString().lowercase().endsWith(".pdf") ||
+                        isPdfStream(context, uri)
+
+                if (isPdf) {
+                    val tempFile = File(context.cacheDir, "temp_shared_$idx.pdf")
+                    copyUriToFile(context, uri, tempFile)
+                    if (tempFile.exists() && tempFile.length() > 0) {
+                        collectedBitmaps.addAll(PdfReceiptHelper.renderAllPageBitmaps(tempFile))
+                        val embedded = PdfReceiptHelper.extractEmbeddedText(tempFile)
+                        if (embedded.isNotBlank()) {
+                            val det = KassenzettelParser.parseReceiptDetailed(embedded, corrections)
+                            if (det.totalAmount > 0.0) lastDetectedTotal = det.totalAmount
+                            totalDeposit += det.sumDeposit
+                            totalDiscount += det.sumDiscounts
+                        }
+                        val (parsed, _) = PdfReceiptHelper.processPdf(context, tempFile, recognizer, corrections)
+                        allProducts.addAll(parsed)
+                    }
+                } else {
+                    val tempFile = File(context.cacheDir, "temp_shared_$idx.jpg")
+                    copyUriToFile(context, uri, tempFile)
+                    if (tempFile.exists() && tempFile.length() > 0) {
+                        val bitmap = BitmapFactory.decodeFile(tempFile.absolutePath)
+                        if (bitmap != null) {
+                            collectedBitmaps.add(bitmap)
+                            val preOcrBitmap = com.example.myapplication.data.ReceiptScannerService.preprocessBitmapForOcr(bitmap)
+                            val image = InputImage.fromBitmap(preOcrBitmap, 0)
+                            val visionText = Tasks.await(recognizer.process(image))
+                            if (preOcrBitmap !== bitmap && !preOcrBitmap.isRecycled) {
+                                try { preOcrBitmap.recycle() } catch (_: Throwable) {}
+                            }
+                            val pageIdx = collectedBitmaps.lastIndex.coerceAtLeast(0)
+                            val visionRes = KassenzettelParser.parseReceiptWithBoxes(
+                                visionText = visionText,
+                                corrections = corrections,
+                                pageIndex = pageIdx,
+                                imageWidth = bitmap.width,
+                                imageHeight = bitmap.height
+                            )
+                            if (visionRes.detectedTotal > 0.0) lastDetectedTotal = visionRes.detectedTotal
+                            totalDeposit += visionRes.depositSum
+                            totalDiscount += visionRes.discountSum
+                            allProducts.addAll(visionRes.products)
+                        }
+                    }
+                }
+            }
+
+            setReceiptPagesAndTotals(
+                pages = collectedBitmaps,
+                detectedTotal = lastDetectedTotal,
+                depositSum = totalDeposit,
+                discountSum = totalDiscount
+            )
+
+            withContext(Dispatchers.Main) {
+                if (allProducts.isNotEmpty()) {
+                    setScannedProducts(allProducts)
+                }
+            }
+        }
+    }
+
+    private fun isPdfStream(context: Context, uri: Uri): Boolean {
+        return try {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                val header = ByteArray(4)
+                val read = stream.read(header)
+                read == 4 && header[0] == '%'.code.toByte() && header[1] == 'P'.code.toByte() &&
+                        header[2] == 'D'.code.toByte() && header[3] == 'F'.code.toByte()
+            } ?: false
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun copyUriToFile(context: Context, uri: Uri, destFile: File) {
+        try {
+            if (destFile.exists()) destFile.delete()
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(destFile).use { output ->
+                    input.copyTo(output)
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
 }
+

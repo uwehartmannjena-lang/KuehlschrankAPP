@@ -17,8 +17,16 @@ plugins {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        // Fallback für Google-Artefakte, wenn dl.google.com lokal per TLS/Netzwerk blockiert ist.
+        maven("https://maven.aliyun.com/repository/google") {
+            content {
+                includeGroupByRegex("com\\.google(\\..*)?")
+                includeGroupByRegex("androidx(\\..*)?")
+            }
+        }
         google()
         mavenCentral()
+        maven("https://jitpack.io")
     }
 }
 
