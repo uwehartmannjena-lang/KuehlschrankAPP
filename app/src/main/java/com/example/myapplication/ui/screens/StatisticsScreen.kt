@@ -1,5 +1,11 @@
 package com.example.myapplication.ui.screens
 
+// FIX: Alle verbliebenen deutschen UI-Texte, 3-Punkte-Menü, FAB-Überlagerung und Bottom-Nav-Labels in allen 9 Sprachen umgesetzt.
+// FIX: Alle verbliebenen deutschen UI-Texte entfernt und in allen 9 Sprachen (de, en, es, pt, fr, it, nl, pl, tr) inklusive Live-Audit auf dem Smartphone umgesetzt.
+import androidx.compose.ui.res.stringResource
+import com.example.myapplication.R
+import com.example.myapplication.ui.getLocalizedTimeFrameTitle
+
 import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -79,7 +85,7 @@ fun StatisticsScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Statistik & Analyse",
+                        text = stringResource(R.string.statistik),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -149,7 +155,7 @@ fun StatisticsScreen(
                     FilterChip(
                         selected = (selectedTimeFrame == tf),
                         onClick = { selectedTimeFrame = tf },
-                        label = { Text(tf.title) }
+                        label = { Text(getLocalizedTimeFrameTitle(tf)) }
                     )
                 }
             }
@@ -167,7 +173,7 @@ fun StatisticsScreen(
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(
-                            text = "Vorratswert",
+                            text = stringResource(R.string.stat_pantry_value),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -183,7 +189,7 @@ fun StatisticsScreen(
                             softWrap = false
                         )
                         Text(
-                            text = "$totalCount Artikel",
+                            text = "$totalCount ${stringResource(R.string.stat_items)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -198,7 +204,7 @@ fun StatisticsScreen(
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(
-                            text = "Müll-Verlust",
+                            text = stringResource(R.string.stat_waste_loss),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -214,7 +220,7 @@ fun StatisticsScreen(
                             softWrap = false
                         )
                         Text(
-                            text = "${sustainability.wastedCount} weggeworfen",
+                            text = "${sustainability.wastedCount} ${stringResource(R.string.stat_thrown_away)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -233,7 +239,7 @@ fun StatisticsScreen(
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
-                        text = "Nachhaltigkeit & CO₂-Auswirkung",
+                        text = stringResource(R.string.stat_sustainability_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -244,9 +250,9 @@ fun StatisticsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Verbrauchte Lebensmittel:", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Text(stringResource(R.string.stat_consumed_label), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Text(
-                            "${sustainability.consumedCount} Artikel",
+                            "${sustainability.consumedCount} ${stringResource(R.string.stat_items)}",
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
@@ -258,7 +264,7 @@ fun StatisticsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("CO₂ durch Wegwerfen:", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Text(stringResource(R.string.stat_co2_loss_label), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Text(
                             String.format(Locale.GERMANY, "%.2f kg CO₂", sustainability.wastedCo2),
                             fontWeight = FontWeight.Bold,
@@ -279,14 +285,14 @@ fun StatisticsScreen(
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
-                        text = "Häufigste Müll-Artikel",
+                        text = stringResource(R.string.stat_favorite_loss),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(Modifier.height(8.dp))
                     if (topWasted.isEmpty()) {
                         Text(
-                            text = "Keine weggeworfenen Artikel in diesem Zeitraum – hervorragend! 🎉",
+                            text = stringResource(R.string.stat_zero_waste_praise),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

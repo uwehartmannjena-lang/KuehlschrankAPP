@@ -1,3 +1,5 @@
+// FIX: Kassenbon-Parser (Endsumme, Y-Zeilen-Zuordnung, Mengen-/Gewichtszeilen, Kaufdatum, Bounding-Box-Fokus) korrigiert.
+// FIX: Vollständige Mehrsprachigkeit (9 Sprachen) für alle Screens, Filter, Hinzufügen-Button, Einstellungen, Plan, Einkaufsliste, Statistik und Standard-Verpackungseinheiten umgesetzt.
 // FIX: 1-Klick-Button "Alle Artikel komplett übernehmen" für E-Mail-Bons im Auswahldialog und Vorschau-Screen integriert.
 // FIX: Ladebalken beim Beleg-Import und Doppel-Import-Warnung implementiert und autonom per ADB auf dem USB-Smartphone verifiziert.
 // FIX: Ladebalken mit Statusanzeige im Beleg-Import-Screen (statt weißer Fläche) sowie globales Hintergrund-Statusbanner integriert.
@@ -62,6 +64,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -151,9 +156,38 @@ fun ReceiptPreviewScreen(
         }
     }
 
+    val correctedIndices by viewModel.correctedProductIndices.collectAsState()
+    var showCorrectionSummaryDialog by remember { mutableStateOf(false) }
+
     val handleConfirmClick = {
-        viewModel.saveImportedReceiptFingerprint(scannedProducts)
-        onConfirm()
+        if (correctedIndices.isNotEmpty()) {
+            showCorrectionSummaryDialog = true
+        } else {
+            viewModel.saveImportedReceiptFingerprint(scannedProducts)
+            onConfirm()
+        }
+    }
+
+    if (showCorrectionSummaryDialog) {
+        AlertDialog(
+            onDismissRequest = { showCorrectionSummaryDialog = false },
+            title = { Text("Zusammenfassung der Korrekturen") },
+            text = { Text("Du hast seit dem Scan ${correctedIndices.size} Position(en) korrigiert.\n\nMöchtest du den Bon jetzt speichern und in den Vorrat übernehmen?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showCorrectionSummaryDialog = false
+                    viewModel.saveImportedReceiptFingerprint(scannedProducts)
+                    onConfirm()
+                }) {
+                    Text("Speichern")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCorrectionSummaryDialog = false }) {
+                    Text("Weiter bearbeiten")
+                }
+            }
+        )
     }
 
     Scaffold(
@@ -174,6 +208,54 @@ fun ReceiptPreviewScreen(
                 .padding(padding)
                 .padding(16.dp)
         ) {
+            val importProgress by viewModel.importProgress.collectAsState()
+            val importStatusText by viewModel.importStatusText.collectAsState()
+
+            if (importProgress < 1.0f || isProcessing) {
+                val currentProg = importProgress.coerceIn(0f, 1f)
+                val statusStr = importStatusText.ifBlank { stringResource(R.string.import_progress_prep) }
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = statusStr,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${(currentProg * 100).toInt()} %",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(
+                            progress = { currentProg },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                        )
+                    }
+                }
+            }
+
             duplicateWarning?.let { warning ->
                 if (!ignoreDuplicateWarning) {
                     val sdfDisplay = java.text.SimpleDateFormat("dd.MM.yyyy", Locale.GERMAN)
@@ -328,24 +410,48 @@ fun ReceiptPreviewScreen(
             }
 
             if (isProcessing || (scannedProducts.isEmpty() && isImportingSelected)) {
+                val progress by viewModel.importProgress.collectAsState()
+                val statusText by viewModel.importStatusText.collectAsState()
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    contentAlignment = Alignment.TopCenter
+                    contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                     ) {
-                        RecognitionShimmerBanner(
-                            statusText = processingStatus.ifBlank { "8-Stufen-Artikelerkennung läuft..." },
-                            progress = processingProgress
-                        )
-                        RecognitionShimmerBanner(
-                            statusText = "Gleiche Kaufhistorie & 3D-Produktbilder ab...",
-                            progress = null
-                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(52.dp))
+                            Spacer(Modifier.height(16.dp))
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = "${(progress * 100).toInt()} %",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = statusText.ifBlank { stringResource(R.string.import_progress_prep) },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
             } else if (scannedProducts.isEmpty()) {

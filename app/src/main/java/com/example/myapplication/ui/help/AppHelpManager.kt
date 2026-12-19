@@ -30,6 +30,7 @@ data class OnboardingStep(
     val icon: ImageVector = Icons.Default.Info
 )
 
+// FIX: Altes Branding („Kühlschrank Profi“) durch „FoodRadar“ ersetzt und Angebots-Radar-Start bis nach Abschluss des Onboardings verzögert.
 // FIX: Umfassendes Handbuch und Hilfesystem mit 12 detaillierten Themenbereichen, Kategoriefiltern und erweiterten FAQs implementiert.
 object AppHelpManager {
 
@@ -48,16 +49,16 @@ object AppHelpManager {
             id = "barcode_scan",
             title = "Barcode- & Multi-Scan (EAN)",
             category = "Scannen & OCR",
-            summary = "Erfasse Einzelartikel oder mehrere Produkte nacheinander blitzschnell per Barcode-Kamera mit automatischer Produktdatenbank.",
+            summary = "Erfasse Einzelartikel oder meherere Produkte nacheinander blitzschnell per Barcode-Kamera mit automatischer Produktdatenbank.",
             detailedSteps = listOf(
                 "Schritt 1: Tippe auf das Barcode-Symbol in der oberen Leiste oder wähle 'Multi-Scan' im Plus-Menü.",
                 "Schritt 2: Richte die Kamera auf den EAN-Strichcode der Verpackung (EAN-13 oder EAN-8).",
-                "Schritt 3: FrischeRadar gleicht den Code offline mit der internen Produktdatenbank (100.000+ Artikel) und OpenFoodFacts ab.",
+                "Schritt 3: FoodRadar gleicht den Code offline mit der internen Produktdatenbank (100.000+ Artikel) und OpenFoodFacts ab.",
                 "Schritt 4: Produktname, Kategorie, empfohlener Lagerort, Nutri-Score und Produktbild werden automatisch ermittelt.",
                 "Schritt 5: Bestätige Menge und MHD – im Multi-Scan-Modus kannst du sofort das nächste Produkt hintereinander scannen."
             ),
             faqs = listOf(
-                FAQItem("Was passiert bei noch unbekannten Barcodes?", "Gib den Artikelnamen einfach einmalig manuell ein. FrischeRadar lernt den Barcode für alle künftigen Scans dauerhaft."),
+                FAQItem("Was passiert bei noch unbekannten Barcodes?", "Gib den Artikelnamen einfach einmalig manuell ein. FoodRadar lernt den Barcode für alle künftigen Scans dauerhaft."),
                 FAQItem("Werden Nährwerte und Kalorien mitgespeichert?", "Ja, sofern vorhanden werden Nutri-Score, Brennwert (kcal), Fett, Kohlenhydrate und Eiweiß hinterlegt."),
                 FAQItem("Funktioniert der Barcode-Scan auch offline?", "Ja! Die integrierte Markt-Datenbank enthält über 100.000 deutsche Supermarktartikel vollständig offline.")
             ),
@@ -80,7 +81,7 @@ object AppHelpManager {
                 "Schritt 5: Tippe auf 'Speichern', um den gesamten Einkauf mit einem Klick in den Vorrat einzubuchen."
             ),
             faqs = listOf(
-                FAQItem("Wie funktioniert die automatische Ordner-Überwachung?", "In den Einstellungen kannst du ein Scan-Intervall festlegen. FrischeRadar prüft deinen Download-Ordner regelmäßig auf neue Kassenbon-PDFs."),
+                FAQItem("Wie funktioniert die automatische Ordner-Überwachung?", "In den Einstellungen kannst du ein Scan-Intervall festlegen. FoodRadar prüft deinen Download-Ordner regelmäßig auf neue Kassenbon-PDFs."),
                 FAQItem("Werden Pfand und Rabatte berücksichtigt?", "Pfandbeträge werden auf dem virtuellen Pfandkonto verbucht, Rabatte und Pfandrückgaben werden korrekt abgezogen."),
                 FAQItem("Was bedeutet 'Gelerntes Wissen'?", "Kassenbon-Korrekturen merkt sich die App in der lokalen Datenbank und wendet sie bei künftigen Belegen automatisch an.")
             ),
@@ -97,7 +98,7 @@ object AppHelpManager {
             summary = "Gleiche Vorräte und Favoriten mit aktuellen Aktionen regionaler Supermärkte ab und springe direkt zum Online-Prospekt.",
             detailedSteps = listOf(
                 "Schritt 1: Setze Lieblingsartikel auf deine dauerhafte Watchlist (Herz-Symbol in der oberen Leiste).",
-                "Schritt 2: FrischeRadar prüft automatisch Aktionsangebote von Kaufland, Netto, REWE, Lidl, Aldi und Edeka.",
+                "Schritt 2: FoodRadar prüft automatisch Aktionsangebote von Kaufland, Netto, REWE, Lidl, Aldi und Edeka.",
                 "Schritt 3: Entdeckst du ein Angebot im Angebots-Radar, tippe einfach auf die Angebotskarte.",
                 "Schritt 4: Der Browser öffnet direkt den aktuellen Online-Prospekt oder die Angebotsseite des Marktes.",
                 "Schritt 5: Mit dem Warenkorb-Symbol übernimmst du das Schnäppchen direkt auf deine Einkaufsliste."
@@ -125,7 +126,7 @@ object AppHelpManager {
                 "Schritt 5: Nutze die Schnellsuche oder Kategorie-Filter für sofortigen Überblick."
             ),
             faqs = listOf(
-                FAQItem("Was bedeutet der Mindestbestand?", "Wird der Mindestbestand unterschritten, weist FrischeRadar darauf hin und schlägt einen Nachkauf vor."),
+                FAQItem("Was bedeutet der Mindestbestand?", "Wird der Mindestbestand unterschritten, weist FoodRadar darauf hin und schlägt einen Nachkauf vor."),
                 FAQItem("Kann ich mehrere Artikel gleichzeitig bearbeiten?", "Ja, halte eine Karte länger gedrückt, um die Mehrfachauswahl zu aktivieren.")
             ),
             icon = Icons.Default.Kitchen,
@@ -140,7 +141,7 @@ object AppHelpManager {
             category = "Vorrat & Frische",
             summary = "Die visuelle MHD-Ampel warnt rechtzeitig vor Ablauf und berechnet geöffnete Packungen präzise nach.",
             detailedSteps = listOf(
-                "Schritt 1: FrischeRadar schätzt oder liest das Mindesthaltbarkeitsdatum beim Erfassen automatisch ein.",
+                "Schritt 1: FoodRadar schätzt oder liest das Mindesthaltbarkeitsdatum beim Erfassen automatisch ein.",
                 "Schritt 2: Die Ampel signalisiert Dringlichkeit: Grün = frisch, Gelb = bald verbrauchen, Rot = abgelaufen.",
                 "Schritt 3: Markiere Packungen als 'Geöffnet', um den Kurzzeit-Timer (z. B. 3 Tage für Milch) zu starten.",
                 "Schritt 4: In den Einstellungen legst du mit den Stepper-Schiebereglern deine Vorwarnzeit (1–14 Tage) fest.",
@@ -278,7 +279,7 @@ object AppHelpManager {
                 "Schritt 4: Unter 'Datenverwaltung' kannst du den gelernten Kassenbon-Wortschatz jederzeit einsehen oder komplett zurücksetzen."
             ),
             faqs = listOf(
-                FAQItem("Werden meine Daten mit Dritten geteilt?", "Nein, niemals! FrischeRadar arbeitet ohne Werbe-Tracker und ohne Datenverkauf."),
+                FAQItem("Werden meine Daten mit Dritten geteilt?", "Nein, niemals! FoodRadar arbeitet ohne Werbe-Tracker und ohne Datenverkauf."),
                 FAQItem("Kann ich meine Daten auf ein neues Smartphone mitnehmen?", "Ja, erstelle ein Backup als JSON-Datei und wähle auf dem neuen Smartphone 'Backup importieren'.")
             ),
             icon = Icons.Default.Security,
@@ -312,7 +313,7 @@ object AppHelpManager {
     val onboardingSteps: List<OnboardingStep> = listOf(
         OnboardingStep(
             id = "welcome",
-            title = "Willkommen beim Kühlschrank Profi 🍏!",
+            title = "Willkommen bei FoodRadar 🍏!",
             description = "Dein intelligenter All-in-One Begleiter für Vorrat, Mindesthaltbarkeit, Angebote und mühelose Kassenbon-Erfassung.",
             icon = Icons.Default.Sensors
         ),

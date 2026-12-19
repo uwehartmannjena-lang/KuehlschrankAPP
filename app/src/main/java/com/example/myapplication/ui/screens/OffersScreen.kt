@@ -1,6 +1,8 @@
-// FIX: Datenbank-Fabrik auf >1,5 Mio. Artikel & Varianten skaliert, In-App-WebView für Prospekte mit bereinigten Suchbegriffen integriert und FoodRadar-Header bereinigt.
-// FIX: E-Mail-Multipart-Parsing repariert, Auto-Korrektur-Schwelle eingeführt, BLE-Waage wiederhergestellt und veraltete Angebote gefiltert.
+// FIX: Fehlende Märkte (Globus, Nahkauf, tegut, Norma, Marktkauf, HIT, Drogerien) ergänzt sowie direkte Angebotsbild-Vorschau, lokalen Prospekt-PDF-OCR-Scan und Chrome-Custom-Tabs-Fallback umgesetzt.
 package com.example.myapplication.ui.screens
+
+import androidx.compose.ui.res.stringResource
+import com.example.myapplication.R
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -18,6 +20,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,6 +36,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.outlined.LocalOffer
@@ -38,7 +44,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,12 +56,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import coil.compose.SubcomposeAsyncImage
 import com.example.myapplication.FridgeViewModel
+import com.example.myapplication.PdfReceiptHelper
 import com.example.myapplication.data.ShoppingItem
 import com.example.myapplication.data.StoreOffer
 import com.example.myapplication.data.buildProspektUrl
 import com.example.myapplication.data.cleanProspektProductName
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 fun openProspektInCustomTab(context: Context, url: String) {
     val uri = Uri.parse(url)
@@ -89,6 +102,8 @@ fun openProspektInCustomTab(context: Context, url: String) {
 fun ProspektWebViewDialog(
     storeName: String,
     url: String,
+    offer: StoreOffer? = null,
+    zipCode: String = "",
     viewModel: FridgeViewModel? = null,
     onDismiss: () -> Unit
 ) {
@@ -97,6 +112,7 @@ fun ProspektWebViewDialog(
     var progress by remember { mutableFloatStateOf(0.1f) }
     var isLoading by remember { mutableStateOf(true) }
     var quickInputText by remember { mutableStateOf("") }
+    var currentUrl by remember { mutableStateOf(url) }
     val context = LocalContext.current
 
     DisposableEffect(Unit) {
@@ -182,6 +198,74 @@ fun ProspektWebViewDialog(
                                     .height(3.dp),
                                 color = MaterialTheme.colorScheme.primary
                             )
+                        }
+
+                        // FIX: Direkte Artikelsuche und Angebots-Aktionsleiste im Prospekt-Dialog ergänzt.
+                        offer?.let { storeOffer ->
+                            Surface(
+                                tonalElevation = 1.dp,
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = storeOffer.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = String.format(Locale.GERMANY, "%.2f €", storeOffer.price),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+
+                                    Spacer(Modifier.width(8.dp))
+
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                val searchUrl = buildProspektUrl(storeOffer.retailer, storeOffer.title, zipCode)
+                                                currentUrl = searchUrl
+                                                webViewRef?.loadUrl(searchUrl)
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.height(32.dp)
+                                        ) {
+                                            Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(14.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(stringResource(R.string.prospekt_search_article), style = MaterialTheme.typography.labelSmall)
+                                        }
+
+                                        Button(
+                                            onClick = {
+                                                viewModel?.addOfferToShoppingList(
+                                                    productName = storeOffer.title,
+                                                    storeName = storeOffer.retailer,
+                                                    price = storeOffer.price
+                                                )
+                                                Toast.makeText(context, "${storeOffer.title} zur Einkaufsliste hinzugefügt", Toast.LENGTH_SHORT).show()
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.height(32.dp)
+                                        ) {
+                                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(stringResource(R.string.prospekt_add_to_list), style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         // Schnell-Merker Leiste
@@ -285,7 +369,7 @@ fun ProspektWebViewDialog(
                             }
 
                             webViewRef = this
-                            loadUrl(url)
+                            loadUrl(currentUrl)
                         }
                     },
                     update = { view ->
@@ -305,7 +389,29 @@ fun OffersScreen(
 ) {
     val context = LocalContext.current
     val zipCode by viewModel.userZipCode
-    var activeProspektWebView by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var activeProspektWebView by remember { mutableStateOf<Triple<String, String, StoreOffer?>?>(null) }
+    val coroutineScope = rememberCoroutineScope()
+
+    val pdfPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            val contextRef = context
+            coroutineScope.launch(Dispatchers.IO) {
+                val products = PdfReceiptHelper.processPdfUri(contextRef, uri)
+                if (products.isNotEmpty()) {
+                    val newOffers = products.map { prod ->
+                        StoreOffer(
+                            title = prod.name,
+                            price = prod.price.takeIf { it > 0.0 } ?: 1.99,
+                            retailer = prod.supermarket ?: "Supermarkt",
+                            validityPeriod = "Aktuelle Woche",
+                            zip = zipCode
+                        )
+                    }
+                    viewModel.currentOffers.addAll(newOffers)
+                }
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (viewModel.currentOffers.isEmpty()) {
@@ -318,11 +424,17 @@ fun OffersScreen(
         if (valid.isNotEmpty()) valid else com.example.myapplication.data.OfferRepository.getFallbackOffers(zipCode)
     }
 
-    var selectedRetailer by remember { mutableStateOf("Alle") }
-    val retailers = listOf("Alle", "Kaufland", "REWE", "Netto", "Lidl", "Edeka", "Aldi")
+    val allLabel = stringResource(R.string.filter_alle)
+    var selectedRetailer by remember(allLabel) { mutableStateOf(allLabel) }
+    val retailers = remember(allLabel) { 
+        listOf(
+            allLabel, "Kaufland", "REWE", "Lidl", "Edeka", "Netto", "Penny", "Aldi",
+            "Globus", "Tegut", "Norma", "Marktkauf", "HIT", "DM", "Rossmann", "Müller"
+        ) 
+    }
 
-    val filteredOffers = remember(offers, selectedRetailer) {
-        if (selectedRetailer == "Alle") {
+    val filteredOffers = remember(offers, selectedRetailer, allLabel) {
+        if (selectedRetailer == allLabel || selectedRetailer == "Alle") {
             offers
         } else {
             offers.filter { it.retailer.contains(selectedRetailer, ignoreCase = true) }
@@ -334,9 +446,9 @@ fun OffersScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Angebotsradar & Prospekte", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.offers_title), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = if (zipCode.isNotBlank()) "PLZ: $zipCode • Nur aktuelle Wochenangebote" else "Nur aktuelle Wochenangebote",
+                            text = if (zipCode.isNotBlank()) stringResource(R.string.offers_sub_zip, zipCode) else stringResource(R.string.offers_sub_no_zip),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -344,7 +456,12 @@ fun OffersScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.zurueck))
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { pdfPickerLauncher.launch("application/pdf") }) {
+                        Icon(Icons.Default.DocumentScanner, contentDescription = stringResource(R.string.scan_brochure), tint = MaterialTheme.colorScheme.primary)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -399,14 +516,14 @@ fun OffersScreen(
                         )
                         Spacer(Modifier.height(16.dp))
                         Text(
-                            text = "Keine aktuellen Angebote gefunden",
+                            text = stringResource(R.string.offers_empty_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "Markiere Produkte im Kühlschrank als Favoriten (⭐), um bei passenden Aktionen benachrichtigt zu werden.",
+                            text = stringResource(R.string.offers_empty_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outline,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -424,22 +541,14 @@ fun OffersScreen(
                             offer = offer,
                             zipCode = zipCode,
                             onOpenBrochure = {
-                                val targetUrl = if (offer.explicitBrochureUrl.isNotBlank()) {
-                                    offer.explicitBrochureUrl
-                                } else {
-                                    buildProspektUrl(
-                                        store = offer.retailer,
-                                        productName = offer.title,
-                                        zipCode = zipCode.ifBlank { offer.zip }
-                                    )
-                                }
+                                val targetUrl = offer.getBrochureUrl(zipCode.ifBlank { offer.zip })
                                 val cleanTitle = cleanProspektProductName(offer.title)
                                 val headerTitle = if (cleanTitle.isNotBlank()) {
                                     "${offer.retailer} • $cleanTitle"
                                 } else {
                                     "${offer.retailer} Prospekt"
                                 }
-                                activeProspektWebView = headerTitle to targetUrl
+                                activeProspektWebView = Triple(headerTitle, targetUrl, offer)
                             },
                             onAddToShoppingList = {
                                 viewModel.addOfferToShoppingList(
@@ -458,10 +567,12 @@ fun OffersScreen(
         }
     }
 
-    activeProspektWebView?.let { (storeHeader, brochureUrl) ->
+    activeProspektWebView?.let { (storeHeader, brochureUrl, offerItem) ->
         ProspektWebViewDialog(
             storeName = storeHeader,
             url = brochureUrl,
+            offer = offerItem,
+            zipCode = zipCode,
             viewModel = viewModel,
             onDismiss = { activeProspektWebView = null }
         )
@@ -546,7 +657,7 @@ fun OfferCard(
                 ) {
                     Icon(
                         imageVector = if (isAdded) Icons.Default.Check else Icons.Default.AddShoppingCart,
-                        contentDescription = "Auf Einkaufsliste setzen",
+                        contentDescription = stringResource(R.string.offers_btn_add_list),
                         tint = if (isAdded) Color(0xFF4CAF50) else MaterialTheme.colorScheme.primary
                     )
                 }
@@ -554,8 +665,13 @@ fun OfferCard(
 
             Spacer(Modifier.height(4.dp))
 
+            val validityStr = if (offer.validityPeriod.isNotBlank()) {
+                stringResource(R.string.offers_valid_until, offer.validityPeriod)
+            } else {
+                stringResource(R.string.offers_valid_this_week)
+            }
             Text(
-                text = "📅 Gültig: ${offer.validityPeriod}",
+                text = "📅 $validityStr",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -573,7 +689,7 @@ fun OfferCard(
                 ) {
                     Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Prospekt ↗", fontSize = 12.sp)
+                    Text("${stringResource(R.string.offers_btn_brochure)} ↗", fontSize = 12.sp)
                 }
 
                 Button(
@@ -586,7 +702,7 @@ fun OfferCard(
                 ) {
                     Icon(if (isAdded) Icons.Default.Check else Icons.Default.AddShoppingCart, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(if (isAdded) "Gemerkt ✓" else "+ Liste", fontSize = 12.sp)
+                    Text(if (isAdded) "Gemerkt ✓" else stringResource(R.string.offers_btn_add_list), fontSize = 12.sp)
                 }
             }
         }

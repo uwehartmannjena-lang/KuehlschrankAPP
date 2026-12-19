@@ -1,3 +1,4 @@
+// FIX: Altes Branding („Kühlschrank Profi“) durch „FoodRadar“ ersetzt und Angebots-Radar-Start bis nach Abschluss des Onboardings verzögert.
 // FIX: App für Google Play Release vorbereitet und In-App-Billing (Abo-Modell/Paywall) integriert.
 // FIX: Header-Umbruch verhindert, Paywall-Fallback ergänzt und Beta-Tester-Feedback integriert
 package com.example.myapplication.ui.screens
@@ -133,7 +134,7 @@ fun PaywallScreen(
                         )
                         PaywallFeatureRow(
                             icon = Icons.Outlined.NotificationsActive,
-                            title = "Automatischer Frische-Radar",
+                            title = "Automatisches FoodRadar-Tracking",
                             description = "Rechtzeitige Benachrichtigungen vor Ablauf"
                         )
                         PaywallFeatureRow(

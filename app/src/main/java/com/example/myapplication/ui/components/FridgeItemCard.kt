@@ -1,8 +1,7 @@
-// FIX: Material 3 Design, Swipe-to-Action (Verbraucht/Müll) und Angebrochen-Timer implementiert.
-// FIX: UI auf ElevatedCards, softe Transparenzen und leichte Gradients umgestellt (Performance-optimierter Glassmorphism-Look).
-// FIX: Automatisches Produktrückruf-Warnsystem (BVL) mit rotem Warndreieck und Detail-Dialog integriert.
-// FIX: 4-Stufen-Artikelerkennung mit OFF-Treffer-Validierung sowie zweistufiger Bild-Downloader mit 3D-/fotorealistischen Produkt-Fallbacks integriert.
+// FIX: Konfigurierbare Vorrats-Kacheln (Glasmorphismus, rundes Ablauf-Tachometer, Ticket, 2-Spalten-Raster, Gruppierung, Stapel & Schnell-Aktionen) im Design-Studio umgesetzt.
 package com.example.myapplication.ui.components
+
+import com.example.myapplication.data.CurrencyFormatter
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -23,26 +22,13 @@ import androidx.compose.ui.unit.sp
 import com.example.myapplication.data.FridgeItem
 import com.example.myapplication.data.FoodCategory
 import com.example.myapplication.data.CategoryDetector
+import com.example.myapplication.data.InventoryCardStyle
+import com.example.myapplication.data.ExpiryIndicatorStyle
 import com.example.myapplication.ui.ExpiryLabel
 import java.util.*
 import java.util.concurrent.TimeUnit
-
-fun getFallbackIconForItem(name: String, category: String, storageLocation: String): Pair<androidx.compose.ui.graphics.vector.ImageVector, Color> {
-    val detected = CategoryDetector.detectCategory(name)
-    val color = when (detected) {
-        FoodCategory.OBST_GEMUESE -> Color(0xFF4CAF50)
-        FoodCategory.BROT_BACKWAREN -> Color(0xFFFFB300)
-        FoodCategory.MILCHPRODUKTE -> Color(0xFF29B6F6)
-        FoodCategory.FLEISCH_FISCH -> Color(0xFFE53935)
-        FoodCategory.VORRAT_KONSERVEN -> Color(0xFF8D6E63)
-        FoodCategory.GETRAENKE -> Color(0xFF7E57C2)
-        FoodCategory.DROGERIE_HYGIENE -> Color(0xFF26A69A)
-        FoodCategory.HAUSHALT -> Color(0xFF78909C)
-        FoodCategory.HAUSTIER -> Color(0xFFEC407A)
-        FoodCategory.SONSTIGES -> Color(0xFF757575)
-    }
-    return Pair(detected.icon, color)
-}
+import androidx.compose.ui.res.stringResource
+import com.example.myapplication.R
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -70,7 +56,6 @@ fun FridgeItemCard(
     onRecallClick: () -> Unit = {},
     isFetchingImages: Boolean = false
 ) {
-    android.util.Log.d("RecallDebug", "FridgeItemCard: ${item.name}, hasRecall=$hasRecall, item.hasRecall=${item.hasRecall}")
     val days = item.expiryDate?.let { TimeUnit.MILLISECONDS.toDays(it - System.currentTimeMillis()).toInt() }
     val totalDays = item.expiryDate?.let { expiry ->
         val start = if (item.purchaseDate > 0) item.purchaseDate else (expiry - TimeUnit.DAYS.toMillis(14))
@@ -86,17 +71,31 @@ fun FridgeItemCard(
     val seasonalTip = getSeasonalTip(item.name)
     val isLowConfidence = item.confidence < 0.85f
     val config = com.example.myapplication.data.LocalUiAppearanceConfig.current
-    val locationColorInt = config.locationColors[item.storageLocation]
-    val color = when {
-        locationColorInt != null -> Color(locationColorInt)
-        isSelected -> MaterialTheme.colorScheme.primaryContainer
-        isLowConfidence -> Color(0xFFFFF8E1)
-        days == null -> MaterialTheme.colorScheme.surfaceVariant
-        days < 0 -> Color(0xFFFFCDD2)
-        days <= 3 -> Color(0xFFFFF9C4)
-        else -> Color(0xFFC8E6C9)
+
+    val statusColor = when {
+        days == null -> Color(0xFF9E9E9E)
+        days < 0 -> Color(0xFFE53935) // Rot
+        days <= 3 -> Color(0xFFFFB300) // Gelb / Bernstein
+        else -> Color(0xFF4CAF50) // Grün
     }
-    val (icon, iconColor) = getFallbackIconForItem(item.name, item.category, item.storageLocation)
+
+    val cardBg = when (config.inventoryCardStyle) {
+        InventoryCardStyle.GLASSMORPHISM -> MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
+        InventoryCardStyle.TICKET -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
+        else -> when {
+            isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+            days != null && days < 0 -> Color(0xFFFFEBEE).copy(alpha = 0.6f)
+            days != null && days <= 3 -> Color(0xFFFFFDE7).copy(alpha = 0.6f)
+            isLowConfidence -> Color(0xFFFFF8E1)
+            else -> MaterialTheme.colorScheme.surface
+        }
+    }
+
+    val cardBorder = when (config.inventoryCardStyle) {
+        InventoryCardStyle.GLASSMORPHISM -> BorderStroke(1.dp, Color.White.copy(alpha = 0.6f))
+        InventoryCardStyle.TICKET -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+        else -> if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+    }
 
     val favIcon = when(favoriteIconName) {
         "Heart" -> Icons.Default.FavoriteBorder
@@ -140,144 +139,291 @@ fun FridgeItemCard(
             .fillMaxWidth()
             .then(
                 when {
-                    isSelected -> Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape)
-                    isLowConfidence -> Modifier.border(1.dp, Color(0xFFFFCA28), shape)
+                    cardBorder != null -> Modifier.border(cardBorder, shape)
                     else -> Modifier
                 }
             )
             .combinedClickable(onClick = { onEdit() }, onLongClick = { onLongClick() }),
-        colors = CardDefaults.elevatedCardColors(containerColor = color.copy(alpha = config.cardOpacity)),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = cardBg),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = if (config.inventoryCardStyle == InventoryCardStyle.GLASSMORPHISM) 8.dp else 4.dp),
         shape = shape
     ) {
-        Column(modifier = Modifier.padding(if (isCompact) 8.dp else 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (config.productImageMode != com.example.myapplication.data.ProductImageMode.HIDDEN) {
-                    val imgSize = if (config.productImageMode == com.example.myapplication.data.ProductImageMode.SMALL_THUMB || isCompact) 36.dp else 52.dp
-                    com.example.myapplication.FreestandingProduct3DImage(
-                        imageUrl = if (!isCompact) item.imageUrl else null,
-                        productName = item.name,
-                        category = item.category,
-                        isBackgroundFetching = isFetchingImages,
-                        modifier = Modifier.size(imgSize),
-                        onClick = if (item.imageUrl != null) onImageClick else null
-                    )
-                    Spacer(Modifier.width(8.dp))
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (hasRecall || item.hasRecall) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Left vertical status line if LEFT_STRIPE or CLASSIC
+            if (config.expiryIndicatorStyle == ExpiryIndicatorStyle.LEFT_STRIPE || config.inventoryCardStyle == InventoryCardStyle.CLASSIC) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(4.dp)
+                        .background(statusColor)
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(if (isCompact) 8.dp else 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    if (config.productImageMode != com.example.myapplication.data.ProductImageMode.HIDDEN) {
+                        val imgSize = if (config.productImageMode == com.example.myapplication.data.ProductImageMode.SMALL_THUMB || isCompact) 42.dp else 56.dp
+                        Box(
+                            modifier = Modifier
+                                .size(imgSize)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (config.expiryIndicatorStyle == ExpiryIndicatorStyle.RADIAL_RING && item.expiryDate != null) {
+                                CircularProgressIndicator(
+                                    progress = { progress },
+                                    modifier = Modifier.fillMaxSize().padding(2.dp),
+                                    color = statusColor,
+                                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    strokeWidth = 3.dp
+                                )
+                            }
+                            com.example.myapplication.FreestandingProduct3DImage(
+                                imageUrl = if (!isCompact) item.imageUrl else null,
+                                productName = item.name,
+                                category = item.category,
+                                isBackgroundFetching = isFetchingImages,
+                                modifier = Modifier.fillMaxSize().padding(if (config.expiryIndicatorStyle == ExpiryIndicatorStyle.RADIAL_RING) 4.dp else 0.dp),
+                                onClick = if (item.imageUrl != null) onImageClick else null
+                            )
+                            if (item.nutriScore.isNotBlank()) {
+                                NutriScoreBadge(
+                                    score = item.nutriScore,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(2.dp)
+                                        .graphicsLayer(scaleX = 0.65f, scaleY = 0.65f)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(10.dp))
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            if (hasRecall || item.hasRecall) {
+                                IconButton(
+                                    onClick = onRecallClick,
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Warning,
+                                        contentDescription = "Produktrückruf",
+                                        tint = Color.Red,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(2.dp))
+                            }
+                            Text(
+                                text = item.name,
+                                fontWeight = if (config.highContrastText) FontWeight.ExtraBold else FontWeight.Bold,
+                                fontSize = if (isCompact) 14.sp else 16.sp,
+                                maxLines = 3,
+                                softWrap = true,
+                                modifier = Modifier.weight(1f)
+                            )
                             IconButton(
-                                onClick = onRecallClick,
-                                modifier = Modifier.size(28.dp)
+                                onClick = onToggleFav,
+                                modifier = Modifier.size(32.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Warning,
-                                    contentDescription = "Produktrückruf",
-                                    tint = Color.Red,
+                                    imageVector = if (item.isFavorite) favIcon else favIconBorder,
+                                    contentDescription = null,
+                                    tint = if (item.isFavorite) Color(0xFFFFB300) else Color.Gray,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
-                            Spacer(Modifier.width(2.dp))
                         }
-                        Text(
-                            item.name,
-                            fontWeight = if (config.highContrastText) FontWeight.ExtraBold else FontWeight.Bold,
-                            fontSize = if (isCompact) 14.sp else 16.sp,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        Spacer(Modifier.weight(1f))
-                        if (isLowConfidence) {
-                            Badge(containerColor = Color(0xFFFFECB3)) {
-                                Text("PRÜFEN", color = Color(0xFF795548), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+
+                        Spacer(Modifier.height(4.dp))
+
+                        // Lagerort und Status als Pill-Chips
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                            ) {
+                                Text(
+                                    text = com.example.myapplication.ui.getLocalizedLocation(item.storageLocation),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
                             }
-                            Spacer(Modifier.width(4.dp))
-                        }
-                        if (item.isOpened || item.openedDate != null) {
-                            Badge(containerColor = MaterialTheme.colorScheme.tertiary) { Text("ANGEBROCHEN", color = MaterialTheme.colorScheme.onTertiary, fontSize = 9.sp) }
-                            Spacer(Modifier.width(4.dp))
-                        } else if (isCompact) {
-                            IconButton(onClick = onOpen, modifier = Modifier.size(24.dp)) {
-                                Icon(Icons.Default.Timer, "Öffnen", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                            if (item.isOpened || item.openedDate != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.tertiaryContainer
+                                ) {
+                                    Text("ANGEBROCHEN", fontSize = 10.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onTertiaryContainer)
+                                }
                             }
-                            Spacer(Modifier.width(4.dp))
+                            if (isLowConfidence) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color(0xFFFFECB3)
+                                ) {
+                                    Text("PRÜFEN", fontSize = 10.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = Color(0xFF795548))
+                                }
+                            }
                         }
-                        if (item.freezerDrawer > 0) {
-                            Badge(containerColor = Color(0xFF03A9F4)) { Text("FACH ${item.freezerDrawer}", color = Color.White, fontSize = 9.sp) }
-                            Spacer(Modifier.width(4.dp))
-                        }
-                        IconButton(onClick = { onInfo() }, modifier = Modifier.size(24.dp)) {
-                            Icon(Icons.Default.Info, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                        }
-                        if (item.price > 0) Text("${String.format(Locale.GERMANY, "%.2f", item.price)} €", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
-                    if (item.expiryDate != null) {
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                // Ticket style divider if TICKET
+                if (config.inventoryCardStyle == InventoryCardStyle.TICKET) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    )
+                }
+
+                // Mengen-Badge und Preis in eigener Fußzeile
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                        ) {
+                            Text(
+                                text = "${item.quantity} ${item.unit}",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                        if (!item.brand.isNullOrBlank()) {
+                            Text(item.brand!!, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (item.kcal > 0) {
+                            Text("• ${item.kcal} kcal", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (item.price > 0) {
+                        Text(
+                            text = CurrencyFormatter.formatPrice(item.price),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                // Expiry Indicator (Horizontal Bar if HORIZONTAL_BAR)
+                if (config.expiryIndicatorStyle == ExpiryIndicatorStyle.HORIZONTAL_BAR && item.expiryDate != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         LinearProgressIndicator(
                             progress = { progress },
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(5.dp)
-                                .padding(vertical = 1.dp)
-                                .clip(RoundedCornerShape(3.dp)),
-                            color = when {
-                                (days ?: 0) <= 0 || progress <= 0.2f -> Color(0xFFE53935) // Rot = kritisch
-                                (days ?: 0) <= 3 || progress <= 0.45f -> Color(0xFFFFB300) // Gelb = bald ablaufend
-                                else -> Color(0xFF4CAF50) // Grün = frisch
-                            },
+                                .weight(1f)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp)),
+                            color = statusColor,
                             trackColor = MaterialTheme.colorScheme.surfaceVariant
                         )
+                        Box(modifier = Modifier.wrapContentWidth()) {
+                            ExpiryLabel(item.expiryDate ?: 0L, householdSize)
+                        }
                     }
-                    if (!isCompact) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${item.brand ?: ""} • ${item.kcal} kcal", fontSize = 10.sp)
-                            Spacer(Modifier.width(8.dp))
-                            Badge(containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.1f)) { Text(item.storageLocation, fontSize = 9.sp) }
-                            if (item.isDonationCandidate) {
-                                Spacer(Modifier.width(4.dp))
-                                Icon(Icons.Default.VolunteerActivism, null, modifier = Modifier.size(12.dp), tint = Color(0xFFE91E63))
+                }
+
+                if (config.showCardQuickActions && !isCompact) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FilledTonalButton(onClick = onConsume, modifier = Modifier.weight(1f), contentPadding = PaddingValues(2.dp)) {
+                            Text("Verbraucht", fontSize = 11.sp)
+                        }
+                        if (!item.isOpened && item.openedDate == null) {
+                            FilledTonalButton(onClick = onOpen, modifier = Modifier.weight(1f), contentPadding = PaddingValues(2.dp)) {
+                                Text("Offen", fontSize = 11.sp)
                             }
                         }
-                    }
-                    if (seasonalTip != null) {
-                        Text(seasonalTip, fontSize = 9.sp, color = MaterialTheme.colorScheme.secondary, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
-                    }
-                    ExpiryLabel(item.expiryDate ?: 0L, householdSize)
-                }
-                IconButton(onClick = onToggleFav) { Icon(if (item.isFavorite) favIcon else favIconBorder, null, tint = if (item.isFavorite) Color(0xFFFFB300) else Color.Gray) }
-                Text("${item.quantity} ${item.unit}", fontWeight = FontWeight.Bold)
-            }
-            if (!isCompact) {
-                Row(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Button(onClick = onConsume, modifier = Modifier.weight(1f), contentPadding = PaddingValues(0.dp)) { Text("Verbraucht", fontSize = 10.sp) }
-                    Button(onClick = onWaste, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error), contentPadding = PaddingValues(0.dp)) { Text("Müll", fontSize = 10.sp) }
-                    
-                    if (!item.isOpened && item.openedDate == null) {
-                        Button(
-                            onClick = onOpen,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary),
-                            contentPadding = PaddingValues(0.dp)
-                        ) { 
-                            Icon(Icons.Default.Timer, null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onTertiary)
-                            Spacer(Modifier.width(4.dp))
-                            Text("Öffnen", fontSize = 10.sp, color = MaterialTheme.colorScheme.onTertiary) 
+                        FilledTonalButton(onClick = onToggleFav, modifier = Modifier.weight(1f), contentPadding = PaddingValues(2.dp)) {
+                            Text("Favorit", fontSize = 11.sp)
                         }
                     }
-                    
-                    if (item.isFrozen) {
-                        IconButton(onClick = onDefrost, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.WbSunny, "Auftauen", tint = Color(0xFFFF9800)) }
-                    } else {
-                        IconButton(onClick = onFreeze, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.AcUnit, "Einfrieren", tint = Color(0xFF03A9F4)) }
-                    }
-                    
-                    IconButton(onClick = onDonate, modifier = Modifier.size(36.dp)) { 
-                        Icon(Icons.Default.VolunteerActivism, "Spenden", tint = if (item.isDonationCandidate) Color(0xFFE91E63) else Color.Gray)
-                    }
+                }
 
-                    IconButton(onClick = onPrintQr, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.QrCode, "Etikett", tint = MaterialTheme.colorScheme.primary) }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Delete, null, modifier = Modifier.size(20.dp)) }
+                if (seasonalTip != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(seasonalTip, fontSize = 9.sp, color = MaterialTheme.colorScheme.secondary, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+                }
+
+                if (!isCompact) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Button(onClick = onConsume, modifier = Modifier.weight(1f), contentPadding = PaddingValues(0.dp)) { Text("Verbraucht", fontSize = 10.sp) }
+                        Button(onClick = onWaste, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error), contentPadding = PaddingValues(0.dp)) { Text("Müll", fontSize = 10.sp) }
+
+                        if (!item.isOpened && item.openedDate == null) {
+                            Button(
+                                onClick = onOpen,
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary),
+                                contentPadding = PaddingValues(0.dp)
+                            ) {
+                                Icon(Icons.Default.Timer, null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onTertiary)
+                                Spacer(Modifier.width(4.dp))
+                                Text("Öffnen", fontSize = 10.sp, color = MaterialTheme.colorScheme.onTertiary)
+                            }
+                        }
+
+                        if (item.isFrozen) {
+                            IconButton(onClick = onDefrost, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.WbSunny, "Auftauen", tint = Color(0xFFFF9800)) }
+                        } else {
+                            IconButton(onClick = onFreeze, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.AcUnit, "Einfrieren", tint = Color(0xFF03A9F4)) }
+                        }
+
+                        IconButton(onClick = onDonate, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Default.VolunteerActivism, "Spenden", tint = if (item.isDonationCandidate) Color(0xFFE91E63) else Color.Gray)
+                        }
+
+                        IconButton(onClick = onPrintQr, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.QrCode, "Etikett", tint = MaterialTheme.colorScheme.primary) }
+                        IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Delete, null, modifier = Modifier.size(20.dp)) }
+                    }
                 }
             }
         }

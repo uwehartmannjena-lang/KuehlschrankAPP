@@ -1,7 +1,11 @@
 package com.example.myapplication
 
+// FIX: In-App-Sprachumschaltung repariert (AppCompat/LocaleManager, Manifest-Service und stringResource-Anbindung korrigiert).
+// FIX: Mehrsprachige App-Oberfläche (9 Sprachen + Systemstandard) mit In-App-Sprachumschalter in den Einstellungen integriert.
 import android.app.Application
 import android.content.Context
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.data.AppDatabase
@@ -61,6 +65,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
         const val PREF_APP_DESIGN_STYLE = "pref_app_design_style"
         const val PREF_UI_APPEARANCE_CONFIG = "pref_ui_appearance_config"
+        const val PREF_APP_LANGUAGE = "pref_app_language"
 
         fun getUiAppearanceConfig(context: Context): UiAppearanceConfig {
             val json = context.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
@@ -194,6 +199,37 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     // FIX: Einstellungs-Option und dynamische Umschaltung für die 5 verschiedenen App-Design-Stile implementiert.
     private val _appDesignStyle = MutableStateFlow(settingsPrefs.getString(PREF_APP_DESIGN_STYLE, DESIGN_STYLE_FRIDGE_3D) ?: DESIGN_STYLE_FRIDGE_3D)
     val appDesignStyle: StateFlow<String> = _appDesignStyle.asStateFlow()
+
+    // FIX: Mehrsprachige App-Oberfläche (9 Sprachen + Systemstandard) mit In-App-Sprachumschalter in den Einstellungen integriert.
+    private val _appLanguageTag = MutableStateFlow(settingsPrefs.getString(PREF_APP_LANGUAGE, "system") ?: "system")
+    val appLanguageTag: StateFlow<String> = _appLanguageTag.asStateFlow()
+
+    fun setAppLanguage(tag: String, context: Context? = null) {
+        _appLanguageTag.value = tag
+        settingsPrefs.edit().putString(PREF_APP_LANGUAGE, tag).apply()
+        val localeList = if (tag.isEmpty() || tag == "system") {
+            LocaleListCompat.getEmptyLocaleList()
+        } else {
+            LocaleListCompat.forLanguageTags(tag)
+        }
+        AppCompatDelegate.setApplicationLocales(localeList)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && context != null) {
+            try {
+                val localeManager = context.getSystemService(android.app.LocaleManager::class.java)
+                val osLocaleList = if (tag.isEmpty() || tag == "system") {
+                    android.os.LocaleList.getEmptyLocaleList()
+                } else {
+                    android.os.LocaleList.forLanguageTags(tag)
+                }
+                localeManager?.applicationLocales = osLocaleList
+            } catch (_: Exception) {}
+        }
+
+        if (context is android.app.Activity) {
+            context.recreate()
+        }
+    }
 
     private val _uiAppearance = MutableStateFlow(getUiAppearanceConfig(application))
     val uiAppearance: StateFlow<UiAppearanceConfig> = _uiAppearance.asStateFlow()

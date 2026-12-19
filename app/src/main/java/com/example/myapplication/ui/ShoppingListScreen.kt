@@ -1,5 +1,7 @@
-// FIX: Mindestbestand-Automatik, Laufweg-Sortierung für Einkäufe und JSON-Backup-Funktion implementiert.
+// FIX: Alle verbliebenen deutschen UI-Texte, 3-Punkte-Menü, FAB-Überlagerung und Bottom-Nav-Labels in allen 9 Sprachen umgesetzt.
 package com.example.myapplication.ui
+
+import androidx.compose.ui.res.stringResource
 
 import android.app.Activity
 import android.content.Intent
@@ -241,7 +243,7 @@ fun ShoppingListScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 80.dp)
+                    contentPadding = PaddingValues(bottom = 140.dp)
                 ) {
                     groupedByAisle.forEach { (category, categoryItems) ->
                         item(key = "header_${category.name}") {
@@ -382,7 +384,7 @@ fun ShoppingListScreen(
 }
 
 /**
- * Modernisierte Einkaufsliste für Kühlschrank Profi 🍏
+ * Modernisierte Einkaufsliste für FoodRadar 🍏
  * Bietet:
  * 1. Intelligente Verknüpfung mit Kühlschrank & Vorrat ("Gekauft & Einräumen" Dialog)
  * 2. Supermarkt-Laufweg & Smarte Gruppierung nach Gang/Kategorie
@@ -530,15 +532,18 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                     ) {
                         Icon(
                             imageVector = Icons.Default.ShoppingCart,
-                            contentDescription = "Supermarkt-Tour",
+                            contentDescription = stringResource(R.string.shop_supermarket_tour),
                             tint = if (isSupermarketMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                             modifier = Modifier.size(19.dp)
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "Supermarkt-Tour",
+                            stringResource(R.string.shop_supermarket_tour),
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -662,7 +667,7 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = "Könnte ausgehen (Smart Stock)",
+                    text = stringResource(R.string.shop_smart_stock),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = viewModel.themeColor.value
@@ -698,7 +703,7 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                 OutlinedTextField(
                     value = newItemInput,
                     onValueChange = { newItemInput = it },
-                    label = { Text("Artikel hinzufügen (z.B. Milch, 2x Butter)") },
+                    label = { Text(stringResource(R.string.shop_add_placeholder)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
@@ -765,7 +770,7 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    "Nachfüllen (Aufgebraucht & Niedrig):",
+                    stringResource(R.string.shop_refill_section),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -847,7 +852,7 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 96.dp),
+                contentPadding = PaddingValues(bottom = 140.dp),
                 modifier = Modifier.weight(1f).fillMaxWidth()
             ) {
                 // A) UNCHECKED ITEMS GROUPED BY AISLE/CATEGORY
@@ -1032,7 +1037,7 @@ fun LiveBudgetCard(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (isSupermarketMode) "Einkaufstour-Kassensturz" else "Geschätzter Einkaufswert",
+                        if (isSupermarketMode) stringResource(R.string.shop_checkout_title) else stringResource(R.string.shop_estimated_value),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -1040,7 +1045,7 @@ fun LiveBudgetCard(
 
                 if (totalCost > 0) {
                     Text(
-                        "ca.\u00A0${String.format(Locale.GERMANY, "%.2f\u00A0€", totalCost)}",
+                        " ca.\u00A0${String.format(Locale.GERMANY, "%.2f\u00A0€", totalCost)}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = if (isSupermarketMode) MaterialTheme.colorScheme.primary else themeColor,
@@ -1049,7 +1054,7 @@ fun LiveBudgetCard(
                     )
                 } else {
                     Text(
-                        "Keine Preise hinterlegt",
+                        stringResource(R.string.shop_no_prices),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1075,7 +1080,7 @@ fun LiveBudgetCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        "$checkedCount von $totalCount Artikeln (${(progress * 100).toInt()}%) im Wagen",
+                        stringResource(R.string.shop_items_in_cart_fmt, checkedCount, totalCount, (progress * 100).toInt()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1107,7 +1112,7 @@ fun LiveBudgetCard(
                 if (missingPriceCount > 0) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "$missingPriceCount ${if (missingPriceCount == 1) "Artikel ohne Preis" else "Artikel ohne Preise"}",
+                        text = stringResource(R.string.shop_items_without_price_fmt, missingPriceCount),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error
                     )

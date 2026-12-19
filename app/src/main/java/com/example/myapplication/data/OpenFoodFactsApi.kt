@@ -1,5 +1,7 @@
 package com.example.myapplication.data
 
+// FIX: Altes Branding („Kühlschrank Profi“) durch „FoodRadar“ ersetzt und Angebots-Radar-Start bis nach Abschluss des Onboardings verzögert.
+
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonDeserializer
 import okhttp3.OkHttpClient
@@ -25,7 +27,7 @@ interface OpenFoodFactsApi {
     companion object {
         private const val BASE_URL = "https://de.openfoodfacts.org/"
         private const val FALLBACK_HOST = "world.openfoodfacts.org"
-        private const val USER_AGENT = "KuehlschrankProfi - Android - Version 1.1 - https://github.com/KuehlschrankProfi"
+        private const val USER_AGENT = "FoodRadar - Android - Version 1.1 - https://github.com/KuehlschrankProfi"
 
         fun create(): OpenFoodFactsApi {
             val okHttpClient = OkHttpClient.Builder()

@@ -1,4 +1,4 @@
-// FIX: Smart Restock, Preisanstiegs-Badge, Shimmer-Loading und ExpiryWorker-Rezept-Action hinzugefügt
+// FIX: Artikelnamen auf der Vorratsseite vollständig ohne "..." lesbar gemacht und Kachel-Layout (Status-Balken, Bild-Container, Nutri-Score-Overlay & Fußzeile) modernisiert.
 package com.example.myapplication.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -7,6 +7,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,23 +19,14 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import coil.request.CachePolicy
-import coil.request.ImageRequest
 import com.example.myapplication.FridgeViewModel
 import com.example.myapplication.data.FridgeItem
 
@@ -51,12 +43,28 @@ fun FridgeItemRow(
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        com.example.myapplication.FreestandingProduct3DImage(
-            imageUrl = item.imageUrl,
-            productName = item.name,
-            category = item.category,
-            modifier = Modifier.size(54.dp)
-        )
+        Box(
+            modifier = Modifier
+                .size(54.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+        ) {
+            com.example.myapplication.FreestandingProduct3DImage(
+                imageUrl = item.imageUrl,
+                productName = item.name,
+                category = item.category,
+                modifier = Modifier.fillMaxSize()
+            )
+            if (item.nutriScore.isNotBlank()) {
+                NutriScoreBadge(
+                    score = item.nutriScore,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(1.dp)
+                        .graphicsLayer(scaleX = 0.6f, scaleY = 0.6f)
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.width(12.dp))
 
@@ -65,17 +73,21 @@ fun FridgeItemRow(
                 text = item.name,
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
+                maxLines = 3,
+                softWrap = true,
                 style = MaterialTheme.typography.titleMedium
             )
             item.brand?.let {
-                Text(
-                    text = it,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (it.isNotBlank()) {
+                    Text(
+                        text = it,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             Text(
-                text = "${item.quantity} ${item.unit} • ${item.storageLocation}",
+                text = "${item.quantity} ${com.example.myapplication.ui.getLocalizedUnit(item.unit)} • ${com.example.myapplication.ui.getLocalizedLocation(item.storageLocation)}",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

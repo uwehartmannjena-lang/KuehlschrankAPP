@@ -74,6 +74,9 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
     private val _scannedProducts = MutableStateFlow<List<Product>>(emptyList())
     val scannedProducts: StateFlow<List<Product>> = _scannedProducts
 
+    private val _correctedProductIndices = MutableStateFlow<Set<Int>>(emptySet())
+    val correctedProductIndices: StateFlow<Set<Int>> = _correctedProductIndices.asStateFlow()
+
     val receiptPageBitmaps = MutableStateFlow<List<Bitmap>>(emptyList())
     val detectedReceiptTotal = MutableStateFlow(0.0)
     val detectedDepositSum = MutableStateFlow(0.0)
@@ -94,6 +97,8 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
     val isProcessing = MutableStateFlow(false)
     val processingStatus = MutableStateFlow("Kassenbon wird eingelesen & mit Datenbank abgeglichen...")
     val processingProgress = MutableStateFlow<Float?>(null)
+    val importProgress = MutableStateFlow(0f)
+    val importStatusText = MutableStateFlow("")
 
     fun setProcessingState(running: Boolean, status: String = "Kassenbon wird eingelesen & mit Datenbank abgeglichen...", progress: Float? = null) {
         isProcessing.value = running
@@ -878,6 +883,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
             )
             currentList[index] = updated
             _scannedProducts.value = currentList.toList()
+            _correctedProductIndices.value = _correctedProductIndices.value + index
 
             val oldRawName = oldProduct.rawText ?: oldProduct.name
             saveUserLearnedCorrection(oldRawName, updated.name)
@@ -1018,6 +1024,8 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
     // FIX: Teilenfunktion verbessert, QuickAddItemRow hinzugefügt, Einstellungen für Pop-ups implementiert.
     fun processSharedUri(context: Context, uri: Uri) {
         setProcessingState(true, "Lade und verarbeite geteilten Kassenbon...", 0.3f)
+        importProgress.value = 0.15f
+        importStatusText.value = context.getString(R.string.import_progress_prep)
         viewModelScope.launch(Dispatchers.IO) {
             val corrections = try {
                 dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
@@ -1030,12 +1038,17 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                     uri.toString().lowercase().endsWith(".pdf") ||
                     isPdfStream(context, uri)
 
+            importProgress.value = 0.45f
+            importStatusText.value = context.getString(R.string.import_progress_ocr)
+
             val products = if (isPdf) {
                 val tempFile = File(context.cacheDir, "temp_shared_receipt.pdf")
                 copyUriToFile(context, uri, tempFile)
                 if (tempFile.exists() && tempFile.length() > 0) {
                     val pageBitmaps = PdfReceiptHelper.renderAllPageBitmaps(tempFile)
                     val embedded = PdfReceiptHelper.extractEmbeddedText(tempFile)
+                    importProgress.value = 0.75f
+                    importStatusText.value = context.getString(R.string.import_progress_mapping)
                     val detailed = if (embedded.isNotBlank()) KassenzettelParser.parseReceiptDetailed(embedded, corrections) else null
                     setReceiptPagesAndTotals(
                         pages = pageBitmaps,
@@ -1047,48 +1060,50 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                     parsed
                 } else emptyList()
             } else {
-                val tempFile = File(context.cacheDir, "temp_shared_receipt.jpg")
-                copyUriToFile(context, uri, tempFile)
-                if (tempFile.exists() && tempFile.length() > 0) {
-                    val bitmap = BitmapFactory.decodeFile(tempFile.absolutePath)
-                    if (bitmap != null) {
-                        val preOcrBitmap = com.example.myapplication.data.ReceiptScannerService.preprocessBitmapForOcr(bitmap)
-                        val image = InputImage.fromBitmap(preOcrBitmap, 0)
-                        val visionText = Tasks.await(recognizer.process(image))
-                        if (preOcrBitmap !== bitmap && !preOcrBitmap.isRecycled) {
-                            try { preOcrBitmap.recycle() } catch (_: Throwable) {}
-                        }
-                        val visionRes = KassenzettelParser.parseReceiptWithBoxes(
-                            visionText = visionText,
-                            corrections = corrections,
-                            pageIndex = 0,
-                            imageWidth = bitmap.width,
-                            imageHeight = bitmap.height
-                        )
-                        setReceiptPagesAndTotals(
-                            pages = listOf(bitmap),
-                            detectedTotal = visionRes.detectedTotal,
-                            depositSum = visionRes.depositSum,
-                            discountSum = visionRes.discountSum
-                        )
-                        val finalProds = if (visionRes.products.isNotEmpty()) {
-                            visionRes.products
-                        } else {
-                            if (visionText.text.isBlank()) {
-                                withContext(Dispatchers.Main) {
-                                    Toast.makeText(context, "Kein Text auf dem Foto lesbar – bitte näher und heller fotografieren", Toast.LENGTH_LONG).show()
-                                }
-                                emptyList()
-                            } else {
-                                extractFallbackProducts(visionText.text, visionRes.supermarket)
+                val prepped = ReceiptImagePreprocessor.prepareBitmapFromUri(context, uri)
+                if (prepped != null) {
+                    val (uiBitmap, ocrBitmap) = prepped
+                    val image = InputImage.fromBitmap(ocrBitmap, 0)
+                    val visionText = Tasks.await(recognizer.process(image))
+                    if (!ocrBitmap.isRecycled) {
+                        try { ocrBitmap.recycle() } catch (_: Throwable) {}
+                    }
+                    importProgress.value = 0.75f
+                    importStatusText.value = context.getString(R.string.import_progress_mapping)
+                    val visionRes = KassenzettelParser.parseReceiptWithBoxes(
+                        visionText = visionText,
+                        corrections = corrections,
+                        pageIndex = 0,
+                        imageWidth = uiBitmap.width,
+                        imageHeight = uiBitmap.height
+                    )
+                    setReceiptPagesAndTotals(
+                        pages = listOf(uiBitmap),
+                        detectedTotal = visionRes.detectedTotal,
+                        depositSum = visionRes.depositSum,
+                        discountSum = visionRes.discountSum
+                    )
+                    importProgress.value = 0.90f
+                    importStatusText.value = context.getString(R.string.import_progress_loading_images)
+                    val finalProds = if (visionRes.products.isNotEmpty()) {
+                        visionRes.products
+                    } else {
+                        if (visionText.text.isBlank()) {
+                            withContext(Dispatchers.Main) {
+                                Toast.makeText(context, "Kein Text auf dem Foto lesbar – bitte näher und heller fotografieren", Toast.LENGTH_LONG).show()
                             }
+                            emptyList()
+                        } else {
+                            extractFallbackProducts(visionText.text, visionRes.supermarket)
                         }
-                        finalProds
-                    } else emptyList()
+                    }
+                    finalProds
                 } else emptyList()
             }
 
             withContext(Dispatchers.Main) {
+                importProgress.value = 1.0f
+                setProcessingState(false)
                 if (products.isNotEmpty()) {
                     setScannedProducts(products)
                 }

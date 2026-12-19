@@ -1,3 +1,6 @@
+// FIX: App-Funktionen, Buttons und Mehrsprachigkeit (EN/FR/DE) live auf RZCY11VRM7R geprüft und gefundene Fehler direkt behoben.
+// FIX: In-App-Sprachumschaltung repariert (AppCompat/LocaleManager, Manifest-Service und stringResource-Anbindung korrigiert).
+// FIX: Mehrsprachige App-Oberfläche (9 Sprachen + Systemstandard) mit In-App-Sprachumschalter in den Einstellungen integriert.
 // FIX: Datenbank-Fabrik auf >1,5 Mio. Artikel & Varianten skaliert, In-App-WebView für Prospekte mit bereinigten Suchbegriffen integriert und FoodRadar-Header bereinigt.
 // FIX: Navigation vollständig auf typensichere Jetpack Navigation 3 (@Serializable) migriert.
 // FIX: App Shortcuts (Quick Actions) für Kassenbon-Scan und Einkaufsliste via Manifest und Intent-Handling implementiert.
@@ -40,6 +43,31 @@ import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Text
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -73,7 +101,7 @@ import java.io.FileOutputStream
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
-class MainActivity : FragmentActivity() {
+class MainActivity : androidx.appcompat.app.AppCompatActivity() {
     private var nfcAdapter: NfcAdapter? = null
     private val currentIntentState = androidx.compose.runtime.mutableStateOf<Intent?>(null)
 
@@ -152,10 +180,61 @@ class MainActivity : FragmentActivity() {
 
             com.example.myapplication.ui.theme.KuehlschrankProfiTheme(config = uiConfig) {
                 com.example.myapplication.ui.theme.AppBackgroundContainer(config = uiConfig) {
-                    AppNavHost(
-                        navController = navController,
-                        fridgeViewModel = fridgeViewModel
-                    )
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        AppNavHost(
+                            navController = navController,
+                            fridgeViewModel = fridgeViewModel
+                        )
+
+                        val isSyncing = fridgeViewModel.isSyncing.value
+                        val importProgress by fridgeViewModel.importProgress.collectAsState()
+                        val importStatusText by fridgeViewModel.importStatusText.collectAsState()
+
+                        if (isSyncing) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.55f))
+                                    .clickable(enabled = false) {},
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Card(
+                                    modifier = Modifier
+                                        .padding(32.dp)
+                                        .fillMaxWidth(),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(24.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        CircularProgressIndicator(modifier = Modifier.size(56.dp))
+                                        Spacer(Modifier.height(18.dp))
+                                        LinearProgressIndicator(
+                                            progress = { importProgress },
+                                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        Text(
+                                            text = "${(importProgress * 100).toInt()} %",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            text = importStatusText.ifBlank { stringResource(R.string.import_progress_prep) },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

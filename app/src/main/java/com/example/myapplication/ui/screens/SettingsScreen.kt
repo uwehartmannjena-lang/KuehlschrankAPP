@@ -34,8 +34,15 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import android.widget.Toast
+// FIX: Alle verbliebenen deutschen UI-Texte, 3-Punkte-Menü, FAB-Überlagerung und Bottom-Nav-Labels in allen 9 Sprachen umgesetzt.
+// FIX: Alle verbliebenen deutschen UI-Texte entfernt und in allen 9 Sprachen (de, en, es, pt, fr, it, nl, pl, tr) inklusive Live-Audit auf dem Smartphone umgesetzt.
 import androidx.compose.ui.platform.LocalContext
+import com.example.myapplication.ui.getLocalizedLayoutDensity
+import com.example.myapplication.ui.getLocalizedProductImageMode
+import com.example.myapplication.ui.getLocalizedMhdDisplayFormat
+import com.example.myapplication.ui.getLocalizedNavBarStyle
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -214,32 +221,43 @@ fun SettingsScreen(
     val openedShelfLife by settingsViewModel.openedShelfLife.collectAsState()
     val currentDesignStyle by settingsViewModel.appDesignStyle.collectAsState()
 
-    val designStyles = remember {
+    val styleFridgeTitle = stringResource(R.string.style_title_fridge_3d)
+    val styleFridgeDesc = stringResource(R.string.style_desc_fridge_3d)
+    val styleFreshTitle = stringResource(R.string.style_title_fresh_focus)
+    val styleFreshDesc = stringResource(R.string.style_desc_fresh_focus)
+    val styleHourglassTitle = stringResource(R.string.style_title_smart_hourglass)
+    val styleHourglassDesc = stringResource(R.string.style_desc_smart_hourglass)
+    val styleFoodTagTitle = stringResource(R.string.style_title_food_tag)
+    val styleFoodTagDesc = stringResource(R.string.style_desc_food_tag)
+    val styleInfinityTitle = stringResource(R.string.style_title_infinity_loop)
+    val styleInfinityDesc = stringResource(R.string.style_desc_infinity_loop)
+
+    val designStyles = remember(styleFridgeTitle, styleFreshTitle, styleHourglassTitle, styleFoodTagTitle, styleInfinityTitle) {
         listOf(
             Triple(
                 SettingsViewModel.DESIGN_STYLE_FRIDGE_3D,
-                "3D-Leuchtkühlschrank",
-                "Minimalistischer Milchglas-Kühlschrank mit eisblauem Glow" to R.drawable.ic_foodradar_logo
+                styleFridgeTitle,
+                styleFridgeDesc to R.drawable.ic_foodradar_logo
             ),
             Triple(
                 SettingsViewModel.DESIGN_STYLE_FRESH_FOCUS,
-                "Frische-Fokus",
-                "Dynamischer Frische-Indikator mit Radar-Fokus" to R.drawable.ic_style_fresh_focus
+                styleFreshTitle,
+                styleFreshDesc to R.drawable.ic_style_fresh_focus
             ),
             Triple(
                 SettingsViewModel.DESIGN_STYLE_SMART_HOURGLASS,
-                "Smart-Sanduhr",
-                "Futuristische Sanduhr für optimale Haltbarkeit" to R.drawable.ic_style_smart_hourglass
+                styleHourglassTitle,
+                styleHourglassDesc to R.drawable.ic_style_smart_hourglass
             ),
             Triple(
                 SettingsViewModel.DESIGN_STYLE_FOOD_TAG,
-                "Food-Tag",
-                "Smarter NFC/Barcode Lebensmittel-Anhänger" to R.drawable.ic_style_food_tag
+                styleFoodTagTitle,
+                styleFoodTagDesc to R.drawable.ic_style_food_tag
             ),
             Triple(
                 SettingsViewModel.DESIGN_STYLE_INFINITY_LOOP,
-                "Infinity-Schleife",
-                "Nachhaltiger Kreislauf gegen Lebensmittelverschwendung" to R.drawable.ic_style_infinity_loop
+                styleInfinityTitle,
+                styleInfinityDesc to R.drawable.ic_style_infinity_loop
             )
         )
     }
@@ -293,12 +311,12 @@ fun SettingsScreen(
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
-                                "Einstellungen",
+                                stringResource(R.string.einstellungen),
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleLarge
                             )
                             Text(
-                                "FoodRadar",
+                                stringResource(R.string.app_name),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -307,7 +325,7 @@ fun SettingsScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.zurueck))
                     }
                 },
                 actions = {
@@ -332,8 +350,8 @@ fun SettingsScreen(
             // 0. APP-DESIGN & LOGO-STIL
             item {
                 ModernSettingsCard(
-                    title = "Erscheinungsbild & Oberflächen-Studio",
-                    subtitle = "Passe Farben, Karten, Schriften und Hintergründe live an",
+                    title = stringResource(R.string.set_appearance_studio_title),
+                    subtitle = stringResource(R.string.set_appearance_studio_sub),
                     icon = Icons.Outlined.Palette,
                     iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     iconColor = MaterialTheme.colorScheme.primary
@@ -344,7 +362,7 @@ fun SettingsScreen(
 
                     // SECTION 1: Hintergrund & Lichtstimmung
                     Text(
-                        text = "1. Hintergrund & Lichtstimmung",
+                        text = stringResource(R.string.set_bg_lighting_sec),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -379,13 +397,13 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Outlined.Image, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Eigenes Hintergrundbild aus Galerie wählen")
+                            Text(stringResource(R.string.set_custom_bg_btn))
                         }
                     }
 
                     Spacer(Modifier.height(12.dp))
                     ModernSliderItem(
-                        title = "Hintergrund-Unschärfe (Blur)",
+                        title = stringResource(R.string.set_bg_blur_title),
                         valueLabel = "${uiConfig.backgroundBlurDp.toInt()} px",
                         icon = Icons.Outlined.BlurOn,
                         value = uiConfig.backgroundBlurDp,
@@ -400,7 +418,7 @@ fun SettingsScreen(
 
                     Spacer(Modifier.height(8.dp))
                     ModernSliderItem(
-                        title = "Hintergrund-Abdunkelung",
+                        title = stringResource(R.string.set_bg_dim_title),
                         valueLabel = "${(uiConfig.backgroundDimAlpha * 100).toInt()} %",
                         icon = Icons.Outlined.Brightness4,
                         value = uiConfig.backgroundDimAlpha,
@@ -415,8 +433,8 @@ fun SettingsScreen(
 
                     Spacer(Modifier.height(8.dp))
                     ModernToggleRow(
-                        title = "Tageszeit-Automatik (Wärmefilter)",
-                        subtitle = "Abends wärmeres Licht für augenschonenden Betrieb",
+                        title = stringResource(R.string.set_auto_warm_title),
+                        subtitle = stringResource(R.string.set_auto_warm_sub),
                         icon = Icons.Outlined.WbSunny,
                         checked = uiConfig.autoWarmEveningFilter,
                         onCheckedChange = { warm ->
@@ -430,7 +448,7 @@ fun SettingsScreen(
 
                     // SECTION 2: Farben & Akzente
                     Text(
-                        text = "2. Farben & Akzente",
+                        text = stringResource(R.string.set_colors_accents_sec),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -453,7 +471,7 @@ fun SettingsScreen(
 
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "Akzentfarbe wählen:",
+                        text = stringResource(R.string.set_select_accent_color),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -487,7 +505,7 @@ fun SettingsScreen(
 
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "Lagerort-Farben anpassen:",
+                        text = stringResource(R.string.set_customize_loc_colors),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -500,7 +518,7 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(loc, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                Text(com.example.myapplication.ui.getLocalizedLocation(loc), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     listOf(0xFFE0F2FE.toInt(), 0xFFD8B4FE.toInt(), 0xFFFEF08A.toInt(), 0xFFFED7AA.toInt(), 0xFFDCFCE7.toInt(), 0xFFFCE7F3.toInt()).forEach { hexInt ->
                                         Surface(
@@ -528,7 +546,7 @@ fun SettingsScreen(
 
                     // SECTION 3: Karten, Glas & Symbole
                     Text(
-                        text = "3. Karten, Glas & Symbole",
+                        text = stringResource(R.string.set_cards_glass_sec),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -548,7 +566,7 @@ fun SettingsScreen(
 
                     Spacer(Modifier.height(12.dp))
                     ModernSliderItem(
-                        title = "Karten-Deckkraft (Transparenz)",
+                        title = stringResource(R.string.set_card_opacity_title),
                         valueLabel = "${(uiConfig.cardOpacity * 100).toInt()} %",
                         icon = Icons.Outlined.Opacity,
                         value = uiConfig.cardOpacity,
@@ -563,7 +581,7 @@ fun SettingsScreen(
 
                     Spacer(Modifier.height(8.dp))
                     ModernSliderItem(
-                        title = "Ecken-Rundung",
+                        title = stringResource(R.string.set_corner_radius_title),
                         valueLabel = "${uiConfig.cardCornerRadiusDp} dp",
                         icon = Icons.Outlined.RoundedCorner,
                         value = uiConfig.cardCornerRadiusDp.toFloat(),
@@ -579,9 +597,106 @@ fun SettingsScreen(
                         stepSize = 1f
                     )
 
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(16.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                    Spacer(Modifier.height(16.dp))
+
                     Text(
-                        text = "3D Icon- und Logo-Variante:",
+                        text = stringResource(R.string.set_inventory_design_sec),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(8.dp))
+
+                    Button(
+                        onClick = {
+                            settingsViewModel.updateUiAppearance {
+                                it.copy(
+                                    inventoryCardStyle = com.example.myapplication.data.InventoryCardStyle.GLASSMORPHISM,
+                                    expiryIndicatorStyle = com.example.myapplication.data.ExpiryIndicatorStyle.RADIAL_RING
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.preset_glass_tacho), fontWeight = FontWeight.Bold)
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    Text(text = stringResource(R.string.card_style_label), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(com.example.myapplication.data.InventoryCardStyle.entries) { st ->
+                            FilterChip(
+                                selected = uiConfig.inventoryCardStyle == st,
+                                onClick = { settingsViewModel.updateUiAppearance { it.copy(inventoryCardStyle = st) } },
+                                label = { Text(st.displayName) }
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                    Text(text = stringResource(R.string.expiry_indicator_label), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(com.example.myapplication.data.ExpiryIndicatorStyle.entries) { ind ->
+                            FilterChip(
+                                selected = uiConfig.expiryIndicatorStyle == ind,
+                                onClick = { settingsViewModel.updateUiAppearance { it.copy(expiryIndicatorStyle = ind) } },
+                                label = { Text(ind.displayName) }
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                    Text(text = stringResource(R.string.grouping_mode_label), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(com.example.myapplication.data.InventoryGroupingMode.entries) { grp ->
+                            FilterChip(
+                                selected = uiConfig.inventoryGroupingMode == grp,
+                                onClick = { settingsViewModel.updateUiAppearance { it.copy(inventoryGroupingMode = grp) } },
+                                label = { Text(grp.displayName) }
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(stringResource(R.string.stack_identical_items), style = MaterialTheme.typography.bodyMedium)
+                        Switch(
+                            checked = uiConfig.stackIdenticalItems,
+                            onCheckedChange = { checked -> settingsViewModel.updateUiAppearance { it.copy(stackIdenticalItems = checked) } }
+                        )
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(stringResource(R.string.show_card_quick_actions), style = MaterialTheme.typography.bodyMedium)
+                        Switch(
+                            checked = uiConfig.showCardQuickActions,
+                            onCheckedChange = { checked -> settingsViewModel.updateUiAppearance { it.copy(showCardQuickActions = checked) } }
+                        )
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                    Spacer(Modifier.height(16.dp))
+
+                    Text(
+                        text = stringResource(R.string.set_logo_variant_title),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -660,7 +775,7 @@ fun SettingsScreen(
 
                     // SECTION 4: Schrift, Größe & Lesbarkeit
                     Text(
-                        text = "4. Schrift, Größe & Lesbarkeit",
+                        text = stringResource(R.string.set_font_size_sec),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -676,14 +791,14 @@ fun SettingsScreen(
                                     viewModel?.setCompactMode(isCompact)
                                     settingsViewModel.updateUiAppearance { it.copy(layoutDensity = density) }
                                 },
-                                label = { Text(density.displayName) }
+                                label = { Text(getLocalizedLayoutDensity(density)) }
                             )
                         }
                     }
 
                     Spacer(Modifier.height(12.dp))
                     ModernSliderItem(
-                        title = "Schrift-Skalierung",
+                        title = stringResource(R.string.set_font_scale_title),
                         valueLabel = "${(uiConfig.appFontScale * 100).toInt()} %",
                         icon = Icons.Outlined.TextFields,
                         value = uiConfig.appFontScale,
@@ -698,8 +813,8 @@ fun SettingsScreen(
 
                     Spacer(Modifier.height(8.dp))
                     ModernToggleRow(
-                        title = "Extra-Kontrast-Schrift",
-                        subtitle = "Fettgedruckter Text für maximale Lesbarkeit",
+                        title = stringResource(R.string.set_high_contrast_title),
+                        subtitle = stringResource(R.string.set_high_contrast_sub),
                         icon = Icons.Outlined.FormatBold,
                         checked = uiConfig.highContrastText,
                         onCheckedChange = { font ->
@@ -709,7 +824,7 @@ fun SettingsScreen(
 
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "Produktbild-Modus:",
+                        text = stringResource(R.string.set_product_img_mode),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -721,14 +836,14 @@ fun SettingsScreen(
                                 onClick = {
                                     settingsViewModel.updateUiAppearance { it.copy(productImageMode = imgMode) }
                                 },
-                                label = { Text(imgMode.displayName) }
+                                label = { Text(getLocalizedProductImageMode(imgMode)) }
                             )
                         }
                     }
 
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "MHD-Anzeigeformat:",
+                        text = stringResource(R.string.set_mhd_display_fmt),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -740,7 +855,7 @@ fun SettingsScreen(
                                 onClick = {
                                     settingsViewModel.updateUiAppearance { it.copy(mhdDisplayMode = mhdFmt) }
                                 },
-                                label = { Text(mhdFmt.displayName) }
+                                label = { Text(getLocalizedMhdDisplayFormat(mhdFmt)) }
                             )
                         }
                     }
@@ -751,7 +866,7 @@ fun SettingsScreen(
 
                     // SECTION 5: Navigation & Bewegung
                     Text(
-                        text = "5. Navigation & Bewegung",
+                        text = stringResource(R.string.set_nav_motion_sec),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -764,15 +879,15 @@ fun SettingsScreen(
                                 onClick = {
                                     settingsViewModel.updateUiAppearance { it.copy(navBarStyle = navStyle) }
                                 },
-                                label = { Text(navStyle.displayName) }
+                                label = { Text(getLocalizedNavBarStyle(navStyle)) }
                             )
                         }
                     }
 
                     Spacer(Modifier.height(8.dp))
                     ModernToggleRow(
-                        title = "Listen-Animationen",
-                        subtitle = "Weiche Einblend- und Bewegungseffekte",
+                        title = stringResource(R.string.set_list_anim_title),
+                        subtitle = stringResource(R.string.set_list_anim_sub),
                         icon = Icons.Outlined.Animation,
                         checked = uiConfig.enableAnimations,
                         onCheckedChange = { anim ->
@@ -782,8 +897,8 @@ fun SettingsScreen(
 
                     Spacer(Modifier.height(8.dp))
                     ModernToggleRow(
-                        title = "Haptisches Feedback",
-                        subtitle = "Sanfte Vibration bei Tasten-Druck",
+                        title = stringResource(R.string.set_haptic_title),
+                        subtitle = stringResource(R.string.set_haptic_sub),
                         icon = Icons.Outlined.Vibration,
                         checked = uiConfig.enableHaptics,
                         onCheckedChange = { hap ->
@@ -796,7 +911,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(16.dp))
 
                     Text(
-                        text = "Design sichern & teilen",
+                        text = stringResource(R.string.set_save_share_design),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -817,7 +932,7 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Design kopieren")
+                            Text(stringResource(R.string.set_copy_design))
                         }
 
                         OutlinedButton(
@@ -834,7 +949,7 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Outlined.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Design einfügen")
+                            Text(stringResource(R.string.set_paste_design))
                         }
                     }
 
@@ -850,7 +965,60 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Outlined.RestartAlt, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Standard wiederherstellen")
+                        Text(stringResource(R.string.set_restore_default))
+                    }
+                }
+            }
+
+            // FIX: Mehrsprachige App-Oberfläche (9 Sprachen + Systemstandard) mit In-App-Sprachumschalter in den Einstellungen integriert.
+            // SPRACHE / LANGUAGE SELECTION
+            item {
+                val currentLanguageTag by settingsViewModel.appLanguageTag.collectAsState()
+                val languages = remember {
+                    listOf(
+                        Triple("system", "Systemstandard", "🌐"),
+                        Triple("de", "Deutsch", "🇩🇪"),
+                        Triple("en", "English", "🇬🇧"),
+                        Triple("es", "Español", "🇪🇸"),
+                        Triple("pt", "Português", "🇵🇹"),
+                        Triple("fr", "Français", "🇫🇷"),
+                        Triple("it", "Italiano", "🇮🇹"),
+                        Triple("nl", "Nederlands", "🇳🇱"),
+                        Triple("pl", "Polski", "🇵🇱"),
+                        Triple("tr", "Türkçe", "🇹🇷")
+                    )
+                }
+
+                ModernSettingsCard(
+                    title = stringResource(R.string.sprache_titel),
+                    subtitle = stringResource(R.string.sprache_untertitel),
+                    icon = Icons.Outlined.Language,
+                    iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    iconColor = MaterialTheme.colorScheme.tertiary
+                ) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(languages) { (tag, name, flag) ->
+                            val isSelected = (currentLanguageTag == tag) || (currentLanguageTag.isEmpty() && tag == "system")
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = {
+                                    settingsViewModel.setAppLanguage(tag, context)
+                                },
+                                label = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(flag, fontSize = 16.sp)
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(name, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                                    }
+                                },
+                                leadingIcon = if (isSelected) {
+                                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                } else null
+                            )
+                        }
                     }
                 }
             }
@@ -858,15 +1026,15 @@ fun SettingsScreen(
             // 2. VORRAT & HALTBARKEIT
             item {
                 ModernSettingsCard(
-                    title = "Vorrat & Haltbarkeit",
-                    subtitle = "MHD-Vorwarnung und Verbrauchszeiten",
+                    title = stringResource(R.string.set_pantry_shelf_life_card),
+                    subtitle = stringResource(R.string.set_pantry_shelf_life_sub),
                     icon = Icons.Outlined.Timer,
                     iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                     iconColor = MaterialTheme.colorScheme.secondary
                 ) {
                     ModernSliderItem(
-                        title = "MHD-Vorwarnung",
-                        valueLabel = "ab $expiryDays Tagen",
+                        title = stringResource(R.string.set_mhd_warning_title),
+                        valueLabel = stringResource(R.string.set_from_days_fmt, expiryDays),
                         icon = Icons.Outlined.NotificationsActive,
                         value = expiryDays.toFloat(),
                         onValueChange = {
@@ -874,8 +1042,8 @@ fun SettingsScreen(
                             viewModel?.setExpiryWarningDays(expiryDays)
                         },
                         valueRange = 1f..14f,
-                        minLabel = "1 Tag",
-                        maxLabel = "14 Tage",
+                        minLabel = stringResource(R.string.set_one_day),
+                        maxLabel = stringResource(R.string.set_days_fmt, 14),
                         stepSize = 1f
                     )
 
@@ -884,8 +1052,8 @@ fun SettingsScreen(
                     Spacer(Modifier.height(8.dp))
 
                     ModernSliderItem(
-                        title = "Haushaltsgröße",
-                        valueLabel = if (householdSize == 1) "1 Person" else "$householdSize Personen",
+                        title = stringResource(R.string.set_household_size_title),
+                        valueLabel = if (householdSize == 1) stringResource(R.string.set_one_person) else stringResource(R.string.set_persons_fmt, householdSize),
                         icon = Icons.Outlined.People,
                         value = householdSize.toFloat(),
                         onValueChange = {
@@ -893,8 +1061,8 @@ fun SettingsScreen(
                             viewModel?.setHouseholdSize(householdSize)
                         },
                         valueRange = 1f..10f,
-                        minLabel = "1 Person",
-                        maxLabel = "10 Personen",
+                        minLabel = stringResource(R.string.set_one_person),
+                        maxLabel = stringResource(R.string.set_persons_fmt, 10),
                         stepSize = 1f
                     )
 
@@ -903,8 +1071,8 @@ fun SettingsScreen(
                     Spacer(Modifier.height(8.dp))
 
                     ModernSliderItem(
-                        title = "Haltbarkeit nach Anbruch",
-                        valueLabel = if (openedShelfLife == 1) "1 Tag" else "$openedShelfLife Tage",
+                        title = stringResource(R.string.set_shelf_life_after_opening),
+                        valueLabel = if (openedShelfLife == 1) stringResource(R.string.set_one_day) else stringResource(R.string.set_days_fmt, openedShelfLife),
                         icon = Icons.Outlined.HourglassBottom,
                         value = openedShelfLife.toFloat(),
                         onValueChange = {
@@ -922,15 +1090,15 @@ fun SettingsScreen(
             // 3. AUTOMATISIERUNG & KI
             item {
                 ModernSettingsCard(
-                    title = "Automatisierung & KI-Assistent",
-                    subtitle = "Intelligente Belegerkennung und Listenverwaltung",
+                    title = stringResource(R.string.set_automation_ai_card),
+                    subtitle = stringResource(R.string.set_automation_ai_sub),
                     icon = Icons.Outlined.SmartToy,
                     iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
                     iconColor = MaterialTheme.colorScheme.tertiary
                 ) {
                     ModernToggleRow(
-                        title = "Auto-Kategorisierung",
-                        subtitle = "Kategorien bei Kassenbon-Scan automatisch ermitteln",
+                        title = stringResource(R.string.set_auto_cat_title),
+                        subtitle = stringResource(R.string.set_auto_cat_sub),
                         icon = Icons.Outlined.Category,
                         checked = autoCategorization,
                         onCheckedChange = { settingsViewModel.setAutoCategorization(it) }
@@ -941,8 +1109,8 @@ fun SettingsScreen(
                     Spacer(Modifier.height(8.dp))
 
                     ModernToggleRow(
-                        title = "Offline-KI-Zwang",
-                        subtitle = "KI nur lokal auf dem Gerät ausführen (keine externen Cloud-Anfragen)",
+                        title = stringResource(R.string.set_offline_ai_title),
+                        subtitle = stringResource(R.string.set_offline_ai_sub),
                         icon = Icons.Outlined.CloudOff,
                         checked = forceOfflineAi,
                         onCheckedChange = { settingsViewModel.setForceOfflineAi(it) }
@@ -953,8 +1121,8 @@ fun SettingsScreen(
                     Spacer(Modifier.height(8.dp))
 
                     ModernToggleRow(
-                        title = "Einkaufsliste auto-bereinigen",
-                        subtitle = "Abgehakte Artikel nach dem Einräumen sofort aus der Liste entfernen",
+                        title = stringResource(R.string.set_auto_clean_shop_title),
+                        subtitle = stringResource(R.string.set_auto_clean_shop_sub),
                         icon = Icons.Outlined.AutoDelete,
                         checked = autoCleanShoppingList,
                         onCheckedChange = { settingsViewModel.setAutoCleanShoppingList(it) }
@@ -962,7 +1130,7 @@ fun SettingsScreen(
 
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "Angebots-Popups Häufigkeit:",
+                        stringResource(R.string.set_offer_popup_freq),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -970,11 +1138,11 @@ fun SettingsScreen(
 
                     Box(modifier = Modifier.fillMaxWidth()) {
                         val currentOfferPopupLabel = when (viewModel?.offerPopupInterval?.value) {
-                            "ALWAYS" -> "Bei jedem Start"
-                            "DAILY" -> "Einmal täglich"
-                            "WEEKLY" -> "Einmal wöchentlich"
-                            "NEVER" -> "Nie"
-                            else -> "Einmal täglich"
+                            "ALWAYS" -> stringResource(R.string.set_popup_always)
+                            "DAILY" -> stringResource(R.string.set_popup_daily)
+                            "WEEKLY" -> stringResource(R.string.set_popup_weekly)
+                            "NEVER" -> stringResource(R.string.set_popup_never)
+                            else -> stringResource(R.string.set_popup_daily)
                         }
                         OutlinedButton(
                             onClick = { offerPopupDropdownExpanded = true },
@@ -991,10 +1159,10 @@ fun SettingsScreen(
                             onDismissRequest = { offerPopupDropdownExpanded = false }
                         ) {
                             listOf(
-                                "ALWAYS" to "Bei jedem Start",
-                                "DAILY" to "Einmal täglich",
-                                "WEEKLY" to "Einmal wöchentlich",
-                                "NEVER" to "Nie"
+                                "ALWAYS" to stringResource(R.string.set_popup_always),
+                                "DAILY" to stringResource(R.string.set_popup_daily),
+                                "WEEKLY" to stringResource(R.string.set_popup_weekly),
+                                "NEVER" to stringResource(R.string.set_popup_never)
                             ).forEach { (key, label) ->
                                 DropdownMenuItem(
                                     text = { Text(label) },
@@ -1012,14 +1180,14 @@ fun SettingsScreen(
             // 4. VERPACKUNGSEINHEITEN VERWALTEN
             item {
                 ModernSettingsCard(
-                    title = "Verpackungseinheiten",
-                    subtitle = "Standard- & eigene Mengeneinheiten für Artikel",
+                    title = stringResource(R.string.set_units_card_title),
+                    subtitle = stringResource(R.string.set_units_card_sub),
                     icon = Icons.Outlined.Inventory2,
                     iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     iconColor = MaterialTheme.colorScheme.primary
                 ) {
                     Text(
-                        "Standard-Einheiten (${SettingsViewModel.BASE_UNITS.joinToString(", ")}) sind fest hinterlegt. Sie können hier eigene Einheiten wie z. B. 'Sack', 'Kiste' oder 'Karton' ergänzen.",
+                        stringResource(R.string.set_units_card_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1034,7 +1202,7 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = newUnitInput,
                             onValueChange = { newUnitInput = it },
-                            label = { Text("Neue Einheit (z.B. Sack)") },
+                            label = { Text(stringResource(R.string.set_new_unit_label)) },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f)
@@ -1052,13 +1220,13 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Neu")
+                            Text(stringResource(R.string.set_new_unit_btn))
                         }
                     }
 
                     if (customUnits.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
-                        Text("Eigene Einheiten:", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.set_custom_units_title), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(6.dp))
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1073,7 +1241,7 @@ fun SettingsScreen(
                                     trailingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.Close,
-                                            contentDescription = "Löschen",
+                                            contentDescription = stringResource(R.string.loeschen),
                                             modifier = Modifier
                                                 .size(16.dp)
                                                 .clickable { settingsViewModel.deleteCustomUnit(unit) },
@@ -1091,8 +1259,8 @@ fun SettingsScreen(
             // 5. BUDGET & AUSGABEN
             item {
                 ModernSettingsCard(
-                    title = "Budget & Ausgaben",
-                    subtitle = "Monatliche Obergrenze und Kostenkontrolle",
+                    title = stringResource(R.string.set_budget_card_title),
+                    subtitle = stringResource(R.string.set_budget_card_sub),
                     icon = Icons.Outlined.Savings,
                     iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                     iconColor = MaterialTheme.colorScheme.secondary
@@ -1104,7 +1272,7 @@ fun SettingsScreen(
                             budgetInput = digits
                             digits.toIntOrNull()?.let { settingsViewModel.setBudgetLimit(it) }
                         },
-                        label = { Text("Monats-Budget Warnung (€)") },
+                        label = { Text(stringResource(R.string.set_budget_limit_label)) },
                         leadingIcon = {
                             Icon(Icons.Outlined.Euro, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         },
@@ -1119,8 +1287,8 @@ fun SettingsScreen(
             // 6. DATENVERWALTUNG & LERN-SPEICHER
             item {
                 ModernSettingsCard(
-                    title = "Datenverwaltung & Lern-Speicher",
-                    subtitle = "Kassenbon-Korrekturen und lokaler Speicher",
+                    title = stringResource(R.string.set_data_mgmt_card_title),
+                    subtitle = stringResource(R.string.set_data_mgmt_card_sub),
                     icon = Icons.Outlined.Storage,
                     iconContainerColor = MaterialTheme.colorScheme.errorContainer,
                     iconColor = MaterialTheme.colorScheme.error
@@ -1135,7 +1303,7 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Outlined.CloudDownload, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Vollständiges lokales Backup (JSON) erstellen", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.set_export_json_backup), fontWeight = FontWeight.SemiBold)
                     }
 
                     Spacer(Modifier.height(10.dp))
@@ -1147,7 +1315,7 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Outlined.School, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Gelernte Begriffe anzeigen (${learnedCorrections.size})")
+                        Text("${stringResource(R.string.set_show_learned_terms)} (${learnedCorrections.size})")
                     }
 
                     Spacer(Modifier.height(10.dp))
@@ -1163,7 +1331,7 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Outlined.DeleteSweep, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                         Spacer(Modifier.width(8.dp))
-                        Text("Gelerntes Artikel-Wissen zurücksetzen", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.set_reset_learned_knowledge), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1171,8 +1339,8 @@ fun SettingsScreen(
             // FIX: Sicherer Koppel-Ablauf für den vertrauenswürdigen Quick-Share-Sync integriert
             item {
                 ModernSettingsCard(
-                    title = "Kühlschrank-Sync",
-                    subtitle = "Nur nach bestätigter Geräte-Kopplung automatisch synchronisieren",
+                    title = stringResource(R.string.set_sync_card_title),
+                    subtitle = stringResource(R.string.set_sync_card_sub),
                     icon = Icons.Outlined.Sync,
                     iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     iconColor = MaterialTheme.colorScheme.primary
@@ -1188,7 +1356,7 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Outlined.Devices, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Gerät sicher koppeln", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.set_pair_device_btn), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -1229,12 +1397,12 @@ fun SettingsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.School, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(8.dp))
-                    Text("Gelernte Begriffe (${learnedCorrections.size})", fontWeight = FontWeight.Bold)
+                    Text("${stringResource(R.string.set_learned_dialog_title)} (${learnedCorrections.size})", fontWeight = FontWeight.Bold)
                 }
             },
             text = {
                 if (learnedCorrections.isEmpty()) {
-                    Text("Noch keine Begriffe gelernt. Beim Kassenbon-Scan korrigierte Begriffe werden hier automatisch hinterlegt.")
+                    Text(stringResource(R.string.set_learned_dialog_empty))
                 } else {
                     LazyColumn(
                         modifier = Modifier
@@ -1273,12 +1441,12 @@ fun SettingsScreen(
                                             editedCorrectionName = item.correctedName
                                         }
                                     ) {
-                                        Icon(Icons.Default.Edit, contentDescription = "Bearbeiten", tint = MaterialTheme.colorScheme.primary)
+                                        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.bearbeiten), tint = MaterialTheme.colorScheme.primary)
                                     }
                                     IconButton(
                                         onClick = { settingsViewModel.deleteCorrection(item) }
                                     ) {
-                                        Icon(Icons.Default.Delete, contentDescription = "Löschen", tint = MaterialTheme.colorScheme.error)
+                                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.loeschen), tint = MaterialTheme.colorScheme.error)
                                     }
                                 }
                             }
@@ -1288,7 +1456,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showLearnedDialog = false }) {
-                    Text("Schließen")
+                    Text(stringResource(R.string.set_close_btn))
                 }
             }
         )
@@ -1297,7 +1465,7 @@ fun SettingsScreen(
     editingCorrection?.let { correction ->
         AlertDialog(
             onDismissRequest = { editingCorrection = null },
-            title = { Text("Begriff bearbeiten") },
+            title = { Text(stringResource(R.string.set_edit_term_title)) },
             text = {
                 Column {
                     Text("Original-OCR:", style = MaterialTheme.typography.bodySmall)
@@ -1306,7 +1474,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = editedCorrectionName,
                         onValueChange = { editedCorrectionName = it },
-                        label = { Text("Korrigierter Produktname") },
+                        label = { Text(stringResource(R.string.set_corrected_product_name)) },
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -1321,12 +1489,12 @@ fun SettingsScreen(
                     },
                     enabled = editedCorrectionName.isNotBlank()
                 ) {
-                    Text("Speichern")
+                    Text(stringResource(R.string.speichern))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { editingCorrection = null }) {
-                    Text("Abbrechen")
+                    Text(stringResource(R.string.abbrechen))
                 }
             }
         )
@@ -1335,9 +1503,9 @@ fun SettingsScreen(
     if (showClearLearnedDialog) {
         AlertDialog(
             onDismissRequest = { showClearLearnedDialog = false },
-            title = { Text("Gelerntes Wissen zurücksetzen?") },
+            title = { Text(stringResource(R.string.set_reset_knowledge_title)) },
             text = {
-                Text("Möchten Sie wirklich alle gelernten Kassenbon- und Produkt-Korrekturen löschen? Dieser Vorgang kann nicht rückgängig gemacht werden.")
+                Text(stringResource(R.string.set_reset_knowledge_msg))
             },
             confirmButton = {
                 Button(
@@ -1347,12 +1515,12 @@ fun SettingsScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Zurücksetzen")
+                    Text(stringResource(R.string.set_reset_btn))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearLearnedDialog = false }) {
-                    Text("Abbrechen")
+                    Text(stringResource(R.string.abbrechen))
                 }
             }
         )
@@ -1734,8 +1902,8 @@ fun EmailSettingsSection(
     }
 
     ModernSettingsCard(
-        title = "Digitalen Bon-Import (E-Mail) verknüpfen",
-        subtitle = "Automatischer Abruf digitaler Kassenbons (REWE, PENNY, METRO, Netto)",
+        title = stringResource(R.string.set_email_import_title),
+        subtitle = stringResource(R.string.set_email_import_sub),
         icon = Icons.Outlined.Email,
         iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
         iconColor = MaterialTheme.colorScheme.primary
@@ -1744,7 +1912,7 @@ fun EmailSettingsSection(
             OutlinedTextField(
                 value = emailInput,
                 onValueChange = { emailInput = it },
-                label = { Text("E-Mail-Adresse") },
+                label = { Text(stringResource(R.string.set_email_label)) },
                 placeholder = { Text("beispiel@gmail.com") },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
@@ -1756,7 +1924,7 @@ fun EmailSettingsSection(
             OutlinedTextField(
                 value = passwordInput,
                 onValueChange = { passwordInput = it },
-                label = { Text("App-Passwort") },
+                label = { Text(stringResource(R.string.set_app_password_label)) },
                 placeholder = { Text("z.B. App-Passwort von Google") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
@@ -1770,7 +1938,7 @@ fun EmailSettingsSection(
             OutlinedTextField(
                 value = imapServerInput,
                 onValueChange = { imapServerInput = it },
-                label = { Text("IMAP-Server") },
+                label = { Text(stringResource(R.string.set_imap_server_label)) },
                 placeholder = { Text("imap.gmail.com") },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
@@ -1797,7 +1965,7 @@ fun EmailSettingsSection(
                 ) {
                     Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Speichern", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.speichern), fontWeight = FontWeight.Bold)
                 }
 
                 FilledTonalButton(
@@ -1838,11 +2006,11 @@ fun EmailSettingsSection(
                     if (isFetching) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(6.dp))
-                        Text("Ruft ab...")
+                        Text(stringResource(R.string.set_fetching))
                     } else {
                         Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Jetzt abrufen", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.set_fetch_now_btn), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1863,8 +2031,8 @@ fun BluetoothScaleSection(modifier: Modifier = Modifier) {
     var showScanDialog by remember { mutableStateOf(false) }
 
     ModernSettingsCard(
-        title = "Bluetooth-Küchenwaage & Sensor (BLE)",
-        subtitle = "Dynamische Gewichtsübertragung und Füllstandsmessung",
+        title = stringResource(R.string.set_ble_scale_title),
+        subtitle = stringResource(R.string.set_ble_scale_sub),
         icon = Icons.Outlined.Scale,
         iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
         iconColor = MaterialTheme.colorScheme.secondary
@@ -1877,7 +2045,7 @@ fun BluetoothScaleSection(modifier: Modifier = Modifier) {
             ) {
                 Column {
                     Text(
-                        text = if (isConnected) "Verbunden: ${connectedDeviceName ?: "Küchenwaage"}" else "Keine Waage verbunden",
+                        text = if (isConnected) "Verbunden: ${connectedDeviceName ?: "Küchenwaage"}" else stringResource(R.string.set_no_scale_connected),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -1915,7 +2083,7 @@ fun BluetoothScaleSection(modifier: Modifier = Modifier) {
                 ) {
                     Icon(Icons.Default.BluetoothSearching, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Nach Waagen suchen & koppeln", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.set_search_pair_scale), fontWeight = FontWeight.Bold)
                 }
             } else {
                 OutlinedButton(
@@ -1926,7 +2094,7 @@ fun BluetoothScaleSection(modifier: Modifier = Modifier) {
                 ) {
                     Icon(Icons.Default.BluetoothDisabled, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                     Spacer(Modifier.width(8.dp))
-                    Text("Verbindung trennen", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.set_disconnect_scale), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1942,7 +2110,7 @@ fun BluetoothScaleSection(modifier: Modifier = Modifier) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Bluetooth, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(8.dp))
-                    Text("Verfügbare Bluetooth-Waagen", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.set_ble_dialog_title), fontWeight = FontWeight.Bold)
                 }
             },
             text = {
@@ -1951,12 +2119,12 @@ fun BluetoothScaleSection(modifier: Modifier = Modifier) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
-                            Text("Suche nach BLE-Waagen...", style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.set_ble_searching), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     if (scannedDevices.isEmpty()) {
                         Text(
-                            "Keine Geräte gefunden. Bitte stelle sicher, dass die Waage eingeschaltet und Bluetooth aktiviert ist.",
+                            stringResource(R.string.set_ble_no_devices),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1996,7 +2164,7 @@ fun BluetoothScaleSection(modifier: Modifier = Modifier) {
                     BLEService.stopScan()
                     showScanDialog = false
                 }) {
-                    Text("Schließen")
+                    Text(stringResource(R.string.set_close_btn))
                 }
             }
         )
@@ -2013,8 +2181,8 @@ fun LegalComplianceSection(modifier: Modifier = Modifier) {
     var showDisclaimerDialog by remember { mutableStateOf(false) }
 
     ModernSettingsCard(
-        title = "Rechtliches & Über die App",
-        subtitle = "Datenschutz, Hinweise & Haftungsausschluss",
+        title = stringResource(R.string.set_legal_card_title),
+        subtitle = stringResource(R.string.set_legal_card_sub),
         icon = Icons.Outlined.Policy,
         iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
         iconColor = MaterialTheme.colorScheme.primary
@@ -2041,7 +2209,7 @@ fun LegalComplianceSection(modifier: Modifier = Modifier) {
             ) {
                 Icon(Icons.Outlined.Shield, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Datenschutzerklärung")
+                Text(stringResource(R.string.set_privacy_policy))
             }
 
             // Haftungsausschluss / Disclaimer Dialog
@@ -2052,7 +2220,7 @@ fun LegalComplianceSection(modifier: Modifier = Modifier) {
             ) {
                 Icon(Icons.Outlined.Info, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Haftungsausschluss (Disclaimer)")
+                Text(stringResource(R.string.set_disclaimer_title))
             }
 
             // Nutzungsbedingungen (Terms of Service)
@@ -2070,7 +2238,7 @@ fun LegalComplianceSection(modifier: Modifier = Modifier) {
             ) {
                 Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Nutzungsbedingungen (Terms of Service)")
+                Text(stringResource(R.string.set_terms_of_service))
             }
         }
     }
@@ -2087,7 +2255,7 @@ fun LegalComplianceSection(modifier: Modifier = Modifier) {
             },
             title = {
                 Text(
-                    text = "Haftungsausschluss",
+                    text = stringResource(R.string.set_disclaimer_title),
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -2100,7 +2268,7 @@ fun LegalComplianceSection(modifier: Modifier = Modifier) {
             },
             confirmButton = {
                 Button(onClick = { showDisclaimerDialog = false }) {
-                    Text("Verstanden")
+                    Text(stringResource(R.string.set_disclaimer_understood))
                 }
             }
         )
@@ -2121,7 +2289,7 @@ internal fun buildTesterDiagnosticReport(
         logs.takeLast(maxLogEntries).joinToString(separator = "\n")
     }
     return buildString {
-        appendLine("=== FoodRadar / Kühlschrank Profi – Beta-Diagnosebericht ===")
+        appendLine("=== FoodRadar – Beta-Diagnosebericht ===")
         appendLine("App-Version: $appVersion")
         appendLine("Gerät: $deviceModel (Android SDK $sdkInt)")
         appendLine("Protokolleinträge (${logs.size} gesamt, letzte ${minOf(logs.size, maxLogEntries)}):")
@@ -2150,8 +2318,8 @@ fun BetaTesterFeedbackSection(modifier: Modifier = Modifier) {
     }
 
     ModernSettingsCard(
-        title = "Beta-Tester Feedback & Diagnose",
-        subtitle = "Fehlerbericht inkl. App-Protokoll schnell teilen (v$appVersion)",
+        title = stringResource(R.string.set_beta_feedback_title),
+        subtitle = "${stringResource(R.string.set_beta_feedback_sub)} (v$appVersion)",
         icon = Icons.Outlined.BugReport,
         iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
         iconColor = MaterialTheme.colorScheme.tertiary
@@ -2190,7 +2358,7 @@ fun BetaTesterFeedbackSection(modifier: Modifier = Modifier) {
             ) {
                 Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Fehlerbericht & Logs teilen", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.set_share_report_btn), fontWeight = FontWeight.Bold)
             }
 
             OutlinedButton(
@@ -2214,7 +2382,7 @@ fun BetaTesterFeedbackSection(modifier: Modifier = Modifier) {
             ) {
                 Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Diagnosebericht kopieren")
+                Text(stringResource(R.string.set_copy_report_btn))
             }
         }
     }

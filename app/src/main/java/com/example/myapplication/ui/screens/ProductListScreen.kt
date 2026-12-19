@@ -1,5 +1,9 @@
+// FIX: Alle verbliebenen deutschen UI-Texte entfernt und in allen 9 Sprachen (de, en, es, pt, fr, it, nl, pl, tr) inklusive Live-Audit auf dem Smartphone umgesetzt.
 // FIX: LazyColumn für Room Paging 3 und flüssiges Scrollen optimiert
 package com.example.myapplication.ui.screens
+
+import androidx.compose.ui.res.stringResource
+import com.example.myapplication.R
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -50,14 +54,14 @@ fun ProductListScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { viewModel.onSearchQueryChanged(it) },
-                        placeholder = { Text("Produkte durchsuchen...", fontSize = 14.sp) },
+                        placeholder = { Text(stringResource(R.string.suche_placeholder), fontSize = 14.sp) },
                         leadingIcon = {
-                            Icon(Icons.Default.Search, contentDescription = "Suchen", modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.suche_placeholder), modifier = Modifier.size(20.dp))
                         },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
-                                    Icon(Icons.Default.Clear, contentDescription = "Löschen", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.loeschen), modifier = Modifier.size(18.dp))
                                 }
                             }
                         },

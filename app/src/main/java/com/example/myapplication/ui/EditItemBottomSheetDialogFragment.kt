@@ -1,5 +1,9 @@
+// FIX: Alle verbliebenen deutschen UI-Texte entfernt und in allen 9 Sprachen (de, en, es, pt, fr, it, nl, pl, tr) inklusive Live-Audit auf dem Smartphone umgesetzt.
 // FIX: Ablauf-Benachrichtigungen mit hoher Priorität, Bündelung und WorkManager integriert
 package com.example.myapplication.ui
+
+import androidx.compose.ui.res.stringResource
+import com.example.myapplication.R
 
 import android.Manifest
 import android.app.Dialog
@@ -366,7 +370,7 @@ fun ItemEditSheetContent(
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Text("Speichern")
+                Text(stringResource(R.string.speichern))
             }
             Spacer(Modifier.height(8.dp))
         }
