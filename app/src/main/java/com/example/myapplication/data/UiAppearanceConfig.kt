@@ -65,6 +65,25 @@ enum class NavBarStyle(val displayName: String) {
     ICONS_ONLY("Nur Symbole")
 }
 
+enum class InventoryCardStyle(val displayName: String) {
+    CLASSIC("Klassisch"),
+    GLASSMORPHISM("Glasmorphismus"),
+    TICKET("Ticket-Stil"),
+    GRID_2COL("2-Spalten-Raster")
+}
+
+enum class ExpiryIndicatorStyle(val displayName: String) {
+    HORIZONTAL_BAR("Horizontaler Balken"),
+    RADIAL_RING("Rundes Ablauf-Tachometer"),
+    LEFT_STRIPE("Linke Status-Linie")
+}
+
+enum class InventoryGroupingMode(val displayName: String) {
+    NONE("Keine Gruppierung"),
+    BY_LOCATION("Nach Lagerort"),
+    HERO_URGENT("Dringend / Hero oben")
+}
+
 data class UiAppearanceConfig(
     val backgroundPreset: BackgroundPreset = BackgroundPreset.WARM_LINEN,
     val customBackgroundUri: String? = null,
@@ -86,6 +105,12 @@ data class UiAppearanceConfig(
     val cardStyle: CardStyle = CardStyle.WARM_PAPER,
     val cardOpacity: Float = 0.95f,
     val cardCornerRadiusDp: Int = 20,
+
+    val inventoryCardStyle: InventoryCardStyle = InventoryCardStyle.CLASSIC,
+    val expiryIndicatorStyle: ExpiryIndicatorStyle = ExpiryIndicatorStyle.LEFT_STRIPE,
+    val inventoryGroupingMode: InventoryGroupingMode = InventoryGroupingMode.NONE,
+    val stackIdenticalItems: Boolean = false,
+    val showCardQuickActions: Boolean = false,
 
     val layoutDensity: LayoutDensity = LayoutDensity.STANDARD,
     val appFontScale: Float = 1.0f,

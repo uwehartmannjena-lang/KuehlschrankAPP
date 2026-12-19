@@ -1,5 +1,7 @@
 package com.example.myapplication.web
 
+// FIX: Altes Branding („Kühlschrank Profi“) durch „FoodRadar“ ersetzt und Angebots-Radar-Start bis nach Abschluss des Onboardings verzögert.
+
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
@@ -127,7 +129,7 @@ object WebCompanionServer {
     private fun registerNsdService(context: Context, port: Int) {
         try {
             val serviceInfo = NsdServiceInfo().apply {
-                serviceName = "frischeradar"
+                serviceName = "foodradar"
                 serviceType = "_http._tcp."
                 setPort(port)
             }
@@ -238,8 +240,8 @@ object WebCompanionServer {
                 method == "GET" && path == "/manifest.json" -> {
                     val manifest = """
                         {
-                          "name": "FrischeRadar PC-Begleiter",
-                          "short_name": "FrischeRadar",
+                          "name": "FoodRadar PC-Begleiter",
+                          "short_name": "FoodRadar",
                           "start_url": "/",
                           "display": "standalone",
                           "background_color": "#2e7d32",
@@ -460,7 +462,7 @@ object WebCompanionServer {
                 <meta charset="UTF-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
                 <link rel="manifest" href="/manifest.json">
-                <title>FrischeRadar PC-Begleiter</title>
+                <title>FoodRadar PC-Begleiter</title>
                 <style>
                     :root { --primary: #2e7d32; --bg: #f5f5f5; --card: #ffffff; --text: #212121; }
                     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; background-color: var(--bg); color: var(--text); }
@@ -496,7 +498,7 @@ object WebCompanionServer {
             <body>
                 <header>
                     <div>
-                        <h1>FrischeRadar PC-Begleiter</h1>
+                        <h1>FoodRadar PC-Begleiter</h1>
                         <span id="connection-status" style="font-size: 0.8rem; background: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 10px;">🟡 Verbindung wird hergestellt...</span>
                     </div>
                     <nav>

@@ -1,5 +1,4 @@
-// FIX: Datenbank-Fabrik auf >1,5 Mio. Artikel & Varianten skaliert, In-App-WebView für Prospekte mit bereinigten Suchbegriffen integriert und FoodRadar-Header bereinigt.
-// FIX: E-Mail-Multipart-Parsing repariert, Auto-Korrektur-Schwelle eingeführt, BLE-Waage wiederhergestellt und veraltete Angebote gefiltert.
+// FIX: Fehlende Märkte (Globus, Nahkauf, tegut, Norma, Marktkauf, HIT, Drogerien) ergänzt sowie direkte Angebotsbild-Vorschau, lokalen Prospekt-PDF-OCR-Scan und Chrome-Custom-Tabs-Fallback umgesetzt.
 package com.example.myapplication.data
 
 import io.ktor.client.HttpClient
@@ -15,6 +14,8 @@ data class StoreOffer(
     val retailer: String,
     val validityPeriod: String = "",
     val explicitBrochureUrl: String = "",
+    val imageUrl: String = "",
+    val localCroppedBitmapPath: String = "",
     val zip: String = "",
     val validUntilTimestamp: Long = 0L
 ) {
@@ -52,7 +53,10 @@ data class StoreOffer(
     }
 
     fun getBrochureUrl(customZip: String = ""): String {
-        if (explicitBrochureUrl.isNotBlank()) return explicitBrochureUrl
+        // FIX: Direkte Artikelsuche und Angebots-Aktionsleiste im Prospekt-Dialog ergänzt.
+        if (explicitBrochureUrl.isNotBlank() && explicitBrochureUrl.contains("http") && !explicitBrochureUrl.endsWith("/Geschaefte/$retailer", ignoreCase = true)) {
+            return explicitBrochureUrl
+        }
         val activeZip = if (customZip.isNotBlank()) customZip else zip
         return buildProspektUrl(store = retailer, productName = title, zipCode = activeZip)
     }
@@ -96,9 +100,16 @@ fun buildProspektUrl(store: String, productName: String, zipCode: String): Strin
     val storeSlug = when {
         normalizedStore.contains("kaufland") -> "Kaufland"
         normalizedStore.contains("rewe") -> "REWE"
+        normalizedStore.contains("nahkauf") -> "Nahkauf"
         normalizedStore.contains("netto") -> "Netto-Marken-Discount"
         normalizedStore.contains("lidl") -> "Lidl"
         normalizedStore.contains("edeka") -> "Edeka"
+        normalizedStore.contains("marktkauf") -> "Marktkauf"
+        normalizedStore.contains("hit") -> "HIT"
+        normalizedStore.contains("familia") -> "Familia"
+        normalizedStore.contains("wasgau") -> "Wasgau"
+        normalizedStore.contains("np") -> "NP-Markt"
+        normalizedStore.contains("konsum") -> "Konsum"
         normalizedStore.contains("aldi") && (normalizedStore.contains("süd") || normalizedStore.contains("sued")) -> "Aldi-Sued"
         normalizedStore.contains("aldi") && normalizedStore.contains("nord") -> "Aldi-Nord"
         normalizedStore.contains("aldi") -> if (isAldiSuedRegion) "Aldi-Sued" else "Aldi-Nord"

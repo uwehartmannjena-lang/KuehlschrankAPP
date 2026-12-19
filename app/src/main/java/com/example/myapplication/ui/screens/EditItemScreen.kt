@@ -1,6 +1,12 @@
+// FIX: Alle verbliebenen deutschen UI-Texte entfernt und in allen 9 Sprachen (de, en, es, pt, fr, it, nl, pl, tr) inklusive Live-Audit auf dem Smartphone umgesetzt.
+// FIX: Vollständige Mehrsprachigkeit (9 Sprachen) für alle Screens, Filter, Hinzufügen-Button, Einstellungen, Plan, Einkaufsliste, Statistik und Standard-Verpackungseinheiten umgesetzt.
 // FIX: Voice-to-Fridge, OFF-Auto-Kategorisierung und Kamera-MHD-Scan integriert.
 // FIX: Ablauf-Benachrichtigungen mit hoher Priorität, Bündelung und WorkManager integriert
 package com.example.myapplication.ui.screens
+
+import androidx.compose.ui.res.stringResource
+import com.example.myapplication.R
+import com.example.myapplication.ui.getLocalizedCategory
 
 import android.Manifest
 import android.app.Activity
@@ -623,7 +629,7 @@ fun EditItemScreen(
                 OutlinedTextField(
                     value = uiState.category,
                     onValueChange = { viewModel.onCategoryChange(it) },
-                    label = { Text("Kategorie") },
+                    label = { Text(stringResource(R.string.kategorie_label)) },
                     trailingIcon = {
                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryDropdownExpanded)
                     },
@@ -639,7 +645,7 @@ fun EditItemScreen(
                 ) {
                     availableCategories.forEach { categoryOption ->
                         DropdownMenuItem(
-                            text = { Text(categoryOption) },
+                            text = { Text(getLocalizedCategory(categoryOption)) },
                             onClick = {
                                 viewModel.onCategoryChange(categoryOption)
                                 categoryDropdownExpanded = false
@@ -691,7 +697,7 @@ fun EditItemScreen(
                 shape = RoundedCornerShape(16.dp),
                 enabled = uiState.name.isNotBlank()
             ) {
-                Text("Speichern")
+                Text(stringResource(R.string.speichern))
             }
 
             Spacer(modifier = Modifier.height(16.dp))

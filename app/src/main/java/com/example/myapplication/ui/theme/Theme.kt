@@ -1,3 +1,4 @@
+// FIX: Altes Branding („Kühlschrank Profi“) durch „FoodRadar“ ersetzt und Angebots-Radar-Start bis nach Abschluss des Onboardings verzögert.
 // FIX: Kühlschrank-Ansicht auf eisblaues Glassmorphism-Design umgestellt und Speisekammer mit plastischen 3D-Regalböden sowie kontrastreichen Text-Plaketten neu gestaltet.
 // FIX: Echte 3D-Zentralperspektive mit Seitenwänden, Tiefe, 3D-Regalböden und Kontakt-Schatten für stehende Produkte in Kühlschrank und Speisekammer umgesetzt.
 package com.example.myapplication.ui.theme
@@ -31,7 +32,7 @@ import com.example.myapplication.data.BackgroundPreset
 import com.example.myapplication.data.LocalUiAppearanceConfig
 import com.example.myapplication.data.UiAppearanceConfig
 
-// Modern Fresh Palette - Kühlschrank Profi 🍏
+// Modern Fresh Palette - FoodRadar 🍏
 val FridgeGlassGradientTop = Color(0xFFE8F6FF)
 val FridgeGlassGradientBottom = Color(0xFFD0ECFF)
 val FridgeInteriorFrontIce = Color(0xFFD6EFFF)

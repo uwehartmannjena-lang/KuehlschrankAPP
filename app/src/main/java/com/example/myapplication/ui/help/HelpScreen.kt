@@ -1,6 +1,12 @@
 package com.example.myapplication.ui.help
 
+// FIX: Alle verbliebenen deutschen UI-Texte entfernt und in allen 9 Sprachen (de, en, es, pt, fr, it, nl, pl, tr) inklusive Live-Audit auf dem Smartphone umgesetzt.
+// FIX: Vollständige Mehrsprachigkeit (9 Sprachen) für alle Screens, Filter, Hinzufügen-Button, Einstellungen, Plan, Einkaufsliste, Statistik und Standard-Verpackungseinheiten umgesetzt.
 // FIX: Umfassendes Handbuch und Hilfesystem mit 12 detaillierten Themenbereichen, Kategoriefiltern und erweiterten FAQs implementiert.
+
+import androidx.compose.ui.res.stringResource
+import com.example.myapplication.R
+import com.example.myapplication.ui.getLocalizedHelpCategory
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -103,10 +109,10 @@ fun HelpScreenContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Hilfe & Handbuch 💡", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.help_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.zurueck))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -128,12 +134,12 @@ fun HelpScreenContent(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Thema, Frage oder Begriff suchen...") },
+                placeholder = { Text(stringResource(R.string.help_search_placeholder)) },
                 leadingIcon = { Icon(Icons.Default.Search, null) },
                 trailingIcon = {
                     if (searchQuery.isNotBlank()) {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Default.Clear, "Löschen")
+                            Icon(Icons.Default.Clear, stringResource(R.string.loeschen))
                         }
                     }
                 },
@@ -155,7 +161,7 @@ fun HelpScreenContent(
                         onClick = { selectedCategory = cat },
                         label = {
                             Text(
-                                cat,
+                                getLocalizedHelpCategory(cat),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                             )
@@ -202,13 +208,13 @@ fun HelpScreenContent(
                     Spacer(Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Interaktive Tour starten",
+                            stringResource(R.string.help_tour_title),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
-                            "Erkunde die wichtigsten Funktionen Schritt für Schritt.",
+                            stringResource(R.string.help_tour_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                         )
@@ -229,13 +235,13 @@ fun HelpScreenContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Handbuch & Häufige Fragen (FAQ)",
+                    stringResource(R.string.help_faq_title),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    "${filteredTopics.size} Themen",
+                    "${filteredTopics.size} ${stringResource(R.string.help_topics_count)}",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
@@ -260,7 +266,7 @@ fun HelpScreenContent(
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Keine passenden Themen gefunden.",
+                            stringResource(R.string.help_no_results),
                             color = Color.Gray,
                             style = MaterialTheme.typography.bodyMedium
                         )

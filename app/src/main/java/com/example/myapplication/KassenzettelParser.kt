@@ -1,3 +1,4 @@
+// FIX: Persistenter Ladebalken in ReceiptPreviewScreen.kt, harte PLZ-/Straßen-Filterung (auch bei OCR-Split "St Raße") und Korrektur von fehlenden Zeilen & Zeilen-Versatz im ALDI-Bon umgesetzt.
 // FIX: 4-Stufen-Artikelerkennung mit OFF-Treffer-Validierung sowie zweistufiger Bild-Downloader mit 3D-/fotorealistischen Produkt-Fallbacks integriert.
 // FIX: 8-Stufen-Artikelerkennung mit Pre-OCR, Kaufhistorien-Ranking, Konfidenz-Ampel und 3D-Foto-Resolver integriert.
 // FIX: 20-Punkte-Artikelerkennung mit Pre-OCR, Rechencheck, Marken-Isolierung, Historien-Ranking, Konfidenz-Ampel und 3D-Foto-Resolver umgesetzt.
@@ -42,7 +43,30 @@ object KassenzettelParser {
     private val PRICE_REGEX = Regex("""(-?\d+[,.]\d{2})\s*[AB12*#€]?""")
     private val TAX_SUFFIX_REGEX = Regex("""\s+(?:[AB12*#€]\s*|\d\s*)*$""")
     private val MULTIPLIER_REGEX = Regex("""^(\d+(?:[,.]\d+)?)\s*(?:kg|g|l|ml|stk|stück)?\s*[*xX]\s*(\d+[,.]\d{2})""", RegexOption.IGNORE_CASE)
-    private val WEIGHING_REGEX = Regex("""^(\d+[,.]\d+)\s*(kg|g)\s*[*xX]\s*(\d+[,.]\d{2})\s*(?:€/kg|EUR/kg|€|EUR)?(?:\s+(-?\d+[,.]\d{2}))?""", RegexOption.IGNORE_CASE)
+    private val WEIGHING_REGEX = Regex("""^(\d+[,.]\d+)\s*(kg|g)\s*[*xXvV]\s*(\d+[,.]\d{2})\s*(?:€/kg|EUR/kg|€|EUR)?(?:\s+(-?\d+[,.]\d{2}))?""", RegexOption.IGNORE_CASE)
+
+    fun cleanOcrPriceString(s: String): String {
+        return s.replace('J', '5')
+            .replace('I', '1')
+            .replace('l', '1')
+            .replace('O', '0')
+            .replace('o', '0')
+            .replace('S', '5')
+            .replace('s', '5')
+            .replace('B', '8')
+            .replace('Y', '2')
+            .replace('Z', '2')
+    }
+
+    fun isAddressOrHeaderLine(line: String, upper: String): Boolean {
+        val hasZip = Regex("""\b\d{5}\b""").containsMatchIn(line)
+        val hasStreet = Regex("""(?i)\b(?:st\s*ra[ßs]e|straße|strasse|str\.?|weg|allee|platz|gasse|sibelius|jean)\b""").containsMatchIn(upper)
+        val clean = upper.replace(Regex("""[\s.*#-]"""), "")
+        val marketNames = setOf("ALDI", "ALDINORD", "ALDISUED", "REWE", "LIDL", "KAUFLAND", "EDEKA", "NETTO", "PENNY", "GLOBUS", "NAHKAUF")
+        val isMarketName = clean in marketNames || marketNames.any { upper.startsWith(it) }
+        return (hasZip && (hasStreet || upper.contains("WEIMAR") || upper.contains("JENA") || upper.contains("ERFURT") || upper.contains("BERLIN") || upper.contains("MÜNCHEN") || upper.contains("HAMBURG"))) ||
+               hasStreet || isMarketName || upper.contains("GMBH") || upper.contains("UST-ID") || upper.contains("FILIALE")
+    }
 
     // Aldi: "8 x 0,89 € ASTRA URTYP DOSE 7,12 € 2" oder "123456 2 x 0,89 1,78 B"
     private val ALDI_MULT_REGEX = Regex(
@@ -685,6 +709,16 @@ object KassenzettelParser {
             val line = row.text.trim()
             if (line.isBlank()) continue
             val upper = line.uppercase()
+
+            if (isAddressOrHeaderLine(line, upper)) {
+                pendingName = null
+                pendingRect = null
+                pendingLines.clear()
+                pendingQty = 1
+                pendingUnitPrice = null
+                consumedLines.addAll(row.lines)
+                continue
+            }
 
             // Stufe 2: Harter Footer-Cut ab SUMME, GESAMT oder KARTENZAHLUNG
             if (isHardFooterCutLine(upper) || (items.isNotEmpty() && isStopLine(upper))) break
@@ -1415,6 +1449,13 @@ object KassenzettelParser {
             val line = rawLine.trim()
             if (line.isBlank()) continue
             val upper = line.uppercase()
+
+            if (isAddressOrHeaderLine(line, upper)) {
+                pendingName = null
+                pendingQty = 1
+                pendingUnitPrice = null
+                continue
+            }
 
             // Stufe 2: Harter Footer-Cut ab SUMME, GESAMT oder KARTENZAHLUNG
             if (isHardFooterCutLine(upper) || (items.isNotEmpty() && isStopLine(upper))) break

@@ -1,3 +1,4 @@
+// FIX: Altes Branding („Kühlschrank Profi“) durch „FoodRadar“ ersetzt und Angebots-Radar-Start bis nach Abschluss des Onboardings verzögert.
 // FIX: Komplexe Listen-Logik strikt ins ViewModel ausgelagert (AppState-Muster), um Compose-Lags und Recompositions zu verhindern.
 // FIX: Mindestbestand-Automatik, Laufweg-Sortierung für Einkäufe und JSON-Backup-Funktion implementiert.
 package com.example.myapplication
@@ -356,6 +357,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     val showImportPreview = mutableStateOf(false)
     val importCandidates = mutableStateOf(emptyList<FridgeItem>())
+    val importProgress = MutableStateFlow(0f)
+    val importStatusText = MutableStateFlow("")
     val recognizedCount = mutableIntStateOf(0)
     val receiptBitmap = mutableStateOf<Bitmap?>(null)
     val receiptPageBitmaps = mutableStateOf<List<Bitmap>>(emptyList())
@@ -884,6 +887,11 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     }
 
     fun shouldShowOfferPopup(): Boolean {
+        val isTutorialCompleted = applicationContext
+            .getSharedPreferences("settings", Context.MODE_PRIVATE)
+            .getBoolean("tutorial_completed", false)
+        if (!isTutorialCompleted) return false
+
         val now = System.currentTimeMillis()
         val last = lastOfferPopupTime.value
         val diff = now - last
@@ -2005,6 +2013,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 detectedReceiptTotal.value = 0.0
                 detectedDepositSum.value = 0.0
                 detectedDiscountSum.value = 0.0
+                importProgress.value = 0.15f
+                importStatusText.value = context.getString(R.string.import_progress_prep)
             }
             try {
                 com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Lade Dokument...", "", 0.2f)
@@ -2042,14 +2052,19 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                     detectedReceiptTotal.value = 0.0
                     detectedDepositSum.value = 0.0
                     detectedDiscountSum.value = 0.0
+                    importProgress.value = 0.45f
+                    importStatusText.value = context.getString(R.string.import_progress_ocr)
                 }
 
                 com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Texterkennung (OCR)...", "", 0.5f)
                 if (isFridgePhoto) {
                     val products = geminiRepository.analyzeFridgePhoto(listOf(bitmap))
+                    importProgress.value = 0.90f
+                    importStatusText.value = context.getString(R.string.import_progress_loading_images)
                     com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Gleiche mit 2,68 Mio. Produkten ab...", "", 0.8f)
                     withContext(Dispatchers.Main) {
                         handleScannedProducts(products, "FRIDGE_SCAN_" + System.currentTimeMillis())
+                        importProgress.value = 1.0f
                     }
                     com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Import abgeschlossen: ${products.size} Artikel erkannt")
                 } else {
@@ -2071,6 +2086,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         if (preOcrBitmap !== bitmap && !preOcrBitmap.isRecycled) {
                             try { preOcrBitmap.recycle() } catch (_: Throwable) {}
                         }
+                        importProgress.value = 0.75f
+                        importStatusText.value = context.getString(R.string.import_progress_mapping)
                         products = try {
                             val visionRes = KassenzettelParser.parseReceiptWithBoxes(
                                 visionText = visionText,
@@ -2090,14 +2107,16 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         }
                     }
 
+                    importProgress.value = 0.90f
+                    importStatusText.value = context.getString(R.string.import_progress_loading_images)
                     com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Gleiche mit 2,68 Mio. Produkten ab...", "", 0.8f)
                     withContext(Dispatchers.Main) {
                         handleScannedProducts(products, fileName)
+                        importProgress.value = 1.0f
                     }
                     com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Import abgeschlossen: ${products.size} Artikel erkannt")
                 }
             } catch (oom: OutOfMemoryError) {
-                // FIX: ML Kit Document Scanner API integriert und OCR-Bildverarbeitung asynchron gegen OOM-Crashes abgesichert.
                 Log.e("FridgeViewModel", "OutOfMemoryError beim Bild-Import", oom)
                 System.gc()
                 withContext(Dispatchers.Main) {

@@ -1,5 +1,11 @@
 package com.example.myapplication.ui.help
 
+// FIX: Alle verbliebenen deutschen UI-Texte, 3-Punkte-Menü, FAB-Überlagerung und Bottom-Nav-Labels in allen 9 Sprachen umgesetzt.
+// FIX: Vollständige Mehrsprachigkeit (9 Sprachen) für alle Screens, Filter, Hinzufügen-Button, Einstellungen, Plan, Einkaufsliste, Statistik und Standard-Verpackungseinheiten umgesetzt.
+
+import androidx.compose.ui.res.stringResource
+import com.example.myapplication.R
+
 import androidx.compose.animation.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -122,7 +128,7 @@ fun OnboardingOverlay(
                         TextButton(onClick = onSkip) {
                             Icon(Icons.Default.Close, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Überspringen")
+                            Text(stringResource(R.string.onboarding_btn_skip))
                         }
                     }
 
@@ -177,7 +183,7 @@ fun OnboardingOverlay(
                             OutlinedButton(onClick = { currentStepIndex-- }) {
                                 Icon(Icons.Default.ArrowBack, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Zurück")
+                                Text(stringResource(R.string.onboarding_btn_back))
                             }
                         } else {
                             Spacer(Modifier.width(100.dp))
@@ -192,7 +198,7 @@ fun OnboardingOverlay(
                                 }
                             }
                         ) {
-                            Text(if (currentStepIndex < steps.size - 1) "Weiter" else "Fertig")
+                            Text(if (currentStepIndex < steps.size - 1) stringResource(R.string.onboarding_btn_next) else stringResource(R.string.set_disclaimer_understood))
                             Spacer(Modifier.width(6.dp))
                             Icon(
                                 imageVector = if (currentStepIndex < steps.size - 1) Icons.Default.ArrowForward else Icons.Default.Check,

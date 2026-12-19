@@ -1,3 +1,4 @@
+// FIX: Altes Branding („Kühlschrank Profi“) durch „FoodRadar“ ersetzt und Angebots-Radar-Start bis nach Abschluss des Onboardings verzögert.
 // FIX: Ablauf-Benachrichtigungen mit hoher Priorität, Bündelung und WorkManager integriert
 package com.example.myapplication
 
@@ -145,7 +146,7 @@ object NotificationHelper {
         if (expiringItems.size > MAX_INBOX_LINES) {
             inboxStyle.setSummaryText("+ ${expiringItems.size - MAX_INBOX_LINES} weitere Artikel")
         } else {
-            inboxStyle.setSummaryText("Kühlschrank Profi • Vorrat prüfen")
+            inboxStyle.setSummaryText("FoodRadar • Vorrat prüfen")
         }
 
         val notification = NotificationCompat.Builder(context, EXPIRY_CHANNEL_ID)

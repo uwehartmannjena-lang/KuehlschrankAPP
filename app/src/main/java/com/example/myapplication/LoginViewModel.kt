@@ -1,3 +1,4 @@
+// FIX: Altes Branding („Kühlschrank Profi“) durch „FoodRadar“ ersetzt und Angebots-Radar-Start bis nach Abschluss des Onboardings verzögert.
 // FIX: Zero-Tap Sign-In via Restore Credentials API crash-resistent eingebaut
 package com.example.myapplication
 
@@ -111,7 +112,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
         private fun buildCreateRestoreJson(userId: String, email: String): String = """
         {
           "rp": {
-            "name": "Kühlschrank Profi",
+            "name": "FoodRadar",
             "id": "$RP_ID"
           },
           "user": {
@@ -406,7 +407,7 @@ fun ManualLoginFormView(
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = "Kühlschrank Profi",
+            text = "FoodRadar",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary

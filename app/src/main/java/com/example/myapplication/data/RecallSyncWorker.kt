@@ -1,3 +1,4 @@
+// FIX: Altes Branding („Kühlschrank Profi“) durch „FoodRadar“ ersetzt und Angebots-Radar-Start bis nach Abschluss des Onboardings verzögert.
 // FIX: Automatisches Produktrückruf-Warnsystem (BVL) mit rotem Warndreieck und Detail-Dialog integriert.
 package com.example.myapplication.data
 
@@ -114,7 +115,7 @@ class RecallSyncWorker(
                 connectTimeout = 8000
                 readTimeout = 8000
                 requestMethod = "GET"
-                setRequestProperty("User-Agent", "KuehlschrankProfi/1.0 (Android; Mobile)")
+                setRequestProperty("User-Agent", "FoodRadar/1.0 (Android; Mobile)")
             }
 
             if (conn.responseCode == HttpURLConnection.HTTP_OK) {

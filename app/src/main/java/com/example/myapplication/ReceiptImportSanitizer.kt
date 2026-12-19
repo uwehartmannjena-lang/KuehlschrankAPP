@@ -251,7 +251,7 @@ object ReceiptImportSanitizer {
                 text = text.replace(Regex("""(?i)\b(klc|k-classic|kpur|purland|kfav|k-favoriten|kbio|k-bio)\b[.-]?"""), "K-Classic ")
             }
             marketLower.contains("netto") -> {
-                text = text.replace(Regex("""(?i)\b(biobio|bio-bio|gutes\s*land|milsani)\b[.-]?"""), "BioBio ")
+                text = text.replace(Regex("""(?i)\b(biobio|bio-bio|gutes\s*land)\b[.-]?"""), "BioBio ")
             }
             marketLower.contains("edeka") -> {
                 text = text.replace(Regex("""(?i)\b(gut\s*&\s*günstig|g&g|edeka\s*bio)\b[.-]?"""), "Gut & Günstig ")
@@ -606,6 +606,12 @@ object ReceiptImportSanitizer {
     fun repairCommonOcrTypos(input: String): String {
         if (input.isBlank()) return input
         var s = fixUmlautsAndEncoding(input)
+        s = Regex("""(\p{L})3(\p{L})""").replace(s, "$1b$2")
+        s = s.replace(Regex("""(?i)\bmiitel\b"""), "mittel")
+            .replace(Regex("""(?i)\bkäje\b"""), "käse")
+            .replace(Regex("""(?i)\bgrati\s*nkase\b"""), "Gratinkäse")
+            .replace(Regex("""(?i)\bgeschh\b"""), "Geschw.")
+
         val ocrPatterns = listOf(
             Regex("""(?i)\b[127]itronen(saft)?\b""") to "Zitronen$1",
             Regex("""(?i)\b1tronen(saft)?\b""") to "Zitronen$1",

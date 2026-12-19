@@ -1,5 +1,10 @@
 package com.example.myapplication.ui
 
+// FIX: Alle verbliebenen deutschen UI-Texte entfernt und in allen 9 Sprachen (de, en, es, pt, fr, it, nl, pl, tr) inklusive Live-Audit auf dem Smartphone umgesetzt.
+// FIX: Vollständige Mehrsprachigkeit (9 Sprachen) für alle Screens, Filter, Hinzufügen-Button, Einstellungen, Plan, Einkaufsliste, Statistik und Standard-Verpackungseinheiten umgesetzt.
+import androidx.compose.ui.res.stringResource
+import com.example.myapplication.R
+
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -129,19 +134,19 @@ fun PlanScreen(
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
-                text = { Text("Heute", fontWeight = FontWeight.Bold) },
+                text = { Text(stringResource(R.string.plan_heute), fontWeight = FontWeight.Bold) },
                 icon = { Icon(Icons.Outlined.Today, contentDescription = null, modifier = Modifier.size(20.dp)) }
             )
             Tab(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
-                text = { Text("Woche", fontWeight = FontWeight.Bold) },
+                text = { Text(stringResource(R.string.plan_woche), fontWeight = FontWeight.Bold) },
                 icon = { Icon(Icons.Outlined.DateRange, contentDescription = null, modifier = Modifier.size(20.dp)) }
             )
             Tab(
                 selected = selectedTab == 2,
                 onClick = { selectedTab = 2 },
-                text = { Text("Rezepte & Reste", fontWeight = FontWeight.Bold) },
+                text = { Text(stringResource(R.string.plan_reste), fontWeight = FontWeight.Bold) },
                 icon = { Icon(Icons.Outlined.Restaurant, contentDescription = null, modifier = Modifier.size(20.dp)) }
             )
         }
@@ -347,7 +352,7 @@ fun TodayPlanTab(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "MHD-Retter-Menü",
+                            stringResource(R.string.plan_mhd_saver_menu),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleMedium,
                             color = if (topExpiring.isNotEmpty()) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant
@@ -357,7 +362,7 @@ fun TodayPlanTab(
                     Spacer(Modifier.height(6.dp))
                     if (topExpiring.isNotEmpty()) {
                         Text(
-                            "Diese ${topExpiring.size} Vorräte müssen dringend verbraucht werden:",
+                            stringResource(R.string.plan_mhd_saver_desc, topExpiring.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
@@ -411,7 +416,7 @@ fun TodayPlanTab(
                     ) {
                         Icon(Icons.Outlined.Restaurant, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Chefkoch-Rezepte anzeigen")
+                        Text(stringResource(R.string.plan_show_chefkoch_recipes))
                     }
                 }
             }
@@ -430,7 +435,7 @@ fun TodayPlanTab(
                 ) {
                     Icon(Icons.Outlined.Casino, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Was koche ich?", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.plan_what_to_cook), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
 
                 Button(
@@ -440,14 +445,14 @@ fun TodayPlanTab(
                 ) {
                     Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Mahlzeit planen")
+                    Text(stringResource(R.string.plan_meal_dialog_title))
                 }
             }
         }
 
         item {
             Text(
-                "Heutige Mahlzeiten",
+                stringResource(R.string.plan_todays_meals),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -461,7 +466,7 @@ fun TodayPlanTab(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                 ) {
                     Box(modifier = Modifier.padding(24.dp), contentAlignment = Alignment.Center) {
-                        Text("Noch keine Mahlzeiten für heute geplant.", color = Color.Gray)
+                        Text(stringResource(R.string.plan_no_meals_today), color = Color.Gray)
                     }
                 }
             }
@@ -839,9 +844,11 @@ fun PlanMealDialog(
     var missingIngredients by remember { mutableStateOf("") }
     var selectedMealType by remember { mutableStateOf("Abendessen") }
 
-    val days = remember {
+    val labelHeute = stringResource(R.string.plan_heute)
+    val labelMorgen = stringResource(R.string.plan_morgen)
+    val days = remember(labelHeute, labelMorgen) {
         val list = mutableListOf<Pair<String, Long>>()
-        val sdf = SimpleDateFormat("EEE, dd.MM.", Locale.GERMAN)
+        val sdf = SimpleDateFormat("EEE, dd.MM.", Locale.getDefault())
         val cal = Calendar.getInstance()
         cal.set(Calendar.HOUR_OF_DAY, 12)
         cal.set(Calendar.MINUTE, 0)
@@ -850,8 +857,8 @@ fun PlanMealDialog(
 
         for (i in 0..6) {
             val label = when (i) {
-                0 -> "Heute"
-                1 -> "Morgen"
+                0 -> labelHeute
+                1 -> labelMorgen
                 else -> sdf.format(cal.time)
             }
             list.add(Pair(label, cal.timeInMillis))
@@ -860,7 +867,12 @@ fun PlanMealDialog(
         list
     }
     var selectedDayIndex by remember { mutableStateOf(0) }
-    val mealTypes = listOf("Frühstück", "Mittagessen", "Abendessen", "Snack")
+    val mealTypes = listOf(
+        stringResource(R.string.meal_breakfast),
+        stringResource(R.string.meal_lunch),
+        stringResource(R.string.meal_dinner),
+        stringResource(R.string.meal_snack)
+    )
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -868,7 +880,7 @@ fun PlanMealDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.RestaurantMenu, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
-                Text("Mahlzeit planen", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.plan_meal_dialog_title), fontWeight = FontWeight.Bold)
             }
         },
         text = {

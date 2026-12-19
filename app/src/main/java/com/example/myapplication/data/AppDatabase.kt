@@ -131,6 +131,72 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Direkter Upgrade-Pfad für die im Repository belegten Altstände.
+        // Bestehende Spalten (und damit ihre Werte) werden nicht überschrieben.
+        private fun legacyMigrationTo41(from: Int) = object : androidx.room.migration.Migration(from, 41) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                val fridgeColumns = columnNames(db, "fridge_items")
+                if ("calories" !in fridgeColumns) {
+                    db.execSQL("ALTER TABLE fridge_items ADD COLUMN calories TEXT NOT NULL DEFAULT ''")
+                }
+                if ("lastModified" !in fridgeColumns) {
+                    db.execSQL("ALTER TABLE fridge_items ADD COLUMN lastModified INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("UPDATE fridge_items SET lastModified = purchaseDate")
+                }
+                if ("isOpened" !in fridgeColumns) {
+                    db.execSQL("ALTER TABLE fridge_items ADD COLUMN isOpened INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("UPDATE fridge_items SET isOpened = 1 WHERE openedDate IS NOT NULL")
+                }
+                if ("isDeleted" !in fridgeColumns) {
+                    db.execSQL("ALTER TABLE fridge_items ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0")
+                }
+
+                if ("isFavorite" !in columnNames(db, "shopping_list")) {
+                    db.execSQL("ALTER TABLE shopping_list ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0")
+                }
+                val correctionColumns = columnNames(db, "UserLearnedCorrections")
+                if ("image_url" !in correctionColumns) {
+                    db.execSQL("ALTER TABLE UserLearnedCorrections ADD COLUMN image_url TEXT")
+                }
+                if ("eanCode" !in correctionColumns) {
+                    db.execSQL("ALTER TABLE UserLearnedCorrections ADD COLUMN eanCode TEXT")
+                }
+
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_clean_name ON market_dictionary (cleanName)")
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS product_recalls (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        title TEXT NOT NULL,
+                        manufacturer TEXT NOT NULL,
+                        reason TEXT NOT NULL,
+                        link TEXT NOT NULL,
+                        publishDate INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS imported_receipts (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        fingerprint TEXT NOT NULL,
+                        supermarket TEXT NOT NULL,
+                        purchaseDate INTEGER NOT NULL,
+                        totalAmount REAL NOT NULL,
+                        itemCount INTEGER NOT NULL,
+                        importedAt INTEGER NOT NULL,
+                        sourceType TEXT NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_imported_receipts_fingerprint ON imported_receipts (fingerprint)")
+            }
+        }
+
+        private fun columnNames(db: androidx.sqlite.db.SupportSQLiteDatabase, table: String): Set<String> =
+            db.query("PRAGMA table_info(`$table`)").use { cursor ->
+                val nameIndex = cursor.getColumnIndexOrThrow("name")
+                val names = mutableSetOf<String>()
+                while (cursor.moveToNext()) names.add(cursor.getString(nameIndex))
+                names
+            }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -139,7 +205,8 @@ abstract class AppDatabase : RoomDatabase() {
                     "fridge_database"
                 )
                 .addMigrations(MIGRATION_33_34, MIGRATION_35_36, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41)
-                .fallbackToDestructiveMigration(dropAllTables = true)
+                .addMigrations(legacyMigrationTo41(33), legacyMigrationTo41(34), legacyMigrationTo41(35), legacyMigrationTo41(36))
+                // Kein destruktiver Fallback: Nicht unterstützte Pfade löschen keine Nutzerdaten.
                 .build()
                 INSTANCE = instance
                 instance

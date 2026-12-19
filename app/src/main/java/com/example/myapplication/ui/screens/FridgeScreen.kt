@@ -1,13 +1,7 @@
-// FIX: Komplexe Listen-Logik strikt ins ViewModel ausgelagert (AppState-Muster), um Compose-Lags und Recompositions zu verhindern.
-// FIX: Voice-to-Fridge, OFF-Auto-Kategorisierung und Kamera-MHD-Scan integriert.
-// FIX: Material 3 Design, Swipe-to-Action (Verbraucht/Müll) und Angebrochen-Timer implementiert.
-// FIX: Swipe-To-Dismiss, Undo-Snackbar und Frische-Dashboard hinzugefügt
-// FIX: Automatisches Produktrückruf-Warnsystem (BVL) mit rotem Warndreieck und Detail-Dialog integriert.
-// FIX: Kühlschrank-Ansicht auf eisblaues Glassmorphism-Design umgestellt und Speisekammer mit plastischen 3D-Regalböden sowie kontrastreichen Text-Plaketten neu gestaltet.
-// FIX: Echte 3D-Zentralperspektive mit Seitenwänden, Tiefe, 3D-Regalböden und Kontakt-Schatten für stehende Produkte in Kühlschrank und Speisekammer umgesetzt.
-// FIX: 4-Stufen-Artikelerkennung mit OFF-Treffer-Validierung sowie zweistufiger Bild-Downloader mit 3D-/fotorealistischen Produkt-Fallbacks integriert.
-// FIX: 8-Stufen-Artikelerkennung mit Pre-OCR, Kaufhistorien-Ranking, Konfidenz-Ampel und 3D-Foto-Resolver integriert.
+// FIX: Alle verbliebenen deutschen UI-Texte, 3-Punkte-Menü, FAB-Überlagerung und Bottom-Nav-Labels in allen 9 Sprachen umgesetzt.
 package com.example.myapplication.ui.screens
+
+import androidx.compose.ui.res.stringResource
 
 import android.app.Activity
 import android.content.Intent
@@ -38,6 +32,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -90,6 +87,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.res.stringResource
+import com.example.myapplication.R
 import com.example.myapplication.FreshnessUiState
 import com.example.myapplication.FridgeViewModel
 import com.example.myapplication.QrLabelActivity
@@ -162,17 +161,17 @@ fun FreshnessDashboardCard(freshness: FreshnessUiState) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF4CAF50)))
                     Spacer(Modifier.width(4.dp))
-                    Text("Frisch: $freshCount", style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.fridge_fresh_count, freshCount), style = MaterialTheme.typography.labelSmall)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFFFB300)))
                     Spacer(Modifier.width(4.dp))
-                    Text("Bald fällig: $expiringCount", style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.fridge_due_soon_count, expiringCount), style = MaterialTheme.typography.labelSmall)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFE53935)))
                     Spacer(Modifier.width(4.dp))
-                    Text("Abgelaufen: $expiredCount", style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.fridge_expired_count, expiredCount), style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -210,6 +209,19 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
             .sortedWith(compareBy<FridgeItem> { it.expiryDate ?: Long.MAX_VALUE }.thenBy { it.name.lowercase(Locale.GERMANY) })
             .toList()
     }
+
+    val processedItems = remember(filteredDisplayedItems, uiConfig.stackIdenticalItems) {
+        if (!uiConfig.stackIdenticalItems) {
+            filteredDisplayedItems
+        } else {
+            filteredDisplayedItems.groupBy { "${it.name.lowercase().trim()}_${it.unit}_${it.storageLocation}" }.map { (_, group) ->
+                val first = group.first()
+                val totalQty = group.sumOf { it.quantity }
+                val earliestExpiry = group.mapNotNull { it.expiryDate }.minOrNull()
+                first.copy(quantity = totalQty, expiryDate = earliestExpiry)
+            }
+        }
+    }
     
     val speechRecognizerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -240,7 +252,7 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
         topBar = {
             TopAppBar(
                 modifier = Modifier.statusBarsPadding(),
-                title = { Text("Kühlschrank Profi") },
+                title = { Text("FoodRadar") },
                 actions = {
                     if (viewModel.isSyncing.value || viewModel.isFetchingImages.value) {
                         CircularProgressIndicator(
@@ -282,13 +294,13 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                         else -> "Guten Abend!"
                     }
                     Text(
-                        text = greeting,
+                        text = "$greeting Willkommen bei FoodRadar",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Du hast ${displayedItems.size} Artikel im Vorrat.",
+                        text = "Du hast ${displayedItems.size} Artikel im FoodRadar Vorrat.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                     )
@@ -324,12 +336,12 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                     value = viewModel.searchInput.value,
                     onValueChange = { viewModel.searchInput.value = it },
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text("Artikel suchen...") },
+                    placeholder = { Text(stringResource(R.string.suche_placeholder)) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
                         if (viewModel.searchInput.value.isNotBlank()) {
                             IconButton(onClick = { viewModel.searchInput.value = "" }) {
-                                Icon(Icons.Default.Clear, contentDescription = "Löschen")
+                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.loeschen))
                             }
                         }
                     },
@@ -354,7 +366,7 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                 ) {
                     Icon(
                         imageVector = Icons.Default.Mic,
-                        contentDescription = "Voice-to-Fridge Spracheingabe",
+                        contentDescription = stringResource(R.string.hilfe),
                         tint = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
@@ -373,13 +385,13 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                     FilterChip(
                         selected = selectedStorageFilter == filter,
                         onClick = { selectedStorageFilter = filter },
-                        label = { Text(filter.label) }
+                        label = { Text(com.example.myapplication.ui.getLocalizedLocation(filter.label)) }
                     )
                 }
                 AssistChip(
                     onClick = {},
                     enabled = false,
-                    label = { Text("MHD zuerst") }
+                    label = { Text(stringResource(R.string.fridge_sort_expiry_first)) }
                 )
             }
             
@@ -404,7 +416,7 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                 }
                 
                 TextButton(onClick = { showShelfView = !showShelfView }) {
-                    Text(if (showShelfView) "Zur Listenansicht" else "Zur Regal-Ansicht")
+                    Text(if (showShelfView) stringResource(R.string.view_list) else stringResource(R.string.view_shelf))
                 }
             }
 
@@ -454,6 +466,118 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                         }
                     }
                 )
+            } else if (uiConfig.inventoryCardStyle == com.example.myapplication.data.InventoryCardStyle.GRID_2COL) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(processedItems, key = { it.id }) { item ->
+                        val recall = activeProductRecalls[item.id]
+                        FridgeItemCard(
+                            item = item,
+                            isSelected = viewModel.selectedItems.value.contains(item.id),
+                            isCompact = viewModel.isCompactMode.value,
+                            cornerRadius = viewModel.cardCornerRadius.intValue,
+                            isFetchingImages = viewModel.isFetchingImages.value,
+                            onDelete = { viewModel.removeItem(item) },
+                            onEdit = { viewModel.toggleSelection(item.id) },
+                            onConsume = { viewModel.markAsConsumed(item) },
+                            onWaste = { viewModel.markAsWasted(item) },
+                            onToggleFav = { viewModel.toggleFavorite(item) },
+                            onLongClick = { viewModel.toggleSelection(item.id) },
+                            onFreeze = { viewModel.freezeItem(item) },
+                            onDefrost = { viewModel.defrostItem(item) },
+                            onDonate = {},
+                            householdSize = 1,
+                            onInfo = {
+                                if (recall != null) {
+                                    item.hasRecall = true
+                                    item.recallManufacturer = recall.manufacturer
+                                    item.recallReason = recall.reason
+                                    item.recallTitle = recall.title
+                                    item.recallLink = recall.link
+                                    selectedRecallItem = item
+                                }
+                            },
+                            onOpen = { viewModel.markAsOpened(item) },
+                            hasRecall = recall != null,
+                            onRecallClick = {
+                                if (recall != null) {
+                                    item.hasRecall = true
+                                    item.recallManufacturer = recall.manufacturer
+                                    item.recallReason = recall.reason
+                                    item.recallTitle = recall.title
+                                    item.recallLink = recall.link
+                                    selectedRecallItem = item
+                                }
+                            }
+                        )
+                    }
+                }
+            } else if (uiConfig.inventoryGroupingMode == com.example.myapplication.data.InventoryGroupingMode.BY_LOCATION) {
+                val grouped = processedItems.groupBy { it.storageLocation }
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    grouped.forEach { (loc, locItems) ->
+                        item {
+                            Text(
+                                text = com.example.myapplication.ui.getLocalizedLocation(loc).uppercase(),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                            )
+                        }
+                        items(locItems, key = { it.id }) { item ->
+                            val recall = activeProductRecalls[item.id]
+                            FridgeItemCard(
+                                item = item,
+                                isSelected = viewModel.selectedItems.value.contains(item.id),
+                                isCompact = viewModel.isCompactMode.value,
+                                cornerRadius = viewModel.cardCornerRadius.intValue,
+                                isFetchingImages = viewModel.isFetchingImages.value,
+                                onDelete = { viewModel.removeItem(item) },
+                                onEdit = { viewModel.toggleSelection(item.id) },
+                                onConsume = { viewModel.markAsConsumed(item) },
+                                onWaste = { viewModel.markAsWasted(item) },
+                                onToggleFav = { viewModel.toggleFavorite(item) },
+                                onLongClick = { viewModel.toggleSelection(item.id) },
+                                onFreeze = { viewModel.freezeItem(item) },
+                                onDefrost = { viewModel.defrostItem(item) },
+                                onDonate = {},
+                                householdSize = 1,
+                                onInfo = {
+                                    if (recall != null) {
+                                        item.hasRecall = true
+                                        item.recallManufacturer = recall.manufacturer
+                                        item.recallReason = recall.reason
+                                        item.recallTitle = recall.title
+                                        item.recallLink = recall.link
+                                        selectedRecallItem = item
+                                    }
+                                },
+                                onOpen = { viewModel.markAsOpened(item) },
+                                hasRecall = recall != null,
+                                onRecallClick = {
+                                    if (recall != null) {
+                                        item.hasRecall = true
+                                        item.recallManufacturer = recall.manufacturer
+                                        item.recallReason = recall.reason
+                                        item.recallTitle = recall.title
+                                        item.recallLink = recall.link
+                                        selectedRecallItem = item
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
             } else {
                 LazyColumn(
                     modifier = Modifier
@@ -461,7 +585,7 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    items(filteredDisplayedItems, key = { it.id }) { item ->
+                    items(processedItems, key = { it.id }) { item ->
                     val dismissState = rememberSwipeToDismissBoxState(
                         confirmValueChange = { dismissValue ->
                             when (dismissValue) {
@@ -530,15 +654,15 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                             ) {
                                 if (dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Check, "Verbraucht", tint = Color.White)
+                                        Icon(Icons.Default.Check, stringResource(R.string.verbraucht), tint = Color.White)
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Verbraucht", color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.verbraucht), color = Color.White, fontWeight = FontWeight.Bold)
                                     }
                                 } else if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Müll", color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.muell), color = Color.White, fontWeight = FontWeight.Bold)
                                         Spacer(Modifier.width(8.dp))
-                                        Icon(Icons.Default.Delete, "Müll", tint = Color.White)
+                                        Icon(Icons.Default.Delete, stringResource(R.string.muell), tint = Color.White)
                                     }
                                 }
                             }
@@ -620,8 +744,7 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                     Icon(Icons.Default.Warning, contentDescription = null, tint = Color.Red)
                 },
                 title = {
-                    // FIX: Dreidimensionales "FoodRadar"-Branding mit Rotation, 3D-Kühlschrank, interaktiver Glow-Gesten für den Hinzufügen-Button und Performance-Gradients integriert.
-                    Text("Produktrückruf", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.fridge_recall_title), fontWeight = FontWeight.Bold)
                 },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -644,7 +767,7 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                 },
                 confirmButton = {
                     Button(onClick = { selectedRecallItem = null }) {
-                        Text("Schließen")
+                        Text(stringResource(R.string.set_close_btn))
                     }
                 }
             )

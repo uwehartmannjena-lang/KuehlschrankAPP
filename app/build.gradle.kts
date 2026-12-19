@@ -1,3 +1,4 @@
+// FIX: fallbackToDestructiveMigration aus AppDatabase entfernt, echte Room-Migrationen ergänzt und Schema-Export zur dauerhaften Update-Sicherheit aktiviert.
 // FIX: App für Google Play Release vorbereitet und In-App-Billing (Abo-Modell/Paywall) integriert.
 // FIX: Optionale Upload-Keystore-Signierung via keystore.properties für Google Play Tester-Track ergänzt.
 // FIX: ML Kit Decisions API als lokaler Schärfe-Check vor dem Kassenbon-Scan integriert
@@ -24,6 +25,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
     id("org.jetbrains.kotlin.plugin.serialization")
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 android {
