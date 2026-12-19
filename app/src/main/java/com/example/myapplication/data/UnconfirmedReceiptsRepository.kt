@@ -1,9 +1,14 @@
+// FIX: Ordner-Wächter (FolderObserverWorker) speichert Beleg-Positionen nun persistent, bevor die Quelldatei als erledigt markiert wird.
 package com.example.myapplication.data
 
+import android.content.Context
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.io.File
 import java.util.UUID
 
 data class UnconfirmedReceiptItem(
@@ -20,6 +25,35 @@ data class UnconfirmedReceiptItem(
 object UnconfirmedReceiptsRepository {
     private val _unconfirmedItems = MutableStateFlow<List<UnconfirmedReceiptItem>>(emptyList())
     val unconfirmedItems: StateFlow<List<UnconfirmedReceiptItem>> = _unconfirmedItems.asStateFlow()
+    private var persistenceFile: File? = null
+    private val gson = Gson()
+
+    fun init(context: Context) {
+        try {
+            persistenceFile = File(context.applicationContext.filesDir, "unconfirmed_receipt_items.json")
+            if (persistenceFile?.exists() == true) {
+                val json = persistenceFile?.readText()
+                if (!json.isNullOrBlank()) {
+                    val type = object : TypeToken<List<UnconfirmedReceiptItem>>() {}.type
+                    val list: List<UnconfirmedReceiptItem> = gson.fromJson(json, type) ?: emptyList()
+                    _unconfirmedItems.value = list
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    private fun persist() {
+        try {
+            persistenceFile?.let { file ->
+                val json = gson.toJson(_unconfirmedItems.value)
+                file.writeText(json)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
 
     fun addItem(item: UnconfirmedReceiptItem) {
         _unconfirmedItems.update { current ->
@@ -29,6 +63,7 @@ object UnconfirmedReceiptsRepository {
                 current
             }
         }
+        persist()
     }
 
     fun addItems(items: List<UnconfirmedReceiptItem>) {
@@ -37,13 +72,16 @@ object UnconfirmedReceiptsRepository {
             val newItems = items.filterNot { it.rawText.lowercase().trim() in existing }
             current + newItems
         }
+        persist()
     }
 
     fun removeItem(id: String) {
         _unconfirmedItems.update { current -> current.filterNot { it.id == id } }
+        persist()
     }
 
     fun clear() {
         _unconfirmedItems.value = emptyList()
+        persist()
     }
 }

@@ -8,6 +8,7 @@ import com.example.myapplication.ui.getLocalizedTimeFrameTitle
 
 import android.content.Intent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -15,6 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -43,6 +46,10 @@ fun StatisticsScreen(
     val wastedItems by viewModel.wastedItems.collectAsState()
     val consumedItems by viewModel.consumedItems.collectAsState()
     val isExportingPdf by viewModel.isExportingPdf.collectAsState()
+    val priceIncreases by viewModel.priceIncreases.collectAsState()
+    val priceDecreases by viewModel.priceDecreases.collectAsState()
+    val cheapestMarkets by viewModel.cheapestMarkets.collectAsState()
+    var sparRadarExpanded by remember { mutableStateOf(false) }
 
     val filteredWasted = remember(wastedItems, selectedTimeFrame) {
         StatisticsHelper.filterWastedByTimeframe(wastedItems, selectedTimeFrame)
@@ -66,7 +73,8 @@ fun StatisticsScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .statusBarsPadding(),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 140.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // 1. Header mit Zeitraum-Filter & PDF-/Share-Export
@@ -157,6 +165,142 @@ fun StatisticsScreen(
                         onClick = { selectedTimeFrame = tf },
                         label = { Text(getLocalizedTimeFrameTitle(tf)) }
                     )
+                }
+            }
+        }
+
+        // Spar-Radar Card
+        item {
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { sparRadarExpanded = !sparRadarExpanded },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.spar_radar_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = stringResource(R.string.spar_radar_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = { sparRadarExpanded = !sparRadarExpanded }) {
+                            Icon(
+                                imageVector = if (sparRadarExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = stringResource(R.string.spar_radar_desc)
+                            )
+                        }
+                    }
+
+                    if (sparRadarExpanded) {
+                        Spacer(Modifier.height(12.dp))
+                        val currencyFormat = remember { java.text.NumberFormat.getCurrencyInstance(Locale.GERMANY) }
+
+                        if (priceIncreases.isEmpty() && priceDecreases.isEmpty() && cheapestMarkets.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.spar_radar_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            if (priceIncreases.isNotEmpty() || priceDecreases.isNotEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.spar_radar_price_trends),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                (priceIncreases + priceDecreases).take(6).forEach { trend ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 3.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = trend.productName,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Surface(
+                                            color = if (trend.isIncrease) Color(0xFFFFEBEE) else Color(0xFFE8F5E9),
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                text = "${if (trend.isIncrease) "↑ +" else "↓ "}${String.format(Locale.GERMANY, "%.1f%%", trend.percentDiff)} (${currencyFormat.format(trend.newPrice)})",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (trend.isIncrease) Color(0xFFC62828) else Color(0xFF2E7D32),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(12.dp))
+                            }
+
+                            if (cheapestMarkets.isNotEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.spar_radar_cheapest_market),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                cheapestMarkets.take(5).forEach { cm ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 3.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = cm.productName,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                text = "${cm.cheapestMarket} (${currencyFormat.format(cm.avgPrice)})",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -308,7 +452,10 @@ fun StatisticsScreen(
                                 Text(
                                     text = "${index + 1}. ${item.name}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
                                 Text(
                                     text = "${item.count}x (${String.format(Locale.GERMANY, "%.2f €", item.totalLoss)})",

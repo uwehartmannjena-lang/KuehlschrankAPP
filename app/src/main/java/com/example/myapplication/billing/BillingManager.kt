@@ -61,12 +61,18 @@ class BillingManager(
         val now = System.currentTimeMillis()
         val trialDurationMillis = TRIAL_PERIOD_DAYS * 24L * 60L * 60L * 1000L
 
-        if (trialStart == 0L || (now - trialStart) > trialDurationMillis) {
+        if (trialStart == 0L) {
+            // Erster Start: Uhr einmalig starten
             trialStart = now
             prefs.edit().putLong(KEY_TRIAL_START, trialStart).apply()
+            _subscriptionStatus.value = SubscriptionStatus.TRIAL
+        } else if ((now - trialStart) > trialDurationMillis) {
+            // 14 Tage sind vorbei: Testzeit beenden
+            _subscriptionStatus.value = SubscriptionStatus.EXPIRED
+        } else {
+            // Testzeit läuft noch
+            _subscriptionStatus.value = SubscriptionStatus.TRIAL
         }
-
-        _subscriptionStatus.value = SubscriptionStatus.TRIAL
         _isSubscribed.value = false
     }
 

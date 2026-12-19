@@ -4,6 +4,8 @@ package com.example.myapplication
 // FIX: Mehrsprachige App-Oberfläche (9 Sprachen + Systemstandard) mit In-App-Sprachumschalter in den Einstellungen integriert.
 import android.app.Application
 import android.content.Context
+import android.net.Uri
+import androidx.compose.runtime.mutableStateOf
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
@@ -522,6 +524,105 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 withContext(Dispatchers.Main) {
                     Toast.makeText(context, "Fehler beim Backup: ${e.message}", Toast.LENGTH_LONG).show()
                     onResult?.invoke(false, e.message ?: "Unbekannter Fehler")
+                }
+            }
+        }
+    }
+
+    val isAutoBackupEnabled = mutableStateOf(
+        getApplication<Application>().getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
+            .getBoolean("pref_auto_backup", false)
+    )
+    val lastAutoBackupTime = mutableStateOf(
+        getApplication<Application>().getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
+            .getString("last_auto_backup", null) ?: ""
+    )
+
+    fun setAutoBackupEnabled(enabled: Boolean, context: Context) {
+        isAutoBackupEnabled.value = enabled
+        context.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
+            .edit().putBoolean("pref_auto_backup", enabled).apply()
+        AutoBackupWorker.schedule(context, enabled)
+    }
+
+    fun exportBackupJson(context: Context, uri: Uri, onResult: (Boolean, String?) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val db = AppDatabase.getDatabase(context)
+                val items = db.fridgeItemDao().getAllFridgeItems().first()
+                val shopping = db.fridgeItemDao().getAllShoppingItems().first()
+                val corrections = db.fridgeItemDao().getAllUserLearnedCorrectionsSync()
+
+                val backupPayload = mapOf(
+                    "schemaVersion" to 2,
+                    "timestamp" to System.currentTimeMillis(),
+                    "fridgeItems" to items,
+                    "shoppingItems" to shopping,
+                    "learnedCorrections" to corrections
+                )
+                val json = com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(backupPayload)
+                context.contentResolver.openOutputStream(uri)?.use { output ->
+                    output.write(json.toByteArray(Charsets.UTF_8))
+                }
+                val dateFormatted = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date())
+                context.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
+                    .edit().putString("last_auto_backup", dateFormatted).apply()
+                withContext(Dispatchers.Main) {
+                    lastAutoBackupTime.value = dateFormatted
+                    onResult(true, null)
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("SettingsViewModel", "Export Error", e)
+                withContext(Dispatchers.Main) {
+                    onResult(false, e.localizedMessage)
+                }
+            }
+        }
+    }
+
+    fun importBackupJson(context: Context, uri: Uri, onResult: (Boolean, String?) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: throw IllegalArgumentException("Konnte Datei nicht lesen")
+                
+                val type = object : com.google.gson.reflect.TypeToken<Map<String, Any>>() {}.type
+                val data: Map<String, Any> = com.google.gson.Gson().fromJson(json, type) ?: throw IllegalArgumentException("Ungültiges JSON-Format")
+
+                val db = AppDatabase.getDatabase(context)
+                val dao = db.fridgeItemDao()
+
+                val itemsRaw = data["fridgeItems"] ?: data["items"]
+                if (itemsRaw != null) {
+                    val itemsJson = com.google.gson.Gson().toJson(itemsRaw)
+                    val itemsType = object : com.google.gson.reflect.TypeToken<List<com.example.myapplication.data.FridgeItem>>() {}.type
+                    val items: List<com.example.myapplication.data.FridgeItem> = com.google.gson.Gson().fromJson(itemsJson, itemsType) ?: emptyList()
+                    items.forEach { dao.insertItem(it) }
+                }
+
+                val shoppingRaw = data["shoppingItems"]
+                if (shoppingRaw != null) {
+                    val shopJson = com.google.gson.Gson().toJson(shoppingRaw)
+                    val shopType = object : com.google.gson.reflect.TypeToken<List<com.example.myapplication.data.ShoppingItem>>() {}.type
+                    val shopItems: List<com.example.myapplication.data.ShoppingItem> = com.google.gson.Gson().fromJson(shopJson, shopType) ?: emptyList()
+                    shopItems.forEach { dao.insertShoppingItem(it) }
+                }
+
+                val corrRaw = data["learnedCorrections"]
+                if (corrRaw != null) {
+                    val corrJson = com.google.gson.Gson().toJson(corrRaw)
+                    val corrType = object : com.google.gson.reflect.TypeToken<List<UserLearnedCorrection>>() {}.type
+                    val corrs: List<UserLearnedCorrection> = com.google.gson.Gson().fromJson(corrJson, corrType) ?: emptyList()
+                    corrs.forEach { dao.insertUserLearnedCorrection(it) }
+                }
+
+                withContext(Dispatchers.Main) {
+                    onResult(true, null)
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("SettingsViewModel", "Import Error", e)
+                withContext(Dispatchers.Main) {
+                    onResult(false, e.localizedMessage)
                 }
             }
         }

@@ -113,6 +113,13 @@ data class FridgeFilterCriteria(
     val sortOrder: String = "expiry"
 )
 
+data class RescuePlanDay(
+    val dayNumber: Int,
+    val title: String,
+    val items: List<FridgeItem>,
+    val chefkochQuery: String
+)
+
 class FridgeViewModelFactory(private val dao: FridgeItemDao, private val context: Context) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T = FridgeViewModel(dao, context.applicationContext) as T
@@ -392,6 +399,61 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 recallDao.insertRecalls(com.example.myapplication.data.RecallSyncWorker.getCuratedRecalls())
             }
         } catch (_: Exception) {}
+        loadRescuePlan()
+    }
+
+    val rescuePlanDays = MutableStateFlow<List<RescuePlanDay>>(emptyList())
+
+    fun loadRescuePlan() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val items = dao.getAllFridgeItems().first()
+                val sorted = items.filter { it.expiryDate != null && !it.isDeleted }
+                    .sortedBy { it.expiryDate ?: Long.MAX_VALUE }
+                    .take(9)
+
+                if (sorted.isEmpty()) {
+                    rescuePlanDays.value = emptyList()
+                    return@launch
+                }
+
+                val chunks = sorted.chunked(maxOf(1, (sorted.size + 2) / 3))
+                val days = chunks.mapIndexed { index, chunk ->
+                    val dayNum = index + 1
+                    val names = chunk.joinToString(", ") { it.name }
+                    val query = chunk.take(3).joinToString(" ") { it.name }
+                    RescuePlanDay(
+                        dayNumber = dayNum,
+                        title = names,
+                        items = chunk,
+                        chefkochQuery = query
+                    )
+                }
+                rescuePlanDays.value = days
+            } catch (e: Exception) {
+                Log.e("FridgeViewModel", "Fehler beim Laden des Rettungsplans", e)
+                rescuePlanDays.value = emptyList()
+            }
+        }
+    }
+
+    fun addMissingIngredientsForRescue(day: RescuePlanDay, context: Context) {
+        viewModelScope.launch {
+            try {
+                val basicEssentials = listOf("Salz", "Pfeffer", "Öl", "Zwiebeln", "Knoblauch")
+                basicEssentials.forEach { basic ->
+                    addToShoppingList(ShoppingItem(name = basic, quantity = 1, unit = "Stk."))
+                }
+                day.items.forEach { item ->
+                    addToShoppingList(ShoppingItem(name = item.name, quantity = 1, unit = item.unit))
+                }
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, "Zutaten für Tag ${day.dayNumber} auf die Einkaufsliste gesetzt!", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                Log.e("FridgeViewModel", "Fehler beim Hinzufügen fehlender Zutaten", e)
+            }
+        }
     }
 
     val filterCategory = mutableStateOf<String?>(null)
@@ -1344,7 +1406,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Erstelle Datensicherung...", "", null)
             val items = dao.getAllFridgeItems().first()
             val wasted = dao.getAllWastedItems().first()
-            val backupData = mapOf("items" to items, "wasted" to wasted)
+            val backupData = mapOf("fridgeItems" to items, "wasted" to wasted)
             val json = Gson().toJson(backupData)
 
             val intent = Intent(Intent.ACTION_SEND).apply {
@@ -1370,7 +1432,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                     val type = object : TypeToken<Map<String, Any>>() {}.type
                     val data: Map<String, Any> = Gson().fromJson(json, type)
 
-                    val itemsJson = Gson().toJson(data["items"])
+                    val itemsRaw = data["fridgeItems"] ?: data["items"]
+                    val itemsJson = Gson().toJson(itemsRaw)
                     val itemsType = object : TypeToken<List<FridgeItem>>() {}.type
                     val items: List<FridgeItem> = Gson().fromJson(itemsJson, itemsType)
 
@@ -1495,7 +1558,10 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     fun removeItem(item: FridgeItem) {
         if (currentUserRole.value == "Kind") return
-        viewModelScope.launch { dao.deleteItem(item); logAction("Gelöscht", item.name) }
+        viewModelScope.launch {
+            dao.updateItem(item.copy(isDeleted = true, lastModified = System.currentTimeMillis()))
+            logAction("Gelöscht", item.name)
+        }
     }
 
     fun markAsConsumed(item: FridgeItem) {
@@ -3118,6 +3184,35 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 }
             }
             com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Produktdaten & Nährwerte geladen")
+        }
+    }
+
+    fun freezeItemToday(item: FridgeItem, drawer: Int = 1) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val now = System.currentTimeMillis()
+                val cat = item.category.lowercase()
+                val addDays = when {
+                    cat.contains("fleisch") || cat.contains("fisch") || cat.contains("wurst") -> 90
+                    cat.contains("brot") || cat.contains("back") -> 90
+                    cat.contains("obst") || cat.contains("gemüse") -> 180
+                    else -> 90
+                }
+                val newExpiry = now + addDays * 24L * 60L * 60L * 1000L
+                val updated = item.copy(
+                    storageLocation = "Gefrierfach",
+                    isFrozen = true,
+                    freezerDrawer = drawer,
+                    expiryDate = newExpiry,
+                    lastModified = now
+                )
+                dao.updateItem(updated)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(applicationContext, "${item.name} in Schublade $drawer eingefroren (MHD +$addDays Tage)", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                Log.e("FridgeViewModel", "Fehler beim Einfrieren", e)
+            }
         }
     }
 

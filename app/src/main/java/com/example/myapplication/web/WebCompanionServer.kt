@@ -3,6 +3,7 @@ package com.example.myapplication.web
 // FIX: Altes Branding („Kühlschrank Profi“) durch „FoodRadar“ ersetzt und Angebots-Radar-Start bis nach Abschluss des Onboardings verzögert.
 
 import android.content.Context
+import android.util.Log
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import com.example.myapplication.FridgeViewModel
@@ -27,9 +28,11 @@ import java.util.UUID
 
 object WebCompanionServer {
 
+    @Volatile
     private var serverSocket: ServerSocket? = null
     private var nsdManager: NsdManager? = null
 
+    @Volatile
     var isRunning = false
         private set
 
@@ -40,9 +43,33 @@ object WebCompanionServer {
         private set
 
     private val gson = Gson()
+    private val authAttempts = mutableMapOf<String, Pair<Int, Long>>()
+
+    private fun checkRateLimit(clientIp: String): Boolean {
+        val now = System.currentTimeMillis()
+        val record = authAttempts[clientIp] ?: return true
+        if (now < record.second) {
+            return false
+        }
+        if (now > record.second + 300_000) {
+            authAttempts.remove(clientIp)
+        }
+        return true
+    }
+
+    private fun recordAuthFailure(clientIp: String) {
+        val now = System.currentTimeMillis()
+        val record = authAttempts[clientIp] ?: Pair(0, 0L)
+        val newFailures = record.first + 1
+        if (newFailures >= 5) {
+            authAttempts[clientIp] = Pair(newFailures, now + 60_000)
+        } else {
+            authAttempts[clientIp] = Pair(newFailures, 0L)
+        }
+    }
 
     fun generatePin(): String {
-        currentPin = String.format(Locale.US, "%04d", Random().nextInt(10000))
+        currentPin = String.format(Locale.US, "%04d", java.security.SecureRandom().nextInt(10000))
         return currentPin
     }
 
@@ -78,6 +105,7 @@ object WebCompanionServer {
     var currentPort = 8080
         private set
 
+    @Synchronized
     fun startServer(context: Context, viewModel: FridgeViewModel, startPort: Int = 8080) {
         if (isRunning) return
         generatePin()
@@ -112,13 +140,14 @@ object WebCompanionServer {
                     }
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                Log.e("WebCompanionServer", "Server loop error", e)
             } finally {
                 isRunning = false
             }
         }
     }
 
+    @Synchronized
     fun stopServer() {
         isRunning = false
         unregisterNsdService()
@@ -163,8 +192,14 @@ object WebCompanionServer {
             var prev1 = -1
             var prev2 = -1
             var prev3 = -1
+            var headerSize = 0
             var b = rawInput.read()
             while (b != -1) {
+                headerSize++
+                if (headerSize > 64 * 1024) {
+                    sendErrorResponse(out, 431, "Request Header Fields Too Large")
+                    return
+                }
                 headerBytes.write(b)
                 if (prev3 == '\r'.code && prev2 == '\n'.code && prev1 == '\r'.code && b == '\n'.code) {
                     break
@@ -199,6 +234,11 @@ object WebCompanionServer {
                 if (lowerLine.startsWith("authorization:")) {
                     authHeader = line.substringAfter(":").trim()
                 }
+            }
+
+            if (contentLength > 10 * 1024 * 1024) {
+                sendErrorResponse(out, 413, "Payload Too Large")
+                return
             }
 
             var body = ""
@@ -272,11 +312,18 @@ object WebCompanionServer {
                 }
 
                 method == "POST" && path == "/api/auth" -> {
+                    val clientIp = socket.inetAddress?.hostAddress ?: "unknown"
+                    if (!checkRateLimit(clientIp)) {
+                        sendResponse(out, 429, "application/json", """{"status":"too_many_requests","message":"Zu viele fehlgeschlagene Versuche. Bitte 60 Sekunden warten."}""")
+                        return
+                    }
                     val params = try { gson.fromJson(body, Map::class.java) } catch (_: Exception) { null }
                     val pin = params?.get("pin")?.toString() ?: ""
                     if (pin == currentPin) {
+                        authAttempts.remove(clientIp)
                         sendResponse(out, 200, "application/json", """{"status":"ok","token":"$persistentToken"}""")
                     } else {
+                        recordAuthFailure(clientIp)
                         sendResponse(out, 401, "application/json", """{"status":"error","message":"Falsche PIN"}""")
                     }
                 }
@@ -425,11 +472,19 @@ object WebCompanionServer {
                     sendResponse(out, 404, "text/plain", "Not Found")
                 }
             }
-            socket.close()
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e("WebCompanionServer", "Error handling connection", e)
+        } finally {
             try { socket.close() } catch (_: Exception) {}
         }
+    }
+
+    private fun sendErrorResponse(out: OutputStream, code: Int, message: String) {
+        try {
+            val response = "HTTP/1.1 $code $message\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            out.write(response.toByteArray(Charsets.UTF_8))
+            out.flush()
+        } catch (_: Exception) {}
     }
 
     private fun sendResponse(out: OutputStream, statusCode: Int, contentType: String, content: String) {

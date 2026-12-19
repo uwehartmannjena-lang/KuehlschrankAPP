@@ -183,14 +183,18 @@ fun KuehlschrankProfiTheme(
     val primaryColor = Color(config.accentPreset.colorHex)
     val baseScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
+    val isPrimaryLight = androidx.core.graphics.ColorUtils.calculateLuminance(primaryColor.toArgb()) > 0.5
+    val onPrimaryColor = if (isPrimaryLight) Color.Black else Color.White
+
     val colorScheme = if (config.themeMode == AppThemeMode.OLED_BLACK) {
         DarkColorScheme.copy(
             background = Color.Black,
             surface = Color(0xFF121212),
-            primary = primaryColor
+            primary = primaryColor,
+            onPrimary = onPrimaryColor
         )
     } else {
-        baseScheme.copy(primary = primaryColor)
+        baseScheme.copy(primary = primaryColor, onPrimary = onPrimaryColor)
     }
 
     val view = LocalView.current
@@ -198,7 +202,7 @@ fun KuehlschrankProfiTheme(
         SideEffect {
             val window = (view.context as? Activity)?.window
             if (window != null) {
-                window.statusBarColor = colorScheme.surface.toArgb()
+                window.statusBarColor = Color.Transparent.toArgb()
                 androidx.core.view.WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
             }
         }
@@ -207,7 +211,7 @@ fun KuehlschrankProfiTheme(
     val currentDensity = androidx.compose.ui.platform.LocalDensity.current
     val customDensity = androidx.compose.ui.unit.Density(
         density = currentDensity.density,
-        fontScale = config.appFontScale
+        fontScale = currentDensity.fontScale * config.appFontScale
     )
 
     androidx.compose.runtime.CompositionLocalProvider(
@@ -258,7 +262,7 @@ fun AppBackgroundContainer(
                 BackgroundPreset.WARM_LINEN -> if (isDark) listOf(Color(0xFF23201C), Color(0xFF181613)) else listOf(Color(0xFFFAF7F2), Color(0xFFF3ECE1))
                 BackgroundPreset.FRESH_MINT -> if (isDark) listOf(Color(0xFF16251C), Color(0xFF0F1A13)) else listOf(Color(0xFFF0FDF4), Color(0xFFDCFCE7))
                 BackgroundPreset.ICE_BLUE -> if (isDark) listOf(Color(0xFF142230), Color(0xFF0C1620)) else listOf(Color(0xFFF0F9FF), Color(0xFFE0F2FE))
-                BackgroundPreset.SLATE_DARK -> listOf(Color(0xFF1E293B), Color(0xFF0F172A))
+                BackgroundPreset.SLATE_DARK -> if (isDark) listOf(Color(0xFF1E293B), Color(0xFF0F172A)) else listOf(Color(0xFFF1F5F9), Color(0xFFE2E8F0))
                 BackgroundPreset.SAGE_KITCHEN -> if (isDark) listOf(Color(0xFF1C221D), Color(0xFF131814)) else listOf(Color(0xFFF4F7F4), Color(0xFFE2EBE2))
                 BackgroundPreset.TERRACOTTA_WARM -> if (isDark) listOf(Color(0xFF281E19), Color(0xFF1B1310)) else listOf(Color(0xFFFDF6F0), Color(0xFFFBE8DB))
                 BackgroundPreset.CUSTOM_IMAGE -> if (isDark) listOf(Color(0xFF1C1A17), Color(0xFF12100E)) else listOf(Color(0xFFFAF7F2), Color(0xFFF3ECE1))

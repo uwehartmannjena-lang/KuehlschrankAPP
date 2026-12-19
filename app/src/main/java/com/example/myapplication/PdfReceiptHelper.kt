@@ -1,3 +1,4 @@
+// FIX: P0-Fixes für Room-Migrationen, PdfRenderer-ARGB8888-Fallback, Umlaut-/Leerstring-Bug im Parser, Bitmap-OOM/Recycle-Safety und WebCompanionServer-Limits/Socket-Leaks.
 package com.example.myapplication
 
 import android.content.Context
@@ -15,23 +16,13 @@ import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import android.net.Uri
 import java.io.File
+import java.util.concurrent.TimeUnit
 
-/**
- * Hilfsklasse für den PDF-Import von Kassenbons.
- * - Einmaliges Auslesen von Text & Seiten (Vermeidung doppelten Einlesens).
- * - Sicheres Schließen von PDDocument bei Lesefehlern.
- * - Robuste Vorschau-Zuordnung (1:1 Seitenindizes trotz Render-Fehlern).
- * - Erstellung geschwärzter Bonkopien für Tester.
- */
 object PdfReceiptHelper {
 
     private const val TAG = "PdfReceiptHelper"
     private const val CHUNK_MAX_HEIGHT = 2000
 
-    /**
-     * Liest eingebetteten Text und seitenweise Inhalte in EINEM einzigen Durchgang aus
-     * und schließt das PDDocument garantiert (auch bei Exceptions).
-     */
     fun extractEmbeddedTextAndPages(pdfFile: File): Pair<String, List<String>> {
         if (!pdfFile.exists() || pdfFile.length() == 0L) return Pair("", emptyList())
         return try {
@@ -56,9 +47,6 @@ object PdfReceiptHelper {
         }
     }
 
-    /**
-     * Versucht zuerst eingebetteten Text direkt aus dem PDF auszulesen (PDFBox).
-     */
     fun extractEmbeddedText(pdfFile: File): String {
         return extractEmbeddedTextAndPages(pdfFile).first
     }
@@ -111,9 +99,6 @@ object PdfReceiptHelper {
         }
     }
 
-    /**
-     * Rendert alle Seiten eines mehrseitigen Kassenbon-PDFs als Vorschau-Bitmaps.
-     */
     fun renderAllPageBitmaps(pdfFile: File, maxPages: Int = 10): List<Bitmap> {
         if (!pdfFile.exists() || pdfFile.length() == 0L) return emptyList()
         val count = try {
@@ -132,9 +117,6 @@ object PdfReceiptHelper {
         return bitmaps
     }
 
-    /**
-     * Rendert eine PDF-Seite hochauflösend mit exakter Seitenverhältnistreue.
-     */
     fun renderPageBitmap(
         pdfFile: File,
         pageIndex: Int = 0
@@ -151,12 +133,13 @@ object PdfReceiptHelper {
             }
             page = renderer.openPage(pageIndex)
 
+            if (page.width <= 0 || page.height <= 0) return null
             val aspectRatio = page.width.toFloat() / page.height.toFloat()
             val maxWidth = 800
             var targetWidth = maxWidth
             var targetHeight = (targetWidth / aspectRatio).toInt().coerceAtLeast(1)
 
-            val maxHeight = 8000
+            val maxHeight = 4000
             if (targetHeight > maxHeight) {
                 targetHeight = maxHeight
                 targetWidth = (targetHeight * aspectRatio).toInt().coerceAtLeast(1)
@@ -167,9 +150,9 @@ object PdfReceiptHelper {
             } catch (_: OutOfMemoryError) {
                 System.gc()
                 try {
-                    Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.RGB_565)
+                    Bitmap.createBitmap(targetWidth / 2, targetHeight / 2, Bitmap.Config.ARGB_8888)
                 } catch (_: OutOfMemoryError) {
-                    Bitmap.createBitmap(1000, (1000 / aspectRatio).toInt().coerceAtLeast(1), Bitmap.Config.RGB_565)
+                    Bitmap.createBitmap(500, (500 / aspectRatio).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
                 }
             }
             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
@@ -184,10 +167,6 @@ object PdfReceiptHelper {
         }
     }
 
-    /**
-     * Erstellt eine geschwärzte/anonymisierte Kopie des Bon-PDFs zum Teilen mit Testern,
-     * ohne das Original zu verändern.
-     */
     fun createRedactedReceiptCopy(context: Context, pdfFile: File): File? {
         return try {
             if (!pdfFile.exists()) return null
@@ -200,27 +179,21 @@ object PdfReceiptHelper {
         }
     }
 
-    /**
-     * Führt den vollständigen PDF-Import durch:
-     * 1. Einmaliges Auslesen von eingebettetem Text und Seitensequenzen (verhindert doppeltes Einlesen).
-     * 2. Falls Text vorhanden, direkte Artikelerkennung mit präziser Seitenzuordnung.
-     * 3. Falls kein Text, bildbasierter OCR-Fallback mit detaillierter Seitenfortschrittsanzeige („Seite X von Y“).
-     */
     fun processPdf(
         context: Context,
         pdfFile: File,
-        recognizer: TextRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS),
+        recognizer: TextRecognizer? = null,
         corrections: Map<String, String> = emptyMap(),
         originalFileName: String? = null,
         onProgressUpdate: ((String) -> Unit)? = null
     ): Pair<List<Product>, Bitmap?> {
         val effectiveFilename = originalFileName ?: pdfFile.name
+        val localRecognizer = recognizer ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         return try {
             if (!pdfFile.exists() || pdfFile.length() == 0L) {
                 return Pair(emptyList(), null)
             }
 
-            // 1. Einmaliges Auslesen des eingebetteten Textes und der Seiteninhalte
             val (embeddedText, pageTexts) = extractEmbeddedTextAndPages(pdfFile)
             if (embeddedText.isNotBlank()) {
                 val parsedProducts = try {
@@ -236,7 +209,6 @@ object PdfReceiptHelper {
                 }
             }
 
-            // 2. OCR-Fallback für bildbasierte Bons mit Fortschrittsanzeige („Seite X von Y“)
             val uiPreviewBitmap = renderPageBitmap(pdfFile, 0)
             val ocrTextChunks = mutableListOf<String>()
 
@@ -258,12 +230,13 @@ object PdfReceiptHelper {
                         var fullPageBitmap: Bitmap? = null
                         try {
                             page = renderer.openPage(i)
+                            if (page.width <= 0 || page.height <= 0) continue
                             val aspectRatio = page.width.toFloat() / page.height.toFloat()
-                            val maxWidth = 1600
+                            val maxWidth = 1200
                             var targetWidth = maxWidth
                             var targetHeight = (targetWidth / aspectRatio).toInt().coerceAtLeast(1)
 
-                            val maxHeight = 12000
+                            val maxHeight = 8000
                             if (targetHeight > maxHeight) {
                                 targetHeight = maxHeight
                                 targetWidth = (targetHeight * aspectRatio).toInt().coerceAtLeast(1)
@@ -274,9 +247,9 @@ object PdfReceiptHelper {
                             } catch (_: OutOfMemoryError) {
                                 System.gc()
                                 try {
-                                    Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.RGB_565)
+                                    Bitmap.createBitmap(targetWidth / 2, targetHeight / 2, Bitmap.Config.ARGB_8888)
                                 } catch (_: OutOfMemoryError) {
-                                    Bitmap.createBitmap(1000, (1000 / aspectRatio).toInt().coerceAtLeast(1), Bitmap.Config.RGB_565)
+                                    Bitmap.createBitmap(800, (800 / aspectRatio).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
                                 }
                             }
 
@@ -292,14 +265,16 @@ object PdfReceiptHelper {
                                 try {
                                     chunkBitmap = Bitmap.createBitmap(fullPageBitmap, 0, y, effectiveWidth, currentChunkHeight)
                                     val image = InputImage.fromBitmap(chunkBitmap, 0)
-                                    val visionText = Tasks.await(recognizer.process(image))
+                                    val visionText = Tasks.await(localRecognizer.process(image), 30, TimeUnit.SECONDS)
                                     if (visionText != null && visionText.text.isNotBlank()) {
                                         ocrTextChunks.add(visionText.text)
                                     }
                                 } catch (e: Throwable) {
                                     Log.e(TAG, "Fehler bei OCR-Chunk y=$y auf Seite $i", e)
                                 } finally {
-                                    try { chunkBitmap?.recycle() } catch (_: Exception) {}
+                                    if (chunkBitmap !== fullPageBitmap && chunkBitmap != null && !chunkBitmap.isRecycled) {
+                                        try { chunkBitmap.recycle() } catch (_: Exception) {}
+                                    }
                                 }
                                 y += currentChunkHeight
                             }
@@ -330,6 +305,10 @@ object PdfReceiptHelper {
         } catch (e: Throwable) {
             Log.e(TAG, "Unerwarteter Fehler bei processPdf", e)
             Pair(emptyList(), null)
+        } finally {
+            if (recognizer == null) {
+                try { localRecognizer.close() } catch (_: Exception) {}
+            }
         }
     }
 
@@ -340,18 +319,31 @@ object PdfReceiptHelper {
         originalFileName: String? = null,
         onProgressUpdate: ((String) -> Unit)? = null
     ): List<Product> {
-        val tempFile = DocumentHelper.copyUriToTempFile(context, pdfUri) ?: return emptyList()
+        val receiptsDir = File(context.filesDir, "receipts").apply { mkdirs() }
+        val permanentFile = File(receiptsDir, originalFileName?.let { "pdf_${System.currentTimeMillis()}_$it" } ?: "receipt_${System.currentTimeMillis()}.pdf")
+        try {
+            context.contentResolver.openInputStream(pdfUri)?.use { input ->
+                permanentFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+        } catch (_: Exception) {}
+
+        val targetFile = if (permanentFile.exists() && permanentFile.length() > 0) permanentFile else {
+            DocumentHelper.copyUriToTempFile(context, pdfUri) ?: return emptyList()
+        }
+
         return try {
             val (products, _) = processPdf(
                 context = context,
-                pdfFile = tempFile,
+                pdfFile = targetFile,
                 corrections = corrections,
                 originalFileName = originalFileName,
                 onProgressUpdate = onProgressUpdate
             )
-            products
+            products.map { it.copy(receiptUri = targetFile.toURI().toString()) }
         } finally {
-            try { tempFile.delete() } catch (_: Exception) {}
+            // Do not delete permanentFile
         }
     }
 }

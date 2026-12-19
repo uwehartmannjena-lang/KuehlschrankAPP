@@ -157,8 +157,9 @@ fun ShelfView(
             .map { ShelfGroup(it.key, it.value) }
     }
 
-    val freezerItems = remember(items) {
+    val freezerGroups = remember(items) {
         items.filter { it.storageLocation.equals("gefrierfach", ignoreCase = true) }
+            .groupBy { if (it.freezerDrawer in 1..4) it.freezerDrawer else 0 }
     }
 
     val ambientBackdrop = remember {
@@ -211,21 +212,24 @@ fun ShelfView(
                     }
                 }
 
-                if (freezerItems.isNotEmpty()) {
-                    item(key = "section_3d_freezer") {
-                        PhotorealisticShelfContainer(
-                            zoneType = StorageZoneType.FREEZER,
-                            shelfName = "Gefrierfach",
-                            shelfItems = freezerItems,
-                            scrollState = scrollState,
-                            viewModel = viewModel,
-                            onEdit = onEdit,
-                            onLongClick = onLongClick
-                        )
+                if (freezerGroups.isNotEmpty()) {
+                    freezerGroups.toSortedMap().forEach { (drawerNum, drawerItems) ->
+                        val shelfTitle = if (drawerNum in 1..4) "Gefrierfach • Schublade $drawerNum" else "Gefrierfach • Ohne Zuordnung"
+                        item(key = "section_3d_freezer_$drawerNum") {
+                            PhotorealisticShelfContainer(
+                                zoneType = StorageZoneType.FREEZER,
+                                shelfName = shelfTitle,
+                                shelfItems = drawerItems,
+                                scrollState = scrollState,
+                                viewModel = viewModel,
+                                onEdit = onEdit,
+                                onLongClick = onLongClick
+                            )
+                        }
                     }
                 }
 
-                if (fridgeShelves.isEmpty() && pantryShelves.isEmpty() && freezerItems.isEmpty()) {
+                if (fridgeShelves.isEmpty() && pantryShelves.isEmpty() && freezerGroups.isEmpty()) {
                     item(key = "shelf_empty_state") {
                         Surface(
                             modifier = Modifier

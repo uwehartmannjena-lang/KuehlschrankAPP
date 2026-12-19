@@ -71,6 +71,8 @@ import com.example.myapplication.data.UiAppearanceConfig
 import com.example.myapplication.data.BLEService
 import com.example.myapplication.data.UserLearnedCorrection
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 @Composable
@@ -264,6 +266,34 @@ fun SettingsScreen(
 
     var budgetInput by remember(budgetLimit) { mutableStateOf(budgetLimit.toString()) }
     var showClearLearnedDialog by remember { mutableStateOf(false) }
+
+    val createBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            settingsViewModel.exportBackupJson(context, uri) { success, err ->
+                if (success) {
+                    Toast.makeText(context, context.getString(R.string.backup_success), Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "${context.getString(R.string.backup_error)}: $err", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val restoreBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            settingsViewModel.importBackupJson(context, uri) { success, err ->
+                if (success) {
+                    Toast.makeText(context, context.getString(R.string.backup_restore_success), Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "${context.getString(R.string.backup_restore_error)}: $err", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
     var showLearnedDialog by remember { mutableStateOf(false) }
     var editingCorrection by remember { mutableStateOf<UserLearnedCorrection?>(null) }
@@ -1332,6 +1362,77 @@ fun SettingsScreen(
                         Icon(Icons.Outlined.DeleteSweep, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.set_reset_learned_knowledge), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            // 7. DATENSICHERUNG & HANDYWECHSEL
+            item {
+                ModernSettingsCard(
+                    title = stringResource(R.string.backup_section_title),
+                    subtitle = stringResource(R.string.backup_desc),
+                    icon = Icons.Outlined.Backup,
+                    iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    iconColor = MaterialTheme.colorScheme.primary
+                ) {
+                    val isAuto by settingsViewModel.isAutoBackupEnabled
+                    val lastTime by settingsViewModel.lastAutoBackupTime
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.backup_auto_toggle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Switch(
+                            checked = isAuto,
+                            onCheckedChange = { checked ->
+                                settingsViewModel.setAutoBackupEnabled(checked, context)
+                            }
+                        )
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = if (lastTime.isNotBlank()) stringResource(R.string.backup_last_time, lastTime) else stringResource(R.string.backup_never),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.GERMANY).format(Date())
+                                createBackupLauncher.launch("foodradar_backup_$timestamp.json")
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.backup_export_btn), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                restoreBackupLauncher.launch(arrayOf("application/json", "*/*"))
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.backup_restore_btn), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }

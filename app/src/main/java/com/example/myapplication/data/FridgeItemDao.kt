@@ -7,22 +7,22 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface FridgeItemDao {
 
-    @Query("SELECT * FROM fridge_items ORDER BY expiry_date ASC")
+    @Query("SELECT * FROM fridge_items WHERE isDeleted = 0 ORDER BY expiry_date ASC")
     fun getAllFridgeItems(): Flow<List<FridgeItem>>
 
-    @Query("SELECT * FROM fridge_items ORDER BY expiry_date ASC")
+    @Query("SELECT * FROM fridge_items WHERE isDeleted = 0 ORDER BY expiry_date ASC")
     fun getAllItems(): Flow<List<FridgeItem>>
 
-    @Query("SELECT * FROM fridge_items ORDER BY expiry_date ASC")
+    @Query("SELECT * FROM fridge_items WHERE isDeleted = 0 ORDER BY expiry_date ASC")
     suspend fun getAllFridgeItemsSync(): List<FridgeItem>
 
     @Query("SELECT * FROM fridge_items WHERE isDeleted = 0 AND expiry_date IS NOT NULL AND expiry_date <= :thresholdMillis ORDER BY expiry_date ASC")
     suspend fun getActiveExpiringItemsSync(thresholdMillis: Long): List<FridgeItem>
 
-    @Query("SELECT * FROM fridge_items WHERE importHash = :hash")
+    @Query("SELECT * FROM fridge_items WHERE isDeleted = 0 AND importHash = :hash")
     suspend fun getItemsByImportHash(hash: String): List<FridgeItem>
 
-    @Query("SELECT * FROM fridge_items WHERE householdId = :householdId ORDER BY expiry_date ASC")
+    @Query("SELECT * FROM fridge_items WHERE isDeleted = 0 AND householdId = :householdId ORDER BY expiry_date ASC")
     suspend fun getItemsByHouseholdSync(householdId: String): List<FridgeItem>
 
     @Query("SELECT importHash FROM fridge_items WHERE importHash IS NOT NULL")
@@ -78,6 +78,9 @@ interface FridgeItemDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPurchaseHistoryEntry(entry: PurchaseHistoryEntry)
+
+    @Query("SELECT * FROM purchase_history ORDER BY timestamp DESC")
+    suspend fun getAllPurchaseHistorySync(): List<PurchaseHistoryEntry>
 
     @Query("SELECT * FROM purchase_history WHERE LOWER(productName) = LOWER(:productName) ORDER BY timestamp DESC")
     fun getPurchaseHistoryForProduct(productName: String): Flow<List<PurchaseHistoryEntry>>

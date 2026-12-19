@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,6 +86,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.stringResource
@@ -127,16 +129,21 @@ fun FreshnessDashboardCard(freshness: FreshnessUiState) {
                     text = "Frische-Index: $freshPct%",
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = when {
-                        freshPct >= 80 -> Color(0xFF2E7D32)
-                        freshPct >= 50 -> Color(0xFFF57F17)
-                        else -> Color(0xFFC62828)
-                    }
+                        freshPct >= 80 -> Color(0xFF66BB6A)
+                        freshPct >= 50 -> Color(0xFFFFCA28)
+                        else -> Color(0xFFEF5350)
+                    },
+                    modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = "$total Vorräte gesamt",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Spacer(Modifier.height(6.dp))
@@ -147,9 +154,9 @@ fun FreshnessDashboardCard(freshness: FreshnessUiState) {
                     .height(8.dp)
                     .clip(RoundedCornerShape(4.dp)),
                 color = when {
-                    freshPct >= 80 -> Color(0xFF4CAF50)
-                    freshPct >= 50 -> Color(0xFFFFB300)
-                    else -> Color(0xFFE53935)
+                    freshPct >= 80 -> Color(0xFF66BB6A)
+                    freshPct >= 50 -> Color(0xFFFFCA28)
+                    else -> Color(0xFFEF5350)
                 },
                 trackColor = MaterialTheme.colorScheme.outlineVariant
             )
@@ -159,19 +166,19 @@ fun FreshnessDashboardCard(freshness: FreshnessUiState) {
                 horizontalArrangement = Arrangement.SpaceAround
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF4CAF50)))
+                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF66BB6A)))
                     Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.fridge_fresh_count, freshCount), style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.fridge_fresh_count, freshCount), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFFFB300)))
+                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFFFCA28)))
                     Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.fridge_due_soon_count, expiringCount), style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.fridge_due_soon_count, expiringCount), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFE53935)))
+                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFEF5350)))
                     Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.fridge_expired_count, expiredCount), style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.fridge_expired_count, expiredCount), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -251,7 +258,6 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                modifier = Modifier.statusBarsPadding(),
                 title = { Text("FoodRadar") },
                 actions = {
                     if (viewModel.isSyncing.value || viewModel.isFetchingImages.value) {
@@ -366,7 +372,7 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                 ) {
                     Icon(
                         imageVector = Icons.Default.Mic,
-                        contentDescription = stringResource(R.string.hilfe),
+                        contentDescription = "Spracheingabe",
                         tint = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
@@ -395,26 +401,11 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                 )
             }
             
-            // View Switcher (List vs Shelf) and Mic
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(
-                    onClick = {
-                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-                            putExtra(RecognizerIntent.EXTRA_PROMPT, "Was möchtest du einräumen?")
-                        }
-                        speechRecognizerLauncher.launch(intent)
-                    },
-                    modifier = Modifier.background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
-                ) {
-                    Icon(Icons.Default.Mic, "Spracheingabe", tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
-                
                 TextButton(onClick = { showShelfView = !showShelfView }) {
                     Text(if (showShelfView) stringResource(R.string.view_list) else stringResource(R.string.view_shelf))
                 }
@@ -471,7 +462,8 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                     columns = GridCells.Fixed(2),
                     modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 140.dp)
                 ) {
                     items(processedItems, key = { it.id }) { item ->
                         val recall = activeProductRecalls[item.id]
@@ -487,7 +479,7 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                             onWaste = { viewModel.markAsWasted(item) },
                             onToggleFav = { viewModel.toggleFavorite(item) },
                             onLongClick = { viewModel.toggleSelection(item.id) },
-                            onFreeze = { viewModel.freezeItem(item) },
+                            onFreeze = { drawer -> viewModel.freezeItemToday(item, drawer) },
                             onDefrost = { viewModel.defrostItem(item) },
                             onDonate = {},
                             householdSize = 1,
@@ -522,7 +514,8 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(bottom = 140.dp)
                 ) {
                     grouped.forEach { (loc, locItems) ->
                         item {
@@ -548,7 +541,7 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                                 onWaste = { viewModel.markAsWasted(item) },
                                 onToggleFav = { viewModel.toggleFavorite(item) },
                                 onLongClick = { viewModel.toggleSelection(item.id) },
-                                onFreeze = { viewModel.freezeItem(item) },
+                                onFreeze = { drawer -> viewModel.freezeItemToday(item, drawer) },
                                 onDefrost = { viewModel.defrostItem(item) },
                                 onDonate = {},
                                 householdSize = 1,
@@ -583,7 +576,8 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(bottom = 140.dp)
                 ) {
                     items(processedItems, key = { it.id }) { item ->
                     val dismissState = rememberSwipeToDismissBoxState(
@@ -716,7 +710,7 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                             },
                             onOpen = { viewModel.openItem(item) },
                             favoriteIconName = favoriteIconName,
-                            onFreeze = { viewModel.freezeItem(item) },
+                            onFreeze = { drawer -> viewModel.freezeItemToday(item, drawer) },
                             onDefrost = { viewModel.defrostItem(item) },
                             hasRecall = recall != null || item.hasRecall,
                             onRecallClick = {

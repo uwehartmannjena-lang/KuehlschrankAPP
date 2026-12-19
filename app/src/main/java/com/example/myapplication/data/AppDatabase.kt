@@ -3,6 +3,7 @@
 package com.example.myapplication.data
 
 import android.content.Context
+import android.util.Log
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -16,7 +17,7 @@ import androidx.room.RoomDatabase
     BudgetConfig::class, Receipt::class, CachedProduct::class, UserCorrection::class, UserLearnedCorrection::class,
     MarketProductEntry::class, MarketProductFts::class,
     PurchaseHistoryEntry::class, ProductRecall::class, ImportedReceiptEntity::class
-], version = 41, exportSchema = false)
+], version = 41, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun fridgeItemDao(): FridgeItemDao
     abstract fun userLearnedDao(): UserLearnedDao
@@ -135,57 +136,84 @@ abstract class AppDatabase : RoomDatabase() {
         // Bestehende Spalten (und damit ihre Werte) werden nicht überschrieben.
         private fun legacyMigrationTo41(from: Int) = object : androidx.room.migration.Migration(from, 41) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
-                val fridgeColumns = columnNames(db, "fridge_items")
-                if ("calories" !in fridgeColumns) {
-                    db.execSQL("ALTER TABLE fridge_items ADD COLUMN calories TEXT NOT NULL DEFAULT ''")
-                }
-                if ("lastModified" !in fridgeColumns) {
-                    db.execSQL("ALTER TABLE fridge_items ADD COLUMN lastModified INTEGER NOT NULL DEFAULT 0")
-                    db.execSQL("UPDATE fridge_items SET lastModified = purchaseDate")
-                }
-                if ("isOpened" !in fridgeColumns) {
-                    db.execSQL("ALTER TABLE fridge_items ADD COLUMN isOpened INTEGER NOT NULL DEFAULT 0")
-                    db.execSQL("UPDATE fridge_items SET isOpened = 1 WHERE openedDate IS NOT NULL")
-                }
-                if ("isDeleted" !in fridgeColumns) {
-                    db.execSQL("ALTER TABLE fridge_items ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0")
-                }
-
-                if ("isFavorite" !in columnNames(db, "shopping_list")) {
-                    db.execSQL("ALTER TABLE shopping_list ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0")
-                }
-                val correctionColumns = columnNames(db, "UserLearnedCorrections")
-                if ("image_url" !in correctionColumns) {
-                    db.execSQL("ALTER TABLE UserLearnedCorrections ADD COLUMN image_url TEXT")
-                }
-                if ("eanCode" !in correctionColumns) {
-                    db.execSQL("ALTER TABLE UserLearnedCorrections ADD COLUMN eanCode TEXT")
-                }
-
-                db.execSQL("CREATE INDEX IF NOT EXISTS idx_clean_name ON market_dictionary (cleanName)")
-                db.execSQL("""
-                    CREATE TABLE IF NOT EXISTS product_recalls (
-                        id TEXT NOT NULL PRIMARY KEY,
-                        title TEXT NOT NULL,
-                        manufacturer TEXT NOT NULL,
-                        reason TEXT NOT NULL,
-                        link TEXT NOT NULL,
-                        publishDate INTEGER NOT NULL
+                try {
+                    val fridgeColumns = columnNames(db, "fridge_items")
+                    val optionalColumns = mapOf(
+                        "calories" to "TEXT NOT NULL DEFAULT ''",
+                        "lastModified" to "INTEGER NOT NULL DEFAULT 0",
+                        "isOpened" to "INTEGER NOT NULL DEFAULT 0",
+                        "isDeleted" to "INTEGER NOT NULL DEFAULT 0",
+                        "openedDate" to "INTEGER",
+                        "consumptionAfterOpeningDays" to "INTEGER",
+                        "isRecallChecked" to "INTEGER NOT NULL DEFAULT 0",
+                        "lastRecallStatus" to "TEXT",
+                        "freezerDrawer" to "INTEGER NOT NULL DEFAULT 1",
+                        "isDonationCandidate" to "INTEGER NOT NULL DEFAULT 0",
+                        "sharedWithUserId" to "TEXT",
+                        "nfcTagId" to "TEXT"
                     )
-                """.trimIndent())
-                db.execSQL("""
-                    CREATE TABLE IF NOT EXISTS imported_receipts (
-                        id TEXT NOT NULL PRIMARY KEY,
-                        fingerprint TEXT NOT NULL,
-                        supermarket TEXT NOT NULL,
-                        purchaseDate INTEGER NOT NULL,
-                        totalAmount REAL NOT NULL,
-                        itemCount INTEGER NOT NULL,
-                        importedAt INTEGER NOT NULL,
-                        sourceType TEXT NOT NULL
-                    )
-                """.trimIndent())
-                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_imported_receipts_fingerprint ON imported_receipts (fingerprint)")
+                    for ((col, def) in optionalColumns) {
+                        if (col !in fridgeColumns) {
+                            try { db.execSQL("ALTER TABLE fridge_items ADD COLUMN `$col` $def") } catch (_: Exception) {}
+                        }
+                    }
+                    if ("lastModified" in columnNames(db, "fridge_items")) {
+                        try { db.execSQL("UPDATE fridge_items SET lastModified = purchaseDate WHERE lastModified = 0") } catch (_: Exception) {}
+                    }
+                    if ("isOpened" in columnNames(db, "fridge_items")) {
+                        try { db.execSQL("UPDATE fridge_items SET isOpened = 1 WHERE openedDate IS NOT NULL AND isOpened = 0") } catch (_: Exception) {}
+                    }
+
+                    if ("isFavorite" !in columnNames(db, "shopping_list")) {
+                        try { db.execSQL("ALTER TABLE shopping_list ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0") } catch (_: Exception) {}
+                    }
+                    val correctionColumns = columnNames(db, "UserLearnedCorrections")
+                    if ("image_url" !in correctionColumns) {
+                        try { db.execSQL("ALTER TABLE UserLearnedCorrections ADD COLUMN image_url TEXT") } catch (_: Exception) {}
+                    }
+                    if ("eanCode" !in correctionColumns) {
+                        try { db.execSQL("ALTER TABLE UserLearnedCorrections ADD COLUMN eanCode TEXT") } catch (_: Exception) {}
+                    }
+
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `idx_clean_name` ON `market_dictionary` (`cleanName`)")
+                    db.execSQL("""
+                        CREATE TABLE IF NOT EXISTS product_recalls (
+                            id TEXT NOT NULL PRIMARY KEY,
+                            title TEXT NOT NULL,
+                            manufacturer TEXT NOT NULL,
+                            reason TEXT NOT NULL,
+                            link TEXT NOT NULL,
+                            publishDate INTEGER NOT NULL
+                        )
+                    """.trimIndent())
+                    db.execSQL("""
+                        CREATE TABLE IF NOT EXISTS imported_receipts (
+                            id TEXT NOT NULL PRIMARY KEY,
+                            fingerprint TEXT NOT NULL,
+                            supermarket TEXT NOT NULL,
+                            purchaseDate INTEGER NOT NULL,
+                            totalAmount REAL NOT NULL,
+                            itemCount INTEGER NOT NULL,
+                            importedAt INTEGER NOT NULL,
+                            sourceType TEXT NOT NULL
+                        )
+                    """.trimIndent())
+                    db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `idx_imported_receipts_fingerprint` ON `imported_receipts` (`fingerprint`)")
+                    db.execSQL("""
+                        CREATE TABLE IF NOT EXISTS purchase_history (
+                            id TEXT NOT NULL PRIMARY KEY,
+                            name TEXT NOT NULL,
+                            price REAL NOT NULL,
+                            purchaseDate INTEGER NOT NULL,
+                            quantity REAL NOT NULL,
+                            unit TEXT NOT NULL,
+                            supermarket TEXT,
+                            category TEXT
+                        )
+                    """.trimIndent())
+                } catch (e: Exception) {
+                    Log.e("AppDatabase", "Migration legacyMigrationTo41 failed", e)
+                }
             }
         }
 

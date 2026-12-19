@@ -35,6 +35,22 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+data class PriceTrendItem(
+    val productName: String,
+    val oldPrice: Double,
+    val newPrice: Double,
+    val absoluteDiff: Double,
+    val percentDiff: Double,
+    val isIncrease: Boolean
+)
+
+data class CheapestMarketItem(
+    val productName: String,
+    val cheapestMarket: String,
+    val avgPrice: Double,
+    val marketPrices: Map<String, Double>
+)
+
 class StatisticsViewModel(
     application: Application
 ) : AndroidViewModel(application) {
@@ -49,6 +65,84 @@ class StatisticsViewModel(
 
     val consumedItems: StateFlow<List<ConsumedItem>> = dao.getAllConsumedItems()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _priceIncreases = MutableStateFlow<List<PriceTrendItem>>(emptyList())
+    val priceIncreases: StateFlow<List<PriceTrendItem>> = _priceIncreases.asStateFlow()
+
+    private val _priceDecreases = MutableStateFlow<List<PriceTrendItem>>(emptyList())
+    val priceDecreases: StateFlow<List<PriceTrendItem>> = _priceDecreases.asStateFlow()
+
+    private val _cheapestMarkets = MutableStateFlow<List<CheapestMarketItem>>(emptyList())
+    val cheapestMarkets: StateFlow<List<CheapestMarketItem>> = _cheapestMarkets.asStateFlow()
+
+    init {
+        loadSparRadarData()
+    }
+
+    fun loadSparRadarData() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val history = try { dao.getAllPurchaseHistorySync() } catch (_: Exception) { emptyList() }
+                if (history.isEmpty()) {
+                    _priceIncreases.value = emptyList()
+                    _priceDecreases.value = emptyList()
+                    _cheapestMarkets.value = emptyList()
+                    return@launch
+                }
+
+                val grouped = history.groupBy { it.productName.trim().lowercase(Locale.GERMAN) }
+                val trends = mutableListOf<PriceTrendItem>()
+                val cheapestList = mutableListOf<CheapestMarketItem>()
+
+                for ((_, entries) in grouped) {
+                    val sorted = entries.sortedBy { it.timestamp }
+                    if (sorted.size >= 2) {
+                        val prev = sorted[sorted.size - 2]
+                        val last = sorted.last()
+                        if (prev.price > 0.0 && last.price > 0.0 && prev.price != last.price) {
+                            val absDiff = last.price - prev.price
+                            val pctDiff = (absDiff / prev.price) * 100.0
+                            trends.add(
+                                PriceTrendItem(
+                                    productName = last.productName,
+                                    oldPrice = prev.price,
+                                    newPrice = last.price,
+                                    absoluteDiff = absDiff,
+                                    percentDiff = pctDiff,
+                                    isIncrease = absDiff > 0.0
+                                )
+                            )
+                        }
+                    }
+
+                    val marketMap = entries.groupBy { it.storeName.trim().lowercase(Locale.GERMAN) }
+                    if (marketMap.size >= 2) {
+                        val marketAvgPrices = marketMap.mapValues { (_, marketEntries) ->
+                            marketEntries.map { it.price }.average()
+                        }
+                        val cheapest = marketAvgPrices.minByOrNull { it.value }
+                        if (cheapest != null) {
+                            val originalStoreName = entries.firstOrNull { it.storeName.trim().lowercase(Locale.GERMAN) == cheapest.key }?.storeName ?: cheapest.key
+                            cheapestList.add(
+                                CheapestMarketItem(
+                                    productName = entries.first().productName,
+                                    cheapestMarket = originalStoreName,
+                                    avgPrice = cheapest.value,
+                                    marketPrices = marketAvgPrices
+                                )
+                            )
+                        }
+                    }
+                }
+
+                _priceIncreases.value = trends.filter { it.isIncrease }.sortedByDescending { it.percentDiff }.take(5)
+                _priceDecreases.value = trends.filter { !it.isIncrease }.sortedBy { it.percentDiff }.take(5)
+                _cheapestMarkets.value = cheapestList.take(10)
+            } catch (e: Exception) {
+                android.util.Log.e("StatisticsViewModel", "Fehler im Spar-Radar", e)
+            }
+        }
+    }
 
     private val _isExportingPdf = MutableStateFlow(false)
     val isExportingPdf: StateFlow<Boolean> = _isExportingPdf.asStateFlow()

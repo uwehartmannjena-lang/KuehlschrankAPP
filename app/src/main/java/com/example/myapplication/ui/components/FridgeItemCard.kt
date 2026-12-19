@@ -44,7 +44,7 @@ fun FridgeItemCard(
     onWaste: () -> Unit, 
     onToggleFav: () -> Unit, 
     onLongClick: () -> Unit, 
-    onFreeze: () -> Unit = {}, 
+    onFreeze: (Int) -> Unit = {}, 
     onDefrost: () -> Unit = {}, 
     onDonate: () -> Unit = {}, 
     householdSize: Int = 1, 
@@ -77,6 +77,34 @@ fun FridgeItemCard(
         days < 0 -> Color(0xFFE53935) // Rot
         days <= 3 -> Color(0xFFFFB300) // Gelb / Bernstein
         else -> Color(0xFF4CAF50) // Grün
+    }
+
+    var showDrawerDialog by remember { mutableStateOf(false) }
+
+    if (showDrawerDialog) {
+        AlertDialog(
+            onDismissRequest = { showDrawerDialog = false },
+            title = { Text(stringResource(R.string.freeze_drawer_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (1..4).forEach { drawerNum ->
+                        OutlinedButton(
+                            onClick = {
+                                showDrawerDialog = false
+                                onFreeze(drawerNum)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.freeze_drawer_num, drawerNum))
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showDrawerDialog = false }) { Text(stringResource(R.string.abbrechen)) }
+            }
+        )
     }
 
     val cardBg = when (config.inventoryCardStyle) {
@@ -414,7 +442,7 @@ fun FridgeItemCard(
                         if (item.isFrozen) {
                             IconButton(onClick = onDefrost, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.WbSunny, "Auftauen", tint = Color(0xFFFF9800)) }
                         } else {
-                            IconButton(onClick = onFreeze, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.AcUnit, "Einfrieren", tint = Color(0xFF03A9F4)) }
+                            IconButton(onClick = { showDrawerDialog = true }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.AcUnit, stringResource(R.string.freeze_action), tint = Color(0xFF03A9F4)) }
                         }
 
                         IconButton(onClick = onDonate, modifier = Modifier.size(36.dp)) {

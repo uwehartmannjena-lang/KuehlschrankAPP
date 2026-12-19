@@ -1,3 +1,4 @@
+// FIX: Ordner-Wächter (FolderObserverWorker) speichert Beleg-Positionen nun persistent in der Datenbank, bevor die Quelldatei als erledigt markiert wird.
 package com.example.myapplication
 
 import android.content.Context
@@ -33,6 +34,7 @@ class FolderObserverWorker(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        UnconfirmedReceiptsRepository.init(appContext)
         val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val folderUriString = inputData.getString("folder_uri") ?: prefs.getString(KEY_FOLDER_URI, null)
 

@@ -28,6 +28,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -40,6 +43,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -57,6 +62,18 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOutMap
+import androidx.compose.material.icons.outlined.ListAlt
+import androidx.compose.material.icons.automirrored.outlined.ListAlt
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.ui.text.font.FontFamily
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -158,6 +175,7 @@ fun ReceiptPreviewScreen(
 
     val correctedIndices by viewModel.correctedProductIndices.collectAsState()
     var showCorrectionSummaryDialog by remember { mutableStateOf(false) }
+    var showScanLogDialog by remember { mutableStateOf(false) }
 
     val handleConfirmClick = {
         if (correctedIndices.isNotEmpty()) {
@@ -190,17 +208,175 @@ fun ReceiptPreviewScreen(
         )
     }
 
+    if (showScanLogDialog) {
+        val allLogs by AppLogger.entries.collectAsState()
+        var logFilter by remember { mutableStateOf("ALL") }
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val copiedText = stringResource(R.string.scan_log_copied)
+        val privacyHintText = stringResource(R.string.scan_log_privacy_hint)
+
+        val filteredLogs = remember(allLogs, logFilter) {
+            when (logFilter) {
+                "ERRORS" -> allLogs.filter { it.level == AppLogger.Level.WARN || it.level == AppLogger.Level.ERROR }
+                "PARSER" -> allLogs.filter { it.category == AppLogger.Category.PARSER || it.category == AppLogger.Category.OCR }
+                else -> allLogs
+            }
+        }
+
+        AlertDialog(
+            onDismissRequest = { showScanLogDialog = false },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(stringResource(R.string.scan_log_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    IconButton(onClick = { AppLogger.clear() }) {
+                        Icon(Icons.Default.DeleteSweep, contentDescription = stringResource(R.string.scan_log_clear))
+                    }
+                }
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth().heightIn(max = 450.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = logFilter == "ALL",
+                            onClick = { logFilter = "ALL" },
+                            label = { Text(stringResource(R.string.scan_log_all), fontSize = 11.sp) }
+                        )
+                        FilterChip(
+                            selected = logFilter == "ERRORS",
+                            onClick = { logFilter = "ERRORS" },
+                            label = { Text(stringResource(R.string.scan_log_errors), fontSize = 11.sp) }
+                        )
+                        FilterChip(
+                            selected = logFilter == "PARSER",
+                            onClick = { logFilter = "PARSER" },
+                            label = { Text(stringResource(R.string.scan_log_parser), fontSize = 11.sp) }
+                        )
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp)),
+                        color = Color(0xFF1E1E1E)
+                    ) {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            items(items = filteredLogs, key = { it.hashCode() }) { entry ->
+                                val textColor = when (entry.level) {
+                                    AppLogger.Level.ERROR -> Color(0xFFEF5350)
+                                    AppLogger.Level.WARN -> Color(0xFFFFCA28)
+                                    else -> Color(0xFFE0E0E0)
+                                }
+                                Text(
+                                    text = entry.toString(),
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                    color = textColor
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Scan Log", AppLogger.exportAsText()))
+                            Toast.makeText(context, copiedText, Toast.LENGTH_SHORT).show()
+                        },
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.scan_log_copy))
+                    }
+
+                    Button(
+                        onClick = {
+                            val sendIntent = Intent().apply {
+                                action = Intent.ACTION_SEND
+                                putExtra(Intent.EXTRA_TEXT, AppLogger.exportAsText())
+                                type = "text/plain"
+                            }
+                            context.startActivity(Intent.createChooser(sendIntent, "Scan-Protokoll teilen"))
+                        },
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Icon(Icons.Default.Share, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.scan_log_share))
+                    }
+
+                    Button(
+                        onClick = {
+                            Toast.makeText(context, privacyHintText, Toast.LENGTH_LONG).show()
+                            val versionName = try {
+                                context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
+                            } catch (_: Exception) { "1.0" }
+                            val subject = "FoodRadar Scan-Protokoll (v$versionName)"
+                            val body = AppLogger.exportSanitizedText()
+                            val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                data = Uri.parse("mailto:support@foodradar.app")
+                                putExtra(Intent.EXTRA_SUBJECT, subject)
+                                putExtra(Intent.EXTRA_TEXT, body)
+                            }
+                            try {
+                                context.startActivity(emailIntent)
+                            } catch (_: Exception) {
+                                val fallback = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, subject)
+                                    putExtra(Intent.EXTRA_TEXT, body)
+                                }
+                                context.startActivity(Intent.createChooser(fallback, "Scan-Protokoll senden"))
+                            }
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
+                    ) {
+                        Icon(Icons.Default.Email, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.scan_log_send_dev), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showScanLogDialog = false }) {
+                    Text(stringResource(R.string.abbrechen))
+                }
+            }
+        )
+    }
+
     Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                title = { Text("Kassenbon Vorschau", fontWeight = FontWeight.Bold) },
+                title = { Text("Kassenbon Vorschau", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = {
+                    IconButton(onClick = { showScanLogDialog = true }) {
+                        Icon(Icons.AutoMirrored.Outlined.ListAlt, contentDescription = stringResource(R.string.scan_log_desc))
+                    }
                     IconButton(onClick = handleConfirmClick, enabled = scannedProducts.isNotEmpty()) {
                         Icon(Icons.Default.Check, contentDescription = "Übernehmen")
                     }
                 }
             )
-        }
+        },
+        modifier = Modifier.navigationBarsPadding()
     ) { padding ->
         Column(
             modifier = Modifier
@@ -488,7 +664,8 @@ fun ReceiptPreviewScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 140.dp)
                 ) {
                 items(filteredProductIndices.size, key = { scannedProducts[filteredProductIndices[it]].id }) { i ->
                     val index = filteredProductIndices[i]
