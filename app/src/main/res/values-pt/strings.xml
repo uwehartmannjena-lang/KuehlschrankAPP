@@ -1,0 +1,460 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FIX: Alle UI-Texte in SettingsScreen.kt vollständig auf stringResource in 9 Sprachen umgestellt. -->
+    <string name="app_name">FoodRadar</string>
+    <string name="app_subtitle">Rastreio de Despensa e Frescura</string>
+    <string name="vorrat">Despensa</string>
+    <string name="einkauf">Compras</string>
+    <string name="einkaufsliste">Lista de compras</string>
+    <string name="plan">Plano</string>
+    <string name="statistik">Estatísticas</string>
+    <string name="einstellungen">Definições</string>
+    <string name="sprache_titel">Idioma / Language</string>
+    <string name="sprache_untertitel">Alterar idioma da app instantaneamente</string>
+    <string name="system_default">Padrão do sistema</string>
+    <string name="lang_de">🇩🇪 Deutsch</string>
+    <string name="lang_en">🇬🇧 English</string>
+    <string name="lang_es">🇪🇸 Español</string>
+    <string name="lang_pt">🇵🇹 Português</string>
+    <string name="lang_fr">🇫🇷 Français</string>
+    <string name="lang_it">🇮🇹 Italiano</string>
+    <string name="lang_nl">🇳🇱 Nederlands</string>
+    <string name="lang_pl">🇵🇱 Polski</string>
+    <string name="lang_tr">🇹🇷 Türkçe</string>
+    <string name="hinzufuegen">Adicionar</string>
+    <string name="bearbeiten">Editar</string>
+    <string name="speichern">Guardar</string>
+    <string name="abbrechen">Cancelar</string>
+    <string name="loeschen">Eliminar</string>
+    <string name="name_label">Nome do produto</string>
+    <string name="menge_label">Quantidade</string>
+    <string name="haltbarkeit_label">Validade (dias)</string>
+    <string name="kategorie_label">Categoria</string>
+    <string name="lagerort_label">Local de armazenamento</string>
+    <string name="preis_label">Preço (€)</string>
+    <string name="bio_label">Biológico</string>
+    <string name="kuehlschrank">Frigorífico</string>
+    <string name="gefrierfach">Congelador</string>
+    <string name="vorratskammer">Despensa</string>
+    <string name="suche_placeholder">Pesquisar (ex: Queijo, Legumes)</string>
+    <string name="kaese">Queijo</string>
+    <string name="gemuese">Legumes</string>
+    <string name="oel">Óleo</string>
+    <string name="apfel">Maçã</string>
+    <string name="saft">Sumo</string>
+    <string name="shortcut_scan_short">Digitalizar talão</string>
+    <string name="shortcut_scan_long">Digitalizar e importar talão</string>
+    <string name="shortcut_shopping_short">Lista de compras</string>
+    <string name="shortcut_shopping_long">Abrir lista de compras</string>
+    <string name="mhd_warnung_titel">Aviso de Validade</string>
+    <string name="mhd_abgelaufen">Expirado</string>
+    <string name="mhd_bald_abgelaufen">A expirar em breve</string>
+    <string name="mhd_tage_uebrig">em %1$d dias</string>
+    <string name="zurueck">Voltar</string>
+    <string name="hilfe">Ajuda</string>
+    <string name="fav_icon_titel">Ícone de favoritos</string>
+    <string name="fav_icon_untertitel">Selecionar ícone para produtos preferidos</string>
+    <string name="design_studio_titel">Estúdio de Aparição e UI</string>
+    <string name="design_studio_sub">Personalize cores, cartões, fontes e fundos em tempo real</string>
+    <string name="verbraucht">Consumido</string>
+    <string name="muell">Lixo</string>
+    <string name="gespart">Poupado</string>
+    <string name="filter_alle">Todos</string>
+    <string name="filter_3_tage">&lt; 3 Dias</string>
+    <string name="filter_7_tage">&lt; 7 Dias</string>
+    <string name="leere_liste">Nenhum produto encontrado</string>
+
+    <!-- UNITS -->
+    <string name="unit_stk">un.</string>
+    <string name="unit_packung">Pacote</string>
+    <string name="unit_kiste">Caixa</string>
+    <string name="unit_sack">Saco</string>
+    <string name="unit_flasche">Garrafa</string>
+    <string name="unit_g">g</string>
+    <string name="unit_kg">kg</string>
+    <string name="unit_ml">ml</string>
+    <string name="unit_l">L</string>
+
+    <!-- CATEGORIES -->
+    <string name="cat_alle">Todas as Categorias</string>
+    <string name="cat_milch">Lacticínios</string>
+    <string name="cat_fleisch">Carne e Enchidos</string>
+    <string name="cat_obst">Frutas e Legumes</string>
+    <string name="cat_getraenke">Bebidas</string>
+    <string name="cat_backwaren">Padaria</string>
+    <string name="cat_tiefkuehlschrank">Congelados</string>
+    <string name="cat_konserven">Conservas e Molhos</string>
+    <string name="cat_snack">Snacks e Doces</string>
+    <string name="cat_sonstiges">Outros</string>
+
+    <!-- STORAGE LOCATIONS -->
+    <string name="loc_alle">Todos os Locais</string>
+
+    <!-- PLAN SCREEN -->
+    <string name="plan_woche">Semana</string>
+    <string name="plan_heute">Hoje</string>
+    <string name="plan_rezepte">Receitas</string>
+    <string name="plan_reste">Sobras e Poupança</string>
+    <string name="plan_saison">Calendário Sazonal</string>
+    <string name="plan_gekocht">Cozinhado!</string>
+    <string name="plan_rezept">Receita</string>
+    <string name="plan_morgen">Amanhã</string>
+    <string name="meal_breakfast">Pequeno-almoço</string>
+    <string name="meal_lunch">Almoço</string>
+    <string name="meal_dinner">Jantar</string>
+    <string name="meal_snack">Lanche</string>
+    <string name="plan_meal_dialog_title">Planear Refeição</string>
+
+    <!-- STATISTIK SCREEN -->
+    <string name="stat_uebersicht">Resumo e Valores</string>
+    <string name="stat_gesamt_wert">Valor Total da Despensa</string>
+    <string name="stat_nachhaltigkeit">Pontuação de Sustentabilidade</string>
+    <string name="stat_artikel_gesamt">Artigos Totais</string>
+    <string name="stat_quote">Consumo e Proporção</string>
+
+    <!-- EINKAUFSLISTE SCREEN -->
+    <string name="shop_teilen">Partilhar Lista</string>
+    <string name="shop_kopieren">Copiar para a Área de Transferência</string>
+    <string name="shop_einraeumen">Mover para Despensa</string>
+    <string name="shop_bereinigen">Remover Marcados</string>
+    <string name="shop_leere_hinweis">A lista de compras está vazia</string>
+
+    <!-- BUTTONS & FILTERS -->
+    <string name="btn_hinzufuegen">+ Adicionar Artigo</string>
+    <string name="btn_scan">Digitalizar Talão</string>
+    <string name="btn_barcode">Digitalizar Código</string>
+    <string name="btn_sortierung">Ordenar</string>
+    <string name="btn_filter">Filtrar</string>
+    <string name="sort_name">Nome</string>
+    <string name="sort_mhd">Data de Validade</string>
+    <string name="sort_preis">Preço</string>
+    <string name="sort_kategorie">Categoria</string>
+
+    <!-- SETTINGS SCREEN STRINGS -->
+    <string name="set_appearance_studio_title">Estúdio de Aparição e UI</string>
+    <string name="set_appearance_studio_sub">Personalize cores, cartões, fontes e fundos em tempo real</string>
+    <string name="set_bg_lighting_sec">1. Fundo e Iluminação</string>
+    <string name="set_custom_bg_btn">Selecionar imagem de fundo da galeria</string>
+    <string name="set_bg_blur_title">Desfocagem de Fundo (Blur)</string>
+    <string name="set_bg_dim_title">Escurecimento de Fundo</string>
+    <string name="set_auto_warm_title">Luz Quente Automática (Noite)</string>
+    <string name="set_auto_warm_sub">Luz mais quente à noite para proteção ocular</string>
+    <string name="set_colors_accents_sec">2. Cores e Acentos</string>
+    <string name="set_select_accent_color">Selecionar cor de acento:</string>
+    <string name="set_customize_loc_colors">Personalizar cores do local:</string>
+    <string name="set_cards_glass_sec">3. Cartões, Vidro e Ícones</string>
+    <string name="set_card_opacity_title">Opacidade do Cartão (Transparência)</string>
+    <string name="set_corner_radius_title">Raio de Cantos</string>
+    <string name="set_logo_variant_title">Variante de Ícone e Logótipo 3D:</string>
+    <string name="set_font_size_sec">4. Fonte, Tamanho e Legibilidade</string>
+    <string name="set_font_scale_title">Escala da Fonte</string>
+    <string name="set_high_contrast_title">Fonte de Alto Contraste</string>
+    <string name="set_high_contrast_sub">Texto em negrito para máxima legibilidade</string>
+    <string name="set_product_img_mode">Modo da Imagem do Produto:</string>
+    <string name="set_mhd_display_fmt">Formato de Exibição de Validade:</string>
+    <string name="set_nav_motion_sec">5. Navegação e Movimento</string>
+    <string name="set_list_anim_title">Animações de Lista</string>
+    <string name="set_list_anim_sub">Efeitos suaves de movimento e transição</string>
+    <string name="set_haptic_title">Vibração Háptica</string>
+    <string name="set_haptic_sub">Vibração suave ao premir botões</string>
+    <string name="set_save_share_design">Guardar e Partilhar Design</string>
+    <string name="set_copy_design">Copiar Design</string>
+    <string name="set_paste_design">Colar Design</string>
+    <string name="set_restore_default">Restaurar Padrão</string>
+    <string name="set_pantry_shelf_life_card">Despensa e Validade</string>
+    <string name="set_pantry_shelf_life_sub">Avisos de validade e tempos de consumo</string>
+    <string name="set_mhd_warning_title">Aviso de Validade</string>
+    <string name="set_household_size_title">Tamanho do Agregado Familiar</string>
+    <string name="set_shelf_life_after_opening">Validade após Abertura</string>
+    <string name="set_automation_ai_card">Automatização e Assistente IA</string>
+    <string name="set_automation_ai_sub">Reconhecimento inteligente de talões e gestão de listas</string>
+    <string name="set_auto_cat_title">Categorização Automática</string>
+    <string name="set_auto_cat_sub">Determinar categorias automaticamente ao digitalizar talões</string>
+    <string name="set_offline_ai_title">Forçar IA Offline</string>
+    <string name="set_offline_ai_sub">Executar IA localmente no dispositivo (sem pedidos na nuvem)</string>
+    <string name="set_auto_clean_shop_title">Auto-limpar lista de compras</string>
+    <string name="set_auto_clean_shop_sub">Remover artigos marcados ao mover para a despensa</string>
+    <string name="set_offer_popup_freq">Frequência de Avisos de Ofertas:</string>
+    <string name="set_units_card_title">Unidades de Embalagem</string>
+    <string name="set_units_card_sub">Unidades de quantidade predefinidas e personalizadas</string>
+    <string name="set_units_card_desc">As unidades predefinidas estão pré-guardadas. Pode adicionar unidades personalizadas aqui.</string>
+    <string name="set_new_unit_label">Nova unidade (ex: Saco)</string>
+    <string name="set_new_unit_btn">Nova</string>
+    <string name="set_custom_units_title">Unidades Personalizadas:</string>
+    <string name="set_budget_card_title">Orçamento e Despesas</string>
+    <string name="set_budget_card_sub">Limite mensal e controlo de custos</string>
+    <string name="set_budget_limit_label">Alerta de Orçamento Mensal (€)</string>
+    <string name="set_data_mgmt_card_title">Gestão de Dados e Memória</string>
+    <string name="set_data_mgmt_card_sub">Correções de talões e armazenamento local</string>
+    <string name="set_export_json_backup">Criar cópia de segurança local (JSON)</string>
+    <string name="set_show_learned_terms">Mostrar termos aprendidos</string>
+    <string name="set_reset_learned_knowledge">Restabelecer conhecimentos aprendidos</string>
+    <string name="set_sync_card_title">Sincronização de Frigorífico</string>
+    <string name="set_sync_card_sub">Sincronização automática apenas após emparelhamento confirmado</string>
+    <string name="set_pair_device_btn">Emparelhar Dispositivo em Segurança</string>
+    <string name="set_learned_dialog_title">Termos Aprendidos</string>
+    <string name="set_learned_dialog_empty">Ainda não há termos aprendidos. Os termos corrigidos ao digitalizar talões aparecerão aqui.</string>
+    <string name="set_edit_term_title">Editar Termo</string>
+    <string name="set_corrected_product_name">Nome do Produto Corrigido</string>
+    <string name="set_reset_knowledge_title">Restabelecer conhecimentos aprendidos?</string>
+    <string name="set_reset_knowledge_msg">Deseja realmente eliminar todas as correções de talões e produtos? Esta ação não pode ser desfeita.</string>
+    <string name="set_reset_btn">Restabelecer</string>
+    <string name="set_close_btn">Fechar</string>
+    <string name="set_email_import_title">Vincular Importação Digital de Talões (Email)</string>
+    <string name="set_email_import_sub">Obtenção automática de talões digitais (REWE, PENNY, METRO, Netto)</string>
+    <string name="set_email_label">Endereço de Email</string>
+    <string name="set_app_password_label">Palavra-passe de Aplicação</string>
+    <string name="set_imap_server_label">Servidor IMAP</string>
+    <string name="set_fetch_now_btn">Obter Agora</string>
+    <string name="set_fetching">A obter...</string>
+    <string name="set_ble_scale_title">Balança de Cozinha Bluetooth e Sensor (BLE)</string>
+    <string name="set_ble_scale_sub">Transferência dinâmica de peso e medição de nível</string>
+    <string name="set_no_scale_connected">Nenhuma balança ligada</string>
+    <string name="set_search_pair_scale">Procurar e Emparelhar Balanças</string>
+    <string name="set_disconnect_scale">Desligar</string>
+    <string name="set_ble_dialog_title">Balanças Bluetooth Disponíveis</string>
+    <string name="set_ble_searching">A procurar balanças BLE...</string>
+    <string name="set_ble_no_devices">Nenhum dispositivo encontrado. Certifique-se de que a balança está ligada e o Bluetooth ativo.</string>
+    <string name="set_legal_card_title">Legal e Sobre a Aplicação</string>
+    <string name="set_legal_card_sub">Privacidade, avisos e isenção de responsabilidade</string>
+    <string name="set_privacy_policy">Política de Privacidade</string>
+    <string name="set_disclaimer_title">Isenção de Responsabilidade</string>
+    <string name="set_terms_of_service">Termos de Serviço</string>
+    <string name="set_disclaimer_understood">Compreendido</string>
+    <string name="set_beta_feedback_title">Feedback de Testadores Beta e Diagnóstico</string>
+    <string name="set_beta_feedback_sub">Partilhar relatório de erros e registos rapidamente</string>
+    <string name="set_share_report_btn">Partilhar Relatório e Registos</string>
+    <string name="set_copy_report_btn">Copiar Relatório de Diagnóstico</string>
+    <string name="set_popup_always">Em cada início</string>
+    <string name="set_popup_daily">Uma vez por dia</string>
+    <string name="set_popup_weekly">Uma vez por semana</string>
+    <string name="set_popup_never">Nunca</string>
+
+    <!-- 3D DESIGN STYLES -->
+    <string name="style_title_fridge_3d">Frigorífico Iluminado 3D</string>
+    <string name="style_desc_fridge_3d">Frigorífico de vidro fosco com brilho azul gelo</string>
+    <string name="style_title_fresh_focus">Foco de Frescura</string>
+    <string name="style_desc_fresh_focus">Indicador dinâmico de frescura com foco de radar</string>
+    <string name="style_title_smart_hourglass">Ampulheta Inteligente</string>
+    <string name="style_desc_smart_hourglass">Ampulheta futurista para durabilidade ideal</string>
+    <string name="style_title_food_tag">Etiqueta Alimentar</string>
+    <string name="style_desc_food_tag">Etiqueta inteligente de alimentos NFC/código de barras</string>
+    <string name="style_title_infinity_loop">Ciclo Infinito</string>
+    <string name="style_desc_infinity_loop">Ciclo sustentável contra o desperdício alimentar</string>
+
+    <!-- OFFERS SCREEN -->
+    <string name="offers_title">Radar de Ofertas e Folhetos</string>
+    <string name="offers_sub_zip">CP: %1$s • Apenas ofertas semanais atuais</string>
+    <string name="offers_sub_no_zip">Apenas ofertas semanais atuais</string>
+    <string name="offers_empty_title">Nenhuma oferta atual encontrada</string>
+    <string name="offers_empty_desc">Marque produtos como favoritos (⭐) no frigorífico para receber notificações de ofertas.</string>
+    <string name="offers_btn_brochure">Folheto</string>
+    <string name="offers_btn_add_list">+ Lista</string>
+    <string name="offers_valid_until">Válido até %1$s</string>
+    <string name="offers_valid_this_week">Válido esta semana</string>
+
+    <!-- FAB BOTTOM SHEET -->
+    <string name="fab_sheet_title">Adicionar e Importar</string>
+    <string name="fab_section_single">Adicionar item individual</string>
+    <string name="fab_tile_barcode_title">Digitalizar Código de Barras / QR</string>
+    <string name="fab_tile_barcode_desc">Adicione produtos rapidamente pelo código EAN</string>
+    <string name="fab_tile_manual_title">Entrada Manual</string>
+    <string name="fab_tile_manual_desc">Defina nome, quantidade e validade manualmente</string>
+    <string name="fab_section_receipt">Importar Talão de Compra</string>
+    <string name="fab_tile_photo_title">Tirar Foto</string>
+    <string name="fab_tile_photo_desc">Fotografe o talão e reconheça com IA</string>
+    <string name="fab_tile_file_title">Ficheiro / Galeria</string>
+    <string name="fab_tile_file_desc">Selecione foto ou PDF no dispositivo</string>
+    <string name="fab_tile_email_title">Correio Eletrónico</string>
+    <string name="fab_tile_email_desc">Obtenha talões digitais automaticamente</string>
+    <string name="fab_section_offers">Ofertas e Poupança</string>
+    <string name="fab_tile_offers_title">Radar de Ofertas e Folhetos</string>
+    <string name="fab_tile_offers_desc">Explore ofertas semanais de supermercados</string>
+
+    <!-- HELP SCREEN -->
+    <string name="help_title">Ajuda e Manual 💡</string>
+    <string name="help_search_placeholder">Pesquisar tema, questão ou termo...</string>
+    <string name="help_tour_title">Iniciar Tour Interativo</string>
+    <string name="help_tour_desc">Explore as principais funcionalidades passo a passo.</string>
+    <string name="help_faq_title">Manual e Perguntas Frequentes (FAQ)</string>
+    <string name="help_topics_count">temas</string>
+    <string name="help_no_results">Nenhum tema correspondente encontrado.</string>
+    <string name="help_cat_scan">Digitalização e OCR</string>
+    <string name="help_cat_pantry">Despensa e Frescura</string>
+    <string name="help_cat_recipes">Poupança e Receitas</string>
+    <string name="help_cat_stats">Estatísticas e Casa</string>
+    <string name="help_cat_settings">Definições e Segurança</string>
+
+    <!-- SHOPPING LIST & EXTRA UI -->
+    <string name="shop_supermarket_tour">Rota Supermercado</string>
+    <string name="shop_checkout_title">Caixa de Compras</string>
+    <string name="shop_estimated_value">Valor Estimado</string>
+    <string name="shop_no_prices">Sem preços definidos</string>
+    <string name="shop_items_in_cart_fmt">%1$d de %2$d itens (%3$d%%) no carrinho</string>
+    <string name="shop_items_without_price_fmt">%1$d itens sem preço</string>
+    <string name="shop_smart_stock">Pode esgotar (Smart Stock)</string>
+    <string name="shop_add_placeholder">Adicionar item (ex. Leite, 2x Manteiga)</string>
+    <string name="shop_refill_section">Repor (Esgotado e Baixo):</string>
+
+    <!-- PLAN EXTRA -->
+    <string name="plan_mhd_saver_menu">Menu Salva-Validade</string>
+    <string name="plan_mhd_saver_desc">Estes %1$d itens precisam de ser consumidos urgentemente:</string>
+    <string name="plan_show_chefkoch_recipes">Ver Receitas</string>
+    <string name="plan_what_to_cook">O que cozinhar?</string>
+    <string name="plan_meal_cooked">Cozinhado e Descontado</string>
+
+    <!-- STATS EXTRA -->
+    <string name="stat_title">Estatísticas e Análise</string>
+    <string name="stat_this_month">Este Mês</string>
+    <string name="stat_30_days">30 Dias</string>
+    <string name="stat_this_year">Este Ano</string>
+    <string name="stat_pantry_value">Valor da Despensa</string>
+    <string name="stat_utilization">Aproveitamento</string>
+    <string name="stat_waste_loss">Perda por Desperdício</string>
+    <string name="stat_co2_loss">Perda CO₂</string>
+    <string name="stat_items">itens</string>
+    <string name="stat_consumed">consumidos</string>
+    <string name="stat_thrown_away">desperdiçados</string>
+    <string name="stat_co2_footprint">Pegada CO₂e</string>
+    <string name="stat_sustainability_title">Sustentabilidade e Impacto CO₂</string>
+    <string name="stat_consumed_label">Alimentos consumidos:</string>
+    <string name="stat_co2_loss_label">CO₂ por desperdício:</string>
+
+    <!-- SETTINGS EXTRA & BADGES -->
+    <string name="set_compact">Compacto</string>
+    <string name="set_standard">Padrão</string>
+    <string name="set_comfort">Confortável Grande</string>
+    <string name="set_img_large">Imagem Grande</string>
+    <string name="set_img_small">Miniatura Pequena</string>
+    <string name="set_mhd_days_left">Dias restantes</string>
+    <string name="set_mhd_exact_date">Data exata</string>
+    <string name="set_nav_3d_pill">Pílula 3D Flutuante</string>
+    <string name="set_nav_classic_bar">Barra Clássica</string>
+    <string name="set_from_days_fmt">a partir de %1$d dias</string>
+    <string name="set_one_day">1 Dia</string>
+    <string name="set_days_fmt">%1$d Dias</string>
+    <string name="set_one_person">1 Pessoa</string>
+    <string name="set_persons_fmt">%1$d Pessoas</string>
+
+    <!-- VIEW SWITCHER -->
+    <string name="view_list">Vista em lista</string>
+    <string name="view_grid">Vista em grelha</string>
+    <string name="view_gallery">Vista em galeria</string>
+    <string name="view_carousel">Carrossel</string>
+    <string name="view_kanban">Quadro (Kanban)</string>
+    <string name="view_tree">Vista em árvore</string>
+    <string name="view_calendar">Calendário</string>
+    <string name="view_shelf">Vista em prateleira</string>
+    <string name="view_nutrition">Valores nutricionais</string>
+
+    <!-- ONBOARDING &amp; TOUR -->
+    <string name="onboarding_title_welcome">Bem-vindo ao FoodRadar</string>
+    <string name="onboarding_title_scan">Digitalização de Talões e Código de Barras</string>
+    <string name="onboarding_title_offers">Radar de Ofertas e Lista de Vigia</string>
+    <string name="onboarding_btn_skip">Saltar</string>
+    <string name="onboarding_btn_back">Voltar</string>
+    <string name="onboarding_btn_next">Seguinte</string>
+
+    <!-- PLAN ADDITIONAL -->
+    <string name="plan_todays_meals">Refeições de Hoje</string>
+    <string name="plan_no_meals_today">Ainda não há refeições planeadas para hoje.</string>
+
+    <!-- STATS ADDITIONAL -->
+    <string name="stat_favorite_loss">Produtos Favoritos e Perda</string>
+    <string name="stat_loss_trend">Tendência de Perda vs Período Anterior</string>
+    <string name="stat_zero_waste_praise">Excelente! Nada foi desperdiçado neste período.</string>
+    <string name="stat_tip_title">Dica de Poupança e Frescura</string>
+
+    <!-- ALL OTHER UI STRINGS -->
+    <string name="shop_clean_up">Limpar marcados</string>
+    <string name="shop_store_all_checked">Armazenar todos os marcados</string>
+    <string name="shop_copy_clipboard">Copiar para a área de transferência</string>
+    <string name="shop_clean_up_short">Limpar</string>
+    <string name="shop_bought_dialog_title">Comprado – Guardar na despensa?</string>
+    <string name="shop_select_location">Selecionar local de armazenamento:</string>
+    <string name="shop_store_in_pantry">Guardar na despensa</string>
+    <string name="shop_just_check">Apenas marcar</string>
+    <string name="shop_edit_item_title">Editar item: %1$s</string>
+    <string name="shop_note_label">Nota (ex. \'apenas biológico\')</string>
+    <string name="shop_estimated_price_label">Preço estimado</string>
+    <string name="shop_urgency_label">Urgência:</string>
+    <string name="shop_urgency_high">Urgente</string>
+    <string name="shop_urgency_normal">Normal</string>
+    <string name="shop_urgency_stock">Reserva</string>
+    <string name="shop_quick_input_title">Entrada Rápida (Múltiplos Itens)</string>
+    <string name="shop_quick_input_placeholder">ex. Leite, Manteiga, 6 Ovos, 2x Sumo, 500g Carne</string>
+    <string name="shop_add_all">Adicionar todos</string>
+    <string name="plan_auto_shopping_note">Adicionado automaticamente à lista de compras</string>
+    <string name="plan_btn_plan">Planear</string>
+    <string name="fridge_fresh_count">Fresco: %1$d</string>
+    <string name="fridge_due_soon_count">Prestes a vencer: %1$d</string>
+    <string name="fridge_expired_count">Vencido: %1$d</string>
+    <string name="fridge_sort_expiry_first">Validade primeiro</string>
+    <string name="fridge_recall_title">Recolha de Produto</string>
+    <string name="fridge_open">Abrir</string>
+    <string name="prospekt_search_article">Pesquisar artigo</string>
+    <string name="prospekt_add_to_list">+ Lista</string>
+    <string name="scan_brochure">Digitalizar folheto</string>
+    <string name="offer_image_label">Imagem da oferta</string>
+    <string name="offer_validity_label">Válido: %1$s</string>
+    <string name="open_in_browser">Abrir no navegador</string>
+    <string name="set_inventory_design_sec">Cartões de inventário e design</string>
+    <string name="preset_glass_tacho">Glassmorphism &amp; Tacômetro</string>
+    <string name="card_style_label">Estilo de cartão</string>
+    <string name="expiry_indicator_label">Indicador de validade</string>
+    <string name="grouping_mode_label">Agrupamento</string>
+    <string name="stack_identical_items">Empilhar itens idênticos</string>
+    <string name="show_card_quick_actions">Ações rápidas nos cartões</string>
+    <string name="import_progress_prep">Preparando foto…</string>
+    <string name="import_progress_ocr">Reconhecendo texto (OCR)…</string>
+    <string name="import_progress_mapping">Mapeando itens e preços…</string>
+    <string name="import_progress_loading_images">Carregando imagens e dados de produtos…</string>
+    <string name="spar_radar_title">Radar de Poupança</string>
+    <string name="spar_radar_subtitle">Evolução de preços &amp; mercados mais baratos</string>
+    <string name="spar_radar_price_trends">Evolução de Preços</string>
+    <string name="spar_radar_cheapest_market">Mercado mais Barato</string>
+    <string name="spar_radar_price_increase">Aumentos de Preço</string>
+    <string name="spar_radar_price_decrease">Quedas de Preço</string>
+    <string name="spar_radar_empty">Após pelo menos 2 talões, verás comparações de preços aqui</string>
+    <string name="spar_radar_desc">Visão Geral do Radar de Poupança</string>
+    <string name="rescue_plan_title">Plano de Resgate de 3 Dias</string>
+    <string name="rescue_plan_subtitle">Culinária anti-desperdício para produtos próximos da validade</string>
+    <string name="rescue_plan_empty">Sem itens próximos da validade no inventário – tudo fresco!</string>
+    <string name="rescue_plan_day">Dia %1$d: %2$s</string>
+    <string name="rescue_plan_search_recipe">Pesquisar Receita</string>
+    <string name="rescue_plan_add_missing">Comprar Faltantes</string>
+    <string name="rescue_plan_desc">Visão Geral do Plano de Resgate</string>
+    <string name="widget_title">FoodRadar – Consumir Hoje</string>
+    <string name="widget_empty">Sem stock pendente</string>
+    <string name="widget_scan_btn">Escanear Talão</string>
+    <string name="widget_desc">Mostra os seus itens urgentes</string>
+    <string name="freeze_action">Congelar</string>
+    <string name="freeze_drawer_title">Selecionar gaveta</string>
+    <string name="freeze_drawer_num">Gaveta %1$d</string>
+    <string name="freeze_drawer_unassigned">Não atribuído</string>
+    <string name="freeze_success_msg">%1$s congelado na gaveta %2$d</string>
+    <string name="freeze_undo">DESFAZER</string>
+    <string name="freeze_desc">Congelar item</string>
+    <string name="backup_section_title">Backup e Transferência de Dispositivo</string>
+    <string name="backup_auto_toggle">Backup automático semanal</string>
+    <string name="backup_last_time">Último backup: %1$s</string>
+    <string name="backup_never">Nunca</string>
+    <string name="backup_export_btn">Exportar backup</string>
+    <string name="backup_restore_btn">Restaurar backup</string>
+    <string name="backup_success">Backup criado com sucesso!</string>
+    <string name="backup_restore_success">Backup restaurado com sucesso!</string>
+    <string name="backup_error">Erro ao criar backup</string>
+    <string name="backup_restore_error">Erro ao restaurar backup</string>
+    <string name="backup_desc">Opções de backup</string>
+    <string name="scan_log_title">Registo de Digitalização</string>
+    <string name="scan_log_all">Todos</string>
+    <string name="scan_log_errors">Erros e Avisos</string>
+    <string name="scan_log_parser">Analisador</string>
+    <string name="scan_log_copy">Copiar</string>
+    <string name="scan_log_share">Partilhar</string>
+    <string name="scan_log_clear">Limpar</string>
+    <string name="scan_log_copied">Registo copiado para a área de transferência</string>
+    <string name="scan_log_desc">Abrir registo</string>
+    <string name="scan_log_send_dev">Enviar ao Programador</string>
+    <string name="scan_log_privacy_hint">Dados sensíveis de pagamento e morada são ocultados automaticamente. Verificas o e-mail antes de enviar.</string>
+</resources>

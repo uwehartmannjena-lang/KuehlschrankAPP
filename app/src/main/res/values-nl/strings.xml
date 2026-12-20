@@ -1,0 +1,460 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FIX: Alle UI-Texte in SettingsScreen.kt vollständig auf stringResource in 9 Sprachen umgestellt. -->
+    <string name="app_name">FoodRadar</string>
+    <string name="app_subtitle">Voorraad &amp; Versheid Tracker</string>
+    <string name="vorrat">Voorraad</string>
+    <string name="einkauf">Boodschappen</string>
+    <string name="einkaufsliste">Boodschappenlijst</string>
+    <string name="plan">Planning</string>
+    <string name="statistik">Statistieken</string>
+    <string name="einstellungen">Instellingen</string>
+    <string name="sprache_titel">Taal / Language</string>
+    <string name="sprache_untertitel">App-taal direct aanpassen</string>
+    <string name="system_default">Systeemstandaard</string>
+    <string name="lang_de">🇩🇪 Deutsch</string>
+    <string name="lang_en">🇬🇧 English</string>
+    <string name="lang_es">🇪🇸 Español</string>
+    <string name="lang_pt">🇵🇹 Português</string>
+    <string name="lang_fr">🇫🇷 Français</string>
+    <string name="lang_it">🇮🇹 Italiano</string>
+    <string name="lang_nl">🇳🇱 Nederlands</string>
+    <string name="lang_pl">🇵🇱 Polski</string>
+    <string name="lang_tr">🇹🇷 Türkçe</string>
+    <string name="hinzufuegen">Toevoegen</string>
+    <string name="bearbeiten">Bewerken</string>
+    <string name="speichern">Opslaan</string>
+    <string name="abbrechen">Annuleren</string>
+    <string name="loeschen">Verwijderen</string>
+    <string name="name_label">Productnaam</string>
+    <string name="menge_label">Aantal</string>
+    <string name="haltbarkeit_label">Houdbaar (dagen)</string>
+    <string name="kategorie_label">Categorie</string>
+    <string name="lagerort_label">Locatie</string>
+    <string name="preis_label">Prijs (€)</string>
+    <string name="bio_label">Biologisch</string>
+    <string name="kuehlschrank">Koelkast</string>
+    <string name="gefrierfach">Vriezer</string>
+    <string name="vorratskammer">Voorraadkast</string>
+    <string name="suche_placeholder">Zoeken (bijv. Kaas, Groenten)</string>
+    <string name="kaese">Kaas</string>
+    <string name="gemuese">Groenten</string>
+    <string name="oel">Olie</string>
+    <string name="apfel">Appel</string>
+    <string name="saft">Sap</string>
+    <string name="shortcut_scan_short">Kassabon scannen</string>
+    <string name="shortcut_scan_long">Kassabon scannen en importeren</string>
+    <string name="shortcut_shopping_short">Boodschappenlijst</string>
+    <string name="shortcut_shopping_long">Boodschappenlijst openen</string>
+    <string name="mhd_warnung_titel">Houdbaarheidswaarschuwing</string>
+    <string name="mhd_abgelaufen">Verlopen</string>
+    <string name="mhd_bald_abgelaufen">Binnenkort verlopen</string>
+    <string name="mhd_tage_uebrig">over %1$d dagen</string>
+    <string name="zurueck">Terug</string>
+    <string name="hilfe">Help</string>
+    <string name="fav_icon_titel">Favorietpictogram</string>
+    <string name="fav_icon_untertitel">Selecteer pictogram voor favoriete producten</string>
+    <string name="design_studio_titel">Uiterlijk &amp; UI Studio</string>
+    <string name="design_studio_sub">Pas kleuren, kaarten, lettertypen en achtergronden live aan</string>
+    <string name="verbraucht">Verbruikt</string>
+    <string name="muell">Afval</string>
+    <string name="gespart">Bespaard</string>
+    <string name="filter_alle">Alles</string>
+    <string name="filter_3_tage">&lt; 3 Dagen</string>
+    <string name="filter_7_tage">&lt; 7 Dagen</string>
+    <string name="leere_liste">Geen producten gevonden</string>
+
+    <!-- UNITS -->
+    <string name="unit_stk">st.</string>
+    <string name="unit_packung">Verpakking</string>
+    <string name="unit_kiste">Kist</string>
+    <string name="unit_sack">Zak</string>
+    <string name="unit_flasche">Fles</string>
+    <string name="unit_g">g</string>
+    <string name="unit_kg">kg</string>
+    <string name="unit_ml">ml</string>
+    <string name="unit_l">L</string>
+
+    <!-- CATEGORIES -->
+    <string name="cat_alle">Alle Categorieën</string>
+    <string name="cat_milch">Zuivel</string>
+    <string name="cat_fleisch">Vlees &amp; Waren</string>
+    <string name="cat_obst">Groente &amp; Fruit</string>
+    <string name="cat_getraenke">Dranken</string>
+    <string name="cat_backwaren">Bakkerij</string>
+    <string name="cat_tiefkuehlschrank">Diepvries</string>
+    <string name="cat_konserven">Conserven &amp; Sazen</string>
+    <string name="cat_snack">Snacks &amp; Snoep</string>
+    <string name="cat_sonstiges">Overig</string>
+
+    <!-- STORAGE LOCATIONS -->
+    <string name="loc_alle">Alle Locaties</string>
+
+    <!-- PLAN SCREEN -->
+    <string name="plan_woche">Week</string>
+    <string name="plan_heute">Vandaag</string>
+    <string name="plan_rezepte">Recepten</string>
+    <string name="plan_reste">Restjes &amp; Redder</string>
+    <string name="plan_saison">Seizoenskalender</string>
+    <string name="plan_gekocht">Gekookt!</string>
+    <string name="plan_rezept">Recept</string>
+    <string name="plan_morgen">Morgen</string>
+    <string name="meal_breakfast">Ontbijt</string>
+    <string name="meal_lunch">Lunch</string>
+    <string name="meal_dinner">Diner</string>
+    <string name="meal_snack">Snack</string>
+    <string name="plan_meal_dialog_title">Maaltijd Plannen</string>
+
+    <!-- STATISTIK SCREEN -->
+    <string name="stat_uebersicht">Overzicht &amp; Waarden</string>
+    <string name="stat_gesamt_wert">Totaal Voorraadwaarde</string>
+    <string name="stat_nachhaltigkeit">Duurzaamheidsscore</string>
+    <string name="stat_artikel_gesamt">Totaal Artikelen</string>
+    <string name="stat_quote">Verbruik &amp; Verhouding</string>
+
+    <!-- EINKAUFSLISTE SCREEN -->
+    <string name="shop_teilen">Lijst Delen</string>
+    <string name="shop_kopieren">Kopiëren naar Klembord</string>
+    <string name="shop_einraeumen">Naar Voorraad Verplaatsen</string>
+    <string name="shop_bereinigen">Afgevinkte Verwijderen</string>
+    <string name="shop_leere_hinweis">Boodschappenlijst is leeg</string>
+
+    <!-- BUTTONS & FILTERS -->
+    <string name="btn_hinzufuegen">+ Product Toevoegen</string>
+    <string name="btn_scan">Kassabon Scannen</string>
+    <string name="btn_barcode">Barcode Scannen</string>
+    <string name="btn_sortierung">Sorteren</string>
+    <string name="btn_filter">Filteren</string>
+    <string name="sort_name">Naam</string>
+    <string name="sort_mhd">Houdbaarheidsdatum</string>
+    <string name="sort_preis">Prijs</string>
+    <string name="sort_kategorie">Categorie</string>
+
+    <!-- SETTINGS SCREEN STRINGS -->
+    <string name="set_appearance_studio_title">Uiterlijk &amp; UI Studio</string>
+    <string name="set_appearance_studio_sub">Pas kleuren, kaarten, lettertypen en achtergronden live aan</string>
+    <string name="set_bg_lighting_sec">1. Achtergrond &amp; Verlichting</string>
+    <string name="set_custom_bg_btn">Selecteer eigen achtergrondafbeelding uit galerij</string>
+    <string name="set_bg_blur_title">Achtergrondvervaging (Blur)</string>
+    <string name="set_bg_dim_title">Achtergrondverduistering</string>
+    <string name="set_auto_warm_title">Automatisch Warm Licht (\'s Avonds)</string>
+    <string name="set_auto_warm_sub">Warmer licht in de avond om ogen te beschermen</string>
+    <string name="set_colors_accents_sec">2. Kleuren &amp; Accenten</string>
+    <string name="set_select_accent_color">Selecteer accentkleur:</string>
+    <string name="set_customize_loc_colors">Locatiekleuren aanpassen:</string>
+    <string name="set_cards_glass_sec">3. Kaarten, Glas &amp; Pictogrammen</string>
+    <string name="set_card_opacity_title">Kaartdekking (Transparantie)</string>
+    <string name="set_corner_radius_title">Hoekafronding</string>
+    <string name="set_logo_variant_title">3D Pictogram &amp; Logo Variant:</string>
+    <string name="set_font_size_sec">4. Lettertype, Grootte &amp; Leesbaarheid</string>
+    <string name="set_font_scale_title">Lettertypeschaal</string>
+    <string name="set_high_contrast_title">Hoog Contrast Lettertype</string>
+    <string name="set_high_contrast_sub">Vetgedrukte tekst voor maximale leesbaarheid</string>
+    <string name="set_product_img_mode">Productafbeeldingsmodus:</string>
+    <string name="set_mhd_display_fmt">Houdbaarheidsweergave:</string>
+    <string name="set_nav_motion_sec">5. Navigatie &amp; Beweging</string>
+    <string name="set_list_anim_title">Lijstanimaties</string>
+    <string name="set_list_anim_sub">Vloeiende overgangs- en bewegingseffecten</string>
+    <string name="set_haptic_title">Haptische Feedback</string>
+    <string name="set_haptic_sub">Zachte trilling bij knopdruk</string>
+    <string name="set_save_share_design">Ontwerp Opslaan &amp; Delen</string>
+    <string name="set_copy_design">Ontwerp Kopiëren</string>
+    <string name="set_paste_design">Ontwerp Plakken</string>
+    <string name="set_restore_default">Standaard Herstellen</string>
+    <string name="set_pantry_shelf_life_card">Voorraad &amp; Houdbaarheid</string>
+    <string name="set_pantry_shelf_life_sub">Houdbaarheidswaarschuwingen &amp; verbruikstijden</string>
+    <string name="set_mhd_warning_title">Houdbaarheidswaarschuwing</string>
+    <string name="set_household_size_title">Huishoudgrootte</string>
+    <string name="set_shelf_life_after_opening">Houdbaarheid na Openen</string>
+    <string name="set_automation_ai_card">Automatisering &amp; AI-Assistent</string>
+    <string name="set_automation_ai_sub">Slimme bonherkenning &amp; lijstbeheer</string>
+    <string name="set_auto_cat_title">Auto-Categorisering</string>
+    <string name="set_auto_cat_sub">Automatisch categorieën bepalen bij het scannen van bonnen</string>
+    <string name="set_offline_ai_title">Offline AI Forceren</string>
+    <string name="set_offline_ai_sub">AI alleen lokaal op het apparaat uitvoeren (geen cloudverzoeken)</string>
+    <string name="set_auto_clean_shop_title">Boodschappenlijst auto-opschonen</string>
+    <string name="set_auto_clean_shop_sub">Afgevinkte artikelen direct verwijderen na verplaatsen naar voorraad</string>
+    <string name="set_offer_popup_freq">Frequentie Aanbiedings-Popups:</string>
+    <string name="set_units_card_title">Verpakkingseenheden</string>
+    <string name="set_units_card_sub">Standaard- &amp; eigen hoeveelheidseenheden voor artikelen</string>
+    <string name="set_units_card_desc">Standaardeenheden zijn vooraf opgeslagen. U kunt hier eigen eenheden toevoegen.</string>
+    <string name="set_new_unit_label">Nieuwe eenheid (bijv. Zak)</string>
+    <string name="set_new_unit_btn">Nieuw</string>
+    <string name="set_custom_units_title">Eigen Eenheden:</string>
+    <string name="set_budget_card_title">Budget &amp; Uitgaven</string>
+    <string name="set_budget_card_sub">Maandelijkse limiet &amp; kostenbeheersing</string>
+    <string name="set_budget_limit_label">Maandelijks Budget Waarschuwing (€)</string>
+    <string name="set_data_mgmt_card_title">Gegevensbeheer &amp; Geheugen</string>
+    <string name="set_data_mgmt_card_sub">Boncorrecties &amp; lokale opslag</string>
+    <string name="set_export_json_backup">Volledige lokale backup (JSON) maken</string>
+    <string name="set_show_learned_terms">Aangeleerde termen tonen</string>
+    <string name="set_reset_learned_knowledge">Aangeleerde artikelkennis resetten</string>
+    <string name="set_sync_card_title">Koelkast-Sync</string>
+    <string name="set_sync_card_sub">Auto-sync alleen na bevestigde apparaatkoppeling</string>
+    <string name="set_pair_device_btn">Apparaat Veilig Koppelen</string>
+    <string name="set_learned_dialog_title">Aangeleerde Termen</string>
+    <string name="set_learned_dialog_empty">Nog geen termen aangeleerd. Gecorrigeerde bon-scans verschijnen hier.</string>
+    <string name="set_edit_term_title">Term Bewerken</string>
+    <string name="set_corrected_product_name">Gecorrigeerde Productnaam</string>
+    <string name="set_reset_knowledge_title">Aangeleerde Kennis Resetten?</string>
+    <string name="set_reset_knowledge_msg">Wilt u echt alle aangeleerde bon- en productcorrecties verwijderen? Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="set_reset_btn">Resetten</string>
+    <string name="set_close_btn">Sluiten</string>
+    <string name="set_email_import_title">Digitale Bon-Import (E-mail) Koppelen</string>
+    <string name="set_email_import_sub">Automatisch digitale bonnen ophalen (REWE, PENNY, METRO, Netto)</string>
+    <string name="set_email_label">E-mailadres</string>
+    <string name="set_app_password_label">App-Wachtwoord</string>
+    <string name="set_imap_server_label">IMAP-Server</string>
+    <string name="set_fetch_now_btn">Nu Ophalen</string>
+    <string name="set_fetching">Ophalen...</string>
+    <string name="set_ble_scale_title">Bluetooth Keukenweegschaal &amp; Sensor (BLE)</string>
+    <string name="set_ble_scale_sub">Dynamische gewichtsoverdracht en vulstandmeting</string>
+    <string name="set_no_scale_connected">Geen weegschaal verbonden</string>
+    <string name="set_search_pair_scale">Weegschalen Zoeken &amp; Koppelen</string>
+    <string name="set_disconnect_scale">Verbinding Verbrijken</string>
+    <string name="set_ble_dialog_title">Beschikbare Bluetooth Weegschalen</string>
+    <string name="set_ble_searching">Zoeken naar BLE-weegschalen...</string>
+    <string name="set_ble_no_devices">Geen apparaten gevonden. Zorg dat de weegschaal aanstaat en Bluetooth actief is.</string>
+    <string name="set_legal_card_title">Juridisch &amp; Over de App</string>
+    <string name="set_legal_card_sub">Privacy, kennisgevingen &amp; disclaimer</string>
+    <string name="set_privacy_policy">Privacybeleid</string>
+    <string name="set_disclaimer_title">Disclaimer</string>
+    <string name="set_terms_of_service">Servicevoorwaarden</string>
+    <string name="set_disclaimer_understood">Begrepen</string>
+    <string name="set_beta_feedback_title">Bètatester Feedback &amp; Diagnose</string>
+    <string name="set_beta_feedback_sub">Foutrapport incl. app-logboeken snel delen</string>
+    <string name="set_share_report_btn">Rapport &amp; Logboeken Delen</string>
+    <string name="set_copy_report_btn">Diagnoserapport Kopiëren</string>
+    <string name="set_popup_always">Bij elke start</string>
+    <string name="set_popup_daily">Einmal dagelijks</string>
+    <string name="set_popup_weekly">Einmal wekelijks</string>
+    <string name="set_popup_never">Nooit</string>
+
+    <!-- 3D DESIGN STYLES -->
+    <string name="style_title_fridge_3d">3D Lichtgevende Koelkast</string>
+    <string name="style_desc_fridge_3d">Minimalistische matglazen koelkast met ijsblauwe gloed</string>
+    <string name="style_title_fresh_focus">Versheid Focus</string>
+    <string name="style_desc_fresh_focus">Dynamische versheidsindicator met radarfocus</string>
+    <string name="style_title_smart_hourglass">Slimme Zandloper</string>
+    <string name="style_desc_smart_hourglass">Futuristische zandloper voor optimale houdbaarheid</string>
+    <string name="style_title_food_tag">Voedsel Label</string>
+    <string name="style_desc_food_tag">Slimme NFC/barcode voedsel-tag</string>
+    <string name="style_title_infinity_loop">Infinity Lus</string>
+    <string name="style_desc_infinity_loop">Duurzame kringloop tegen voedselverspilling</string>
+
+    <!-- OFFERS SCREEN -->
+    <string name="offers_title">Aanbiedingen &amp; Folders</string>
+    <string name="offers_sub_zip">Postcode: %1$s • Alleen actuele weekaanbiedingen</string>
+    <string name="offers_sub_no_zip">Alleen actuele weekaanbiedingen</string>
+    <string name="offers_empty_title">Geen actuele aanbiedingen gevonden</string>
+    <string name="offers_empty_desc">Markeer producten als favoriet (⭐) in de koelkast om meldingen te ontvangen over passende deals.</string>
+    <string name="offers_btn_brochure">Folder</string>
+    <string name="offers_btn_add_list">+ Lijst</string>
+    <string name="offers_valid_until">Geldig t/m %1$s</string>
+    <string name="offers_valid_this_week">Geldig deze week</string>
+
+    <!-- FAB BOTTOM SHEET -->
+    <string name="fab_sheet_title">Toevoegen &amp; Importeren</string>
+    <string name="fab_section_single">Enkel artikel toevoegen</string>
+    <string name="fab_tile_barcode_title">Barcode / QR-code scannen</string>
+    <string name="fab_tile_barcode_desc">Snel artikelen toevoegen via EAN-barcode</string>
+    <string name="fab_tile_manual_title">Handmatig invoeren</string>
+    <string name="fab_tile_manual_desc">Naam, hoeveelheid en houdbaarheid handmatig opgeven</string>
+    <string name="fab_section_receipt">Kassabon importeren</string>
+    <string name="fab_tile_photo_title">Foto maken</string>
+    <string name="fab_tile_photo_desc">Kassabon fotograferen en herkennen met AI</string>
+    <string name="fab_tile_file_title">Bestand / Galerie</string>
+    <string name="fab_tile_file_desc">Selecteer foto of PDF-bon van apparaat</string>
+    <string name="fab_tile_email_title">E-mail Inbox</string>
+    <string name="fab_tile_email_desc">Digitale e-bons automatisch ophalen</string>
+    <string name="fab_section_offers">Deals &amp; Besparen</string>
+    <string name="fab_tile_offers_title">Aanbiedingen &amp; Folders</string>
+    <string name="fab_tile_offers_desc">Wekelijkse supermarktaanbiedingen bekijken</string>
+
+    <!-- HELP SCREEN -->
+    <string name="help_title">Help &amp; Handleiding 💡</string>
+    <string name="help_search_placeholder">Zoek onderwerp, vraag of term...</string>
+    <string name="help_tour_title">Start Interactieve Tour</string>
+    <string name="help_tour_desc">Ontdek de belangrijkste functies stap voor stap.</string>
+    <string name="help_faq_title">Handleiding &amp; Veelgestelde Vragen (FAQ)</string>
+    <string name="help_topics_count">onderwerpen</string>
+    <string name="help_no_results">Geen overeenkomende onderwerpen gevonden.</string>
+    <string name="help_cat_scan">Scannen &amp; OCR</string>
+    <string name="help_cat_pantry">Voorraad &amp; Versheid</string>
+    <string name="help_cat_recipes">Besparen &amp; Recepten</string>
+    <string name="help_cat_stats">Statistieken &amp; Smart Home</string>
+    <string name="help_cat_settings">Instellingen &amp; Beveiliging</string>
+
+    <!-- SHOPPING LIST & EXTRA UI -->
+    <string name="shop_supermarket_tour">Supermarkt Tour</string>
+    <string name="shop_checkout_title">Winkelmand Kassa</string>
+    <string name="shop_estimated_value">Geschatte Waarde</string>
+    <string name="shop_no_prices">Geen prijzen ingesteld</string>
+    <string name="shop_items_in_cart_fmt">%1$d van %2$d artikelen (%3$d%%) in kar</string>
+    <string name="shop_items_without_price_fmt">%1$d artikelen zonder prijs</string>
+    <string name="shop_smart_stock">Raakt mogelijk op (Smart Stock)</string>
+    <string name="shop_add_placeholder">Artikel toevoegen (bijv. Melk, 2x Boter)</string>
+    <string name="shop_refill_section">Bijvullen (Opgebruikt &amp; Laag):</string>
+
+    <!-- PLAN EXTRA -->
+    <string name="plan_mhd_saver_menu">Houdbaarheidsredder Menu</string>
+    <string name="plan_mhd_saver_desc">Deze %1$d artikelen moeten dringend worden gebruikt:</string>
+    <string name="plan_show_chefkoch_recipes">Toon Recepten</string>
+    <string name="plan_what_to_cook">Wat kook ik?</string>
+    <string name="plan_meal_cooked">Gekookt &amp; Afgeboekt</string>
+
+    <!-- STATS EXTRA -->
+    <string name="stat_title">Statistieken &amp; Analyse</string>
+    <string name="stat_this_month">Deze Maand</string>
+    <string name="stat_30_days">30 Dagen</string>
+    <string name="stat_this_year">Dit Jaar</string>
+    <string name="stat_pantry_value">Voorraadwaarde</string>
+    <string name="stat_utilization">Benutting</string>
+    <string name="stat_waste_loss">Afvalverlies</string>
+    <string name="stat_co2_loss">CO₂-Verlies</string>
+    <string name="stat_items">artikelen</string>
+    <string name="stat_consumed">verbruikt</string>
+    <string name="stat_thrown_away">weggegooid</string>
+    <string name="stat_co2_footprint">CO₂e Voetafdruk</string>
+    <string name="stat_sustainability_title">Duurzaamheid &amp; CO₂-Impact</string>
+    <string name="stat_consumed_label">Verbruikt voedsel:</string>
+    <string name="stat_co2_loss_label">CO₂ door afval:</string>
+
+    <!-- SETTINGS EXTRA & BADGES -->
+    <string name="set_compact">Compact</string>
+    <string name="set_standard">Standaard</string>
+    <string name="set_comfort">Comfortabel Groot</string>
+    <string name="set_img_large">Grote Afbeelding</string>
+    <string name="set_img_small">Kleine Miniatuur</string>
+    <string name="set_mhd_days_left">Dagen resterend</string>
+    <string name="set_mhd_exact_date">Exacte datum</string>
+    <string name="set_nav_3d_pill">Zwevende 3D-Pil</string>
+    <string name="set_nav_classic_bar">Klassieke Balk</string>
+    <string name="set_from_days_fmt">vanaf %1$d dagen</string>
+    <string name="set_one_day">1 Dag</string>
+    <string name="set_days_fmt">%1$d Dagen</string>
+    <string name="set_one_person">1 Persoon</string>
+    <string name="set_persons_fmt">%1$d Personen</string>
+
+    <!-- VIEW SWITCHER -->
+    <string name="view_list">Lijstweergave</string>
+    <string name="view_grid">Tegelweergave</string>
+    <string name="view_gallery">Galerijweergave</string>
+    <string name="view_carousel">Carrousel</string>
+    <string name="view_kanban">Bord (Kanban)</string>
+    <string name="view_tree">Boomweergave</string>
+    <string name="view_calendar">Kalender</string>
+    <string name="view_shelf">Plankweergave</string>
+    <string name="view_nutrition">Voedingswaarden</string>
+
+    <!-- ONBOARDING &amp; TOUR -->
+    <string name="onboarding_title_welcome">Welkom bij FoodRadar</string>
+    <string name="onboarding_title_scan">Kassabon &amp; Barcode Scan</string>
+    <string name="onboarding_title_offers">Aanbiedingen-Radar &amp; Volglijst</string>
+    <string name="onboarding_btn_skip">Overslaan</string>
+    <string name="onboarding_btn_back">Terug</string>
+    <string name="onboarding_btn_next">Volgende</string>
+
+    <!-- PLAN ADDITIONAL -->
+    <string name="plan_todays_meals">Maaltijden van Vandaag</string>
+    <string name="plan_no_meals_today">Nog geen maaltijden gepland voor vandaag.</string>
+
+    <!-- STATS ADDITIONAL -->
+    <string name="stat_favorite_loss">Favoriete Producten &amp; Verlies</string>
+    <string name="stat_loss_trend">Verliestrend t.o.v. Vorige Periode</string>
+    <string name="stat_zero_waste_praise">Uitstekend! Er is niets weggegooid in deze periode.</string>
+    <string name="stat_tip_title">Besparings- &amp; Versheidstip</string>
+
+    <!-- ALL OTHER UI STRINGS -->
+    <string name="shop_clean_up">Aangevinkte opruimen</string>
+    <string name="shop_store_all_checked">Alle aangevinkte opslaan</string>
+    <string name="shop_copy_clipboard">Kopiëren naar klembord</string>
+    <string name="shop_clean_up_short">Opruimen</string>
+    <string name="shop_bought_dialog_title">Gekocht – In voorraad opslaan?</string>
+    <string name="shop_select_location">Kies opslaglocatie:</string>
+    <string name="shop_store_in_pantry">In voorraad opslaan</string>
+    <string name="shop_just_check">Alleen afvinken</string>
+    <string name="shop_edit_item_title">Artikel bewerken: %1$s</string>
+    <string name="shop_note_label">Notitie (bijv. \'alleen bio\')</string>
+    <string name="shop_estimated_price_label">Geschatte prijs</string>
+    <string name="shop_urgency_label">Dringendheid:</string>
+    <string name="shop_urgency_high">Dringend</string>
+    <string name="shop_urgency_normal">Normaal</string>
+    <string name="shop_urgency_stock">Voorraad</string>
+    <string name="shop_quick_input_title">Snelle Invoer (Meerdere Artikelen)</string>
+    <string name="shop_quick_input_placeholder">bijv. Melk, Boter, 6 Eieren, 2x Sap, 500g Gehakt</string>
+    <string name="shop_add_all">Alles toevoegen</string>
+    <string name="plan_auto_shopping_note">Automatisch op de boodschappenlijst geplaatst</string>
+    <string name="plan_btn_plan">Plannen</string>
+    <string name="fridge_fresh_count">Vers: %1$d</string>
+    <string name="fridge_due_soon_count">Binnenkort verlopen: %1$d</string>
+    <string name="fridge_expired_count">Verlopen: %1$d</string>
+    <string name="fridge_sort_expiry_first">Houdbaarheid eerst</string>
+    <string name="fridge_recall_title">Productterugroepactie</string>
+    <string name="fridge_open">Openen</string>
+    <string name="prospekt_search_article">Artikel zoeken</string>
+    <string name="prospekt_add_to_list">+ Lijst</string>
+    <string name="scan_brochure">Folder scannen</string>
+    <string name="offer_image_label">Aanbiedingsafbeelding</string>
+    <string name="offer_validity_label">Geldig: %1$s</string>
+    <string name="open_in_browser">Openen in browser</string>
+    <string name="set_inventory_design_sec">Voorraadkaarten &amp; Design</string>
+    <string name="preset_glass_tacho">Glassmorphism &amp; Tachometer</string>
+    <string name="card_style_label">Kaartstijl</string>
+    <string name="expiry_indicator_label">Verval-indicator</string>
+    <string name="grouping_mode_label">Groepering</string>
+    <string name="stack_identical_items">Identieke artikelen stapelen</string>
+    <string name="show_card_quick_actions">Snelle acties op kaarten</string>
+    <string name="import_progress_prep">Foto voorbereiden…</string>
+    <string name="import_progress_ocr">Tekst herkennen (OCR)…</string>
+    <string name="import_progress_mapping">Artikelen en prijzen toewijzen…</string>
+    <string name="import_progress_loading_images">Productafbeeldingen en gegevens laden…</string>
+    <string name="spar_radar_title">Bespaar-Radar</string>
+    <string name="spar_radar_subtitle">Prijsontwikkeling &amp; goedkoopste markten</string>
+    <string name="spar_radar_price_trends">Prijsontwikkeling</string>
+    <string name="spar_radar_cheapest_market">Goedkoopste Markt</string>
+    <string name="spar_radar_price_increase">Prijsstijgingen</string>
+    <string name="spar_radar_price_decrease">Prijsdalingen</string>
+    <string name="spar_radar_empty">Na ten minste 2 kassabonnen zie je hier prijsvergelijkingen</string>
+    <string name="spar_radar_desc">Bespaar-Radar Overzicht</string>
+    <string name="rescue_plan_title">3-Daags Reddingsplan</string>
+    <string name="rescue_plan_subtitle">No-waste koken voor bijna verlopen producten</string>
+    <string name="rescue_plan_empty">Geen bijna verlopen artikelen in voorraad – alles vers!</string>
+    <string name="rescue_plan_day">Dag %1$d: %2$s</string>
+    <string name="rescue_plan_search_recipe">Recept Zoeken</string>
+    <string name="rescue_plan_add_missing">Ontbrekende kopen</string>
+    <string name="rescue_plan_desc">Reddingsplan Overzicht</string>
+    <string name="widget_title">FoodRadar – Vandaag Opmaken</string>
+    <string name="widget_empty">Geen naderende voorraad</string>
+    <string name="widget_scan_btn">Bon Scannen</string>
+    <string name="widget_desc">Toont je meest urgente artikelen</string>
+    <string name="freeze_action">Invriezen</string>
+    <string name="freeze_drawer_title">Vrieslade selecteren</string>
+    <string name="freeze_drawer_num">Lade %1$d</string>
+    <string name="freeze_drawer_unassigned">Niet toegewezen</string>
+    <string name="freeze_success_msg">%1$s ingevroren in lade %2$d</string>
+    <string name="freeze_undo">ONGEDAAN MAKEN</string>
+    <string name="freeze_desc">Artikel invriezen</string>
+    <string name="backup_section_title">Back-up &amp; Apparaatoverdracht</string>
+    <string name="backup_auto_toggle">Wekelijkse automatische back-up</string>
+    <string name="backup_last_time">Laatste back-up: %1$s</string>
+    <string name="backup_never">Nooit</string>
+    <string name="backup_export_btn">Back-up exporteren</string>
+    <string name="backup_restore_btn">Back-up herstellen</string>
+    <string name="backup_success">Back-up succesvol gemaakt!</string>
+    <string name="backup_restore_success">Back-up succesvol hersteld!</string>
+    <string name="backup_error">Fout tijdens back-up</string>
+    <string name="backup_restore_error">Fout bij herstellen van back-up</string>
+    <string name="backup_desc">Back-upopties</string>
+    <string name="scan_log_title">Bon Scan Logboek</string>
+    <string name="scan_log_all">Alle</string>
+    <string name="scan_log_errors">Fouten &amp; Waarschuwingen</string>
+    <string name="scan_log_parser">Parser</string>
+    <string name="scan_log_copy">Kopiëren</string>
+    <string name="scan_log_share">Delen</string>
+    <string name="scan_log_clear">Wissen</string>
+    <string name="scan_log_copied">Logboek gekopieerd naar klembord</string>
+    <string name="scan_log_desc">Logboek openen</string>
+    <string name="scan_log_send_dev">Verzenden naar Ontwikkelaar</string>
+    <string name="scan_log_privacy_hint">Gevoelige betaal- en adresgegevens worden automatisch verborgen. Je controleert de e-mail zelf voor verzending.</string>
+</resources>

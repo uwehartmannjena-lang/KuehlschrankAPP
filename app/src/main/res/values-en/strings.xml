@@ -1,0 +1,460 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FIX: Alle UI-Texte in SettingsScreen.kt vollständig auf stringResource in 9 Sprachen umgestellt. -->
+    <string name="app_name">FoodRadar</string>
+    <string name="app_subtitle">Pantry &amp; Freshness Tracker</string>
+    <string name="vorrat">Pantry</string>
+    <string name="einkauf">Shopping</string>
+    <string name="einkaufsliste">Shopping List</string>
+    <string name="plan">Plan</string>
+    <string name="statistik">Statistics</string>
+    <string name="einstellungen">Settings</string>
+    <string name="sprache_titel">Language</string>
+    <string name="sprache_untertitel">Adjust app language instantly</string>
+    <string name="system_default">System default</string>
+    <string name="lang_de">🇩🇪 Deutsch</string>
+    <string name="lang_en">🇬🇧 English</string>
+    <string name="lang_es">🇪🇸 Español</string>
+    <string name="lang_pt">🇵🇹 Português</string>
+    <string name="lang_fr">🇫🇷 Français</string>
+    <string name="lang_it">🇮🇹 Italiano</string>
+    <string name="lang_nl">🇳🇱 Nederlands</string>
+    <string name="lang_pl">🇵🇱 Polski</string>
+    <string name="lang_tr">🇹🇷 Türkçe</string>
+    <string name="hinzufuegen">Add</string>
+    <string name="bearbeiten">Edit</string>
+    <string name="speichern">Save</string>
+    <string name="abbrechen">Cancel</string>
+    <string name="loeschen">Delete</string>
+    <string name="name_label">Product Name</string>
+    <string name="menge_label">Quantity</string>
+    <string name="haltbarkeit_label">Shelf life (days)</string>
+    <string name="kategorie_label">Category</string>
+    <string name="lagerort_label">Location</string>
+    <string name="preis_label">Price (€)</string>
+    <string name="bio_label">Organic</string>
+    <string name="kuehlschrank">Fridge</string>
+    <string name="gefrierfach">Freezer</string>
+    <string name="vorratskammer">Pantry</string>
+    <string name="suche_placeholder">Search (e.g. Cheese, Veggies)</string>
+    <string name="kaese">Cheese</string>
+    <string name="gemuese">Vegetables</string>
+    <string name="oel">Oil</string>
+    <string name="apfel">Apple</string>
+    <string name="saft">Juice</string>
+    <string name="shortcut_scan_short">Scan receipt</string>
+    <string name="shortcut_scan_long">Scan and import receipt</string>
+    <string name="shortcut_shopping_short">Shopping list</string>
+    <string name="shortcut_shopping_long">Open shopping list</string>
+    <string name="mhd_warnung_titel">Expiry Warning</string>
+    <string name="mhd_abgelaufen">Expired</string>
+    <string name="mhd_bald_abgelaufen">Expiring soon</string>
+    <string name="mhd_tage_uebrig">in %1$d days</string>
+    <string name="zurueck">Back</string>
+    <string name="hilfe">Help</string>
+    <string name="fav_icon_titel">Favorite Icon</string>
+    <string name="fav_icon_untertitel">Select icon for preferred items</string>
+    <string name="design_studio_titel">Appearance &amp; UI Studio</string>
+    <string name="design_studio_sub">Customize colors, cards, fonts and backgrounds live</string>
+    <string name="verbraucht">Consumed</string>
+    <string name="muell">Wasted</string>
+    <string name="gespart">Saved</string>
+    <string name="filter_alle">All</string>
+    <string name="filter_3_tage">&lt; 3 Days</string>
+    <string name="filter_7_tage">&lt; 7 Days</string>
+    <string name="leere_liste">No products available</string>
+
+    <!-- UNITS -->
+    <string name="unit_stk">pcs.</string>
+    <string name="unit_packung">Pack</string>
+    <string name="unit_kiste">Crate</string>
+    <string name="unit_sack">Bag</string>
+    <string name="unit_flasche">Bottle</string>
+    <string name="unit_g">g</string>
+    <string name="unit_kg">kg</string>
+    <string name="unit_ml">ml</string>
+    <string name="unit_l">L</string>
+
+    <!-- CATEGORIES -->
+    <string name="cat_alle">All Categories</string>
+    <string name="cat_milch">Dairy</string>
+    <string name="cat_fleisch">Meat &amp; Sausage</string>
+    <string name="cat_obst">Fruits &amp; Veggies</string>
+    <string name="cat_getraenke">Beverages</string>
+    <string name="cat_backwaren">Bakery</string>
+    <string name="cat_tiefkuehlschrank">Frozen Food</string>
+    <string name="cat_konserven">Canned &amp; Sauces</string>
+    <string name="cat_snack">Snacks &amp; Sweets</string>
+    <string name="cat_sonstiges">Other</string>
+
+    <!-- STORAGE LOCATIONS -->
+    <string name="loc_alle">All Locations</string>
+
+    <!-- PLAN SCREEN -->
+    <string name="plan_woche">Week</string>
+    <string name="plan_heute">Today</string>
+    <string name="plan_rezepte">Recipes</string>
+    <string name="plan_reste">Leftovers &amp; Saver</string>
+    <string name="plan_saison">Seasonal Calendar</string>
+    <string name="plan_gekocht">Cooked!</string>
+    <string name="plan_rezept">Recipe</string>
+    <string name="plan_morgen">Tomorrow</string>
+    <string name="meal_breakfast">Breakfast</string>
+    <string name="meal_lunch">Lunch</string>
+    <string name="meal_dinner">Dinner</string>
+    <string name="meal_snack">Snack</string>
+    <string name="plan_meal_dialog_title">Plan Meal</string>
+
+    <!-- STATISTIK SCREEN -->
+    <string name="stat_uebersicht">Overview &amp; Values</string>
+    <string name="stat_gesamt_wert">Total Pantry Value</string>
+    <string name="stat_nachhaltigkeit">Sustainability Score</string>
+    <string name="stat_artikel_gesamt">Total Items</string>
+    <string name="stat_quote">Consumption &amp; Ratio</string>
+
+    <!-- EINKAUFSLISTE SCREEN -->
+    <string name="shop_teilen">Share List</string>
+    <string name="shop_kopieren">Copy to Clipboard</string>
+    <string name="shop_einraeumen">Move to Pantry</string>
+    <string name="shop_bereinigen">Remove Checked</string>
+    <string name="shop_leere_hinweis">Shopping list is empty</string>
+
+    <!-- BUTTONS & FILTERS -->
+    <string name="btn_hinzufuegen">+ Add Item</string>
+    <string name="btn_scan">Scan Receipt</string>
+    <string name="btn_barcode">Scan Barcode</string>
+    <string name="btn_sortierung">Sort</string>
+    <string name="btn_filter">Filter</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_mhd">Expiry Date</string>
+    <string name="sort_preis">Price</string>
+    <string name="sort_kategorie">Category</string>
+
+    <!-- SETTINGS SCREEN STRINGS -->
+    <string name="set_appearance_studio_title">Appearance &amp; UI Studio</string>
+    <string name="set_appearance_studio_sub">Customize colors, cards, fonts and backgrounds live</string>
+    <string name="set_bg_lighting_sec">1. Background &amp; Lighting</string>
+    <string name="set_custom_bg_btn">Select custom background image from gallery</string>
+    <string name="set_bg_blur_title">Background Blur</string>
+    <string name="set_bg_dim_title">Background Dimming</string>
+    <string name="set_auto_warm_title">Automatic Warm Light (Evening)</string>
+    <string name="set_auto_warm_sub">Warmer light in the evening for eye protection</string>
+    <string name="set_colors_accents_sec">2. Colors &amp; Accents</string>
+    <string name="set_select_accent_color">Select accent color:</string>
+    <string name="set_customize_loc_colors">Customize storage location colors:</string>
+    <string name="set_cards_glass_sec">3. Cards, Glass &amp; Icons</string>
+    <string name="set_card_opacity_title">Card Opacity (Transparency)</string>
+    <string name="set_corner_radius_title">Corner Radius</string>
+    <string name="set_logo_variant_title">3D Icon &amp; Logo Variant:</string>
+    <string name="set_font_size_sec">4. Font, Size &amp; Readability</string>
+    <string name="set_font_scale_title">Font Scale</string>
+    <string name="set_high_contrast_title">High Contrast Font</string>
+    <string name="set_high_contrast_sub">Bold text for maximum readability</string>
+    <string name="set_product_img_mode">Product Image Mode:</string>
+    <string name="set_mhd_display_fmt">Expiry Display Format:</string>
+    <string name="set_nav_motion_sec">5. Navigation &amp; Motion</string>
+    <string name="set_list_anim_title">List Animations</string>
+    <string name="set_list_anim_sub">Smooth fade and motion effects</string>
+    <string name="set_haptic_title">Haptic Feedback</string>
+    <string name="set_haptic_sub">Gentle vibration on button press</string>
+    <string name="set_save_share_design">Save &amp; Share Design</string>
+    <string name="set_copy_design">Copy Design</string>
+    <string name="set_paste_design">Paste Design</string>
+    <string name="set_restore_default">Restore Default</string>
+    <string name="set_pantry_shelf_life_card">Pantry &amp; Shelf Life</string>
+    <string name="set_pantry_shelf_life_sub">Expiry warnings &amp; consumption times</string>
+    <string name="set_mhd_warning_title">Expiry Warning</string>
+    <string name="set_household_size_title">Household Size</string>
+    <string name="set_shelf_life_after_opening">Shelf life after opening</string>
+    <string name="set_automation_ai_card">Automation &amp; AI Assistant</string>
+    <string name="set_automation_ai_sub">Smart receipt recognition &amp; list management</string>
+    <string name="set_auto_cat_title">Auto-Categorization</string>
+    <string name="set_auto_cat_sub">Automatically determine categories when scanning receipts</string>
+    <string name="set_offline_ai_title">Force Offline AI</string>
+    <string name="set_offline_ai_sub">Execute AI locally on device (no cloud requests)</string>
+    <string name="set_auto_clean_shop_title">Auto-clean shopping list</string>
+    <string name="set_auto_clean_shop_sub">Instantly remove checked items after moving to pantry</string>
+    <string name="set_offer_popup_freq">Offer Popup Frequency:</string>
+    <string name="set_units_card_title">Packaging Units</string>
+    <string name="set_units_card_sub">Default &amp; custom quantity units for items</string>
+    <string name="set_units_card_desc">Default units are pre-stored. You can add custom units here.</string>
+    <string name="set_new_unit_label">New unit (e.g. Bag)</string>
+    <string name="set_new_unit_btn">New</string>
+    <string name="set_custom_units_title">Custom Units:</string>
+    <string name="set_budget_card_title">Budget &amp; Expenses</string>
+    <string name="set_budget_card_sub">Monthly limit &amp; cost control</string>
+    <string name="set_budget_limit_label">Monthly Budget Warning (€)</string>
+    <string name="set_data_mgmt_card_title">Data Management &amp; Learned Memory</string>
+    <string name="set_data_mgmt_card_sub">Receipt corrections &amp; local storage</string>
+    <string name="set_export_json_backup">Create full local backup (JSON)</string>
+    <string name="set_show_learned_terms">Show learned terms</string>
+    <string name="set_reset_learned_knowledge">Reset learned item knowledge</string>
+    <string name="set_sync_card_title">Fridge Sync</string>
+    <string name="set_sync_card_sub">Auto-sync only after confirmed device pairing</string>
+    <string name="set_pair_device_btn">Safely Pair Device</string>
+    <string name="set_learned_dialog_title">Learned Terms</string>
+    <string name="set_learned_dialog_empty">No terms learned yet. Corrected terms from receipt scans appear here.</string>
+    <string name="set_edit_term_title">Edit Term</string>
+    <string name="set_corrected_product_name">Corrected Product Name</string>
+    <string name="set_reset_knowledge_title">Reset Learned Knowledge?</string>
+    <string name="set_reset_knowledge_msg">Do you really want to delete all learned receipt and product corrections? This cannot be undone.</string>
+    <string name="set_reset_btn">Reset</string>
+    <string name="set_close_btn">Close</string>
+    <string name="set_email_import_title">Link Digital Receipt Import (Email)</string>
+    <string name="set_email_import_sub">Automatic fetching of digital receipts (REWE, PENNY, METRO, Netto)</string>
+    <string name="set_email_label">Email Address</string>
+    <string name="set_app_password_label">App Password</string>
+    <string name="set_imap_server_label">IMAP Server</string>
+    <string name="set_fetch_now_btn">Fetch Now</string>
+    <string name="set_fetching">Fetching...</string>
+    <string name="set_ble_scale_title">Bluetooth Kitchen Scale &amp; Sensor (BLE)</string>
+    <string name="set_ble_scale_sub">Dynamic weight transfer and fill level measurement</string>
+    <string name="set_no_scale_connected">No scale connected</string>
+    <string name="set_search_pair_scale">Search &amp; Pair Scales</string>
+    <string name="set_disconnect_scale">Disconnect</string>
+    <string name="set_ble_dialog_title">Available Bluetooth Scales</string>
+    <string name="set_ble_searching">Searching for BLE scales...</string>
+    <string name="set_ble_no_devices">No devices found. Please ensure the scale is turned on and Bluetooth is active.</string>
+    <string name="set_legal_card_title">Legal &amp; About App</string>
+    <string name="set_legal_card_sub">Privacy, notices &amp; disclaimer</string>
+    <string name="set_privacy_policy">Privacy Policy</string>
+    <string name="set_disclaimer_title">Disclaimer</string>
+    <string name="set_terms_of_service">Terms of Service</string>
+    <string name="set_disclaimer_understood">Understood</string>
+    <string name="set_beta_feedback_title">Beta Tester Feedback &amp; Diagnostics</string>
+    <string name="set_beta_feedback_sub">Share crash report including app logs quickly</string>
+    <string name="set_share_report_btn">Share Report &amp; Logs</string>
+    <string name="set_copy_report_btn">Copy Diagnostic Report</string>
+    <string name="set_popup_always">On every launch</string>
+    <string name="set_popup_daily">Once daily</string>
+    <string name="set_popup_weekly">Once weekly</string>
+    <string name="set_popup_never">Never</string>
+
+    <!-- 3D DESIGN STYLES -->
+    <string name="style_title_fridge_3d">3D Glowing Refrigerator</string>
+    <string name="style_desc_fridge_3d">Minimalist frosted glass fridge with ice-blue glow</string>
+    <string name="style_title_fresh_focus">Freshness Focus</string>
+    <string name="style_desc_fresh_focus">Dynamic freshness indicator with radar focus</string>
+    <string name="style_title_smart_hourglass">Smart Hourglass</string>
+    <string name="style_desc_smart_hourglass">Futuristic hourglass for optimal shelf life</string>
+    <string name="style_title_food_tag">Food Tag</string>
+    <string name="style_desc_food_tag">Smart NFC/Barcode food tag</string>
+    <string name="style_title_infinity_loop">Infinity Loop</string>
+    <string name="style_desc_infinity_loop">Sustainable loop against food waste</string>
+
+    <!-- OFFERS SCREEN -->
+    <string name="offers_title">Offer Radar &amp; Brochures</string>
+    <string name="offers_sub_zip">ZIP: %1$s • Current weekly offers only</string>
+    <string name="offers_sub_no_zip">Current weekly offers only</string>
+    <string name="offers_empty_title">No current offers found</string>
+    <string name="offers_empty_desc">Mark items as favorites (⭐) in the fridge to get notified about matching deals.</string>
+    <string name="offers_btn_brochure">Brochure</string>
+    <string name="offers_btn_add_list">+ List</string>
+    <string name="offers_valid_until">Valid until %1$s</string>
+    <string name="offers_valid_this_week">Valid this week</string>
+
+    <!-- FAB BOTTOM SHEET -->
+    <string name="fab_sheet_title">Add &amp; Import</string>
+    <string name="fab_section_single">Add single item</string>
+    <string name="fab_tile_barcode_title">Scan Barcode / QR Code</string>
+    <string name="fab_tile_barcode_desc">Quickly add items via EAN barcode</string>
+    <string name="fab_tile_manual_title">Manual Entry</string>
+    <string name="fab_tile_manual_desc">Set name, quantity and shelf life manually</string>
+    <string name="fab_section_receipt">Import Receipt</string>
+    <string name="fab_tile_photo_title">Take Photo</string>
+    <string name="fab_tile_photo_desc">Photograph receipt and recognize with AI</string>
+    <string name="fab_tile_file_title">File / Gallery</string>
+    <string name="fab_tile_file_desc">Select photo or PDF receipt from device</string>
+    <string name="fab_tile_email_title">Email Inbox</string>
+    <string name="fab_tile_email_desc">Fetch digital e-receipts automatically</string>
+    <string name="fab_section_offers">Deals &amp; Savings</string>
+    <string name="fab_tile_offers_title">Offer Radar &amp; Brochures</string>
+    <string name="fab_tile_offers_desc">Browse weekly supermarket deals</string>
+
+    <!-- HELP SCREEN -->
+    <string name="help_title">Help &amp; Manual 💡</string>
+    <string name="help_search_placeholder">Search topic, question or term...</string>
+    <string name="help_tour_title">Start Interactive Tour</string>
+    <string name="help_tour_desc">Explore key features step by step.</string>
+    <string name="help_faq_title">Manual &amp; Frequently Asked Questions (FAQ)</string>
+    <string name="help_topics_count">topics</string>
+    <string name="help_no_results">No matching topics found.</string>
+    <string name="help_cat_scan">Scanning &amp; OCR</string>
+    <string name="help_cat_pantry">Pantry &amp; Freshness</string>
+    <string name="help_cat_recipes">Savings &amp; Recipes</string>
+    <string name="help_cat_stats">Stats &amp; Smart Home</string>
+    <string name="help_cat_settings">Settings &amp; Security</string>
+
+    <!-- SHOPPING LIST & EXTRA UI -->
+    <string name="shop_supermarket_tour">Supermarket Tour</string>
+    <string name="shop_checkout_title">Shopping Checkout</string>
+    <string name="shop_estimated_value">Estimated Total</string>
+    <string name="shop_no_prices">No prices set</string>
+    <string name="shop_items_in_cart_fmt">%1$d of %2$d items (%3$d%%) in cart</string>
+    <string name="shop_items_without_price_fmt">%1$d items without price</string>
+    <string name="shop_smart_stock">Might run out (Smart Stock)</string>
+    <string name="shop_add_placeholder">Add item (e.g. Milk, 2x Butter)</string>
+    <string name="shop_refill_section">Refill (Used &amp; Low):</string>
+
+    <!-- PLAN EXTRA -->
+    <string name="plan_mhd_saver_menu">Expiry Saver Menu</string>
+    <string name="plan_mhd_saver_desc">These %1$d items urgently need to be used:</string>
+    <string name="plan_show_chefkoch_recipes">Show Recipes</string>
+    <string name="plan_what_to_cook">What to cook?</string>
+    <string name="plan_meal_cooked">Cooked &amp; Deducted</string>
+
+    <!-- STATS EXTRA -->
+    <string name="stat_title">Statistics &amp; Analysis</string>
+    <string name="stat_this_month">This Month</string>
+    <string name="stat_30_days">30 Days</string>
+    <string name="stat_this_year">This Year</string>
+    <string name="stat_pantry_value">Pantry Value</string>
+    <string name="stat_utilization">Utilization</string>
+    <string name="stat_waste_loss">Waste Loss</string>
+    <string name="stat_co2_loss">CO₂ Loss</string>
+    <string name="stat_items">items</string>
+    <string name="stat_consumed">consumed</string>
+    <string name="stat_thrown_away">thrown away</string>
+    <string name="stat_co2_footprint">CO₂e Footprint</string>
+    <string name="stat_sustainability_title">Sustainability &amp; CO₂ Impact</string>
+    <string name="stat_consumed_label">Consumed food:</string>
+    <string name="stat_co2_loss_label">CO₂ from waste:</string>
+
+    <!-- SETTINGS EXTRA & BADGES -->
+    <string name="set_compact">Compact</string>
+    <string name="set_standard">Standard</string>
+    <string name="set_comfort">Comfortable Large</string>
+    <string name="set_img_large">Large Image</string>
+    <string name="set_img_small">Small Thumbnail</string>
+    <string name="set_mhd_days_left">Days remaining</string>
+    <string name="set_mhd_exact_date">Exact date</string>
+    <string name="set_nav_3d_pill">Floating 3D Pill</string>
+    <string name="set_nav_classic_bar">Classic Bar</string>
+    <string name="set_from_days_fmt">from %1$d days</string>
+    <string name="set_one_day">1 Day</string>
+    <string name="set_days_fmt">%1$d Days</string>
+    <string name="set_one_person">1 Person</string>
+    <string name="set_persons_fmt">%1$d People</string>
+
+    <!-- VIEW SWITCHER -->
+    <string name="view_list">List view</string>
+    <string name="view_grid">Grid view</string>
+    <string name="view_gallery">Gallery view</string>
+    <string name="view_carousel">Carousel</string>
+    <string name="view_kanban">Board (Kanban)</string>
+    <string name="view_tree">Tree view</string>
+    <string name="view_calendar">Calendar</string>
+    <string name="view_shelf">Shelf view</string>
+    <string name="view_nutrition">Nutrition values</string>
+
+    <!-- ONBOARDING &amp; TOUR -->
+    <string name="onboarding_title_welcome">Welcome to FoodRadar</string>
+    <string name="onboarding_title_scan">Receipt &amp; Barcode Scan</string>
+    <string name="onboarding_title_offers">Offer Radar &amp; Watchlist</string>
+    <string name="onboarding_btn_skip">Skip</string>
+    <string name="onboarding_btn_back">Back</string>
+    <string name="onboarding_btn_next">Next</string>
+
+    <!-- PLAN ADDITIONAL -->
+    <string name="plan_todays_meals">Today\'s Meals</string>
+    <string name="plan_no_meals_today">No meals planned for today yet.</string>
+
+    <!-- STATS ADDITIONAL -->
+    <string name="stat_favorite_loss">Favorite Items &amp; Loss</string>
+    <string name="stat_loss_trend">Loss Trend vs Previous Period</string>
+    <string name="stat_zero_waste_praise">Excellent! Nothing was thrown away during this period.</string>
+    <string name="stat_tip_title">Savings &amp; Freshness Tip</string>
+
+    <!-- ALL OTHER UI STRINGS -->
+    <string name="shop_clean_up">Clean up checked</string>
+    <string name="shop_store_all_checked">Store all checked items</string>
+    <string name="shop_copy_clipboard">Copy to clipboard</string>
+    <string name="shop_clean_up_short">Clean up</string>
+    <string name="shop_bought_dialog_title">Bought – Move to pantry stock?</string>
+    <string name="shop_select_location">Select storage location:</string>
+    <string name="shop_store_in_pantry">Move to pantry stock</string>
+    <string name="shop_just_check">Just check off</string>
+    <string name="shop_edit_item_title">Edit item: %1$s</string>
+    <string name="shop_note_label">Note (e.g. \'organic only\')</string>
+    <string name="shop_estimated_price_label">Estimated price</string>
+    <string name="shop_urgency_label">Urgency:</string>
+    <string name="shop_urgency_high">Urgent</string>
+    <string name="shop_urgency_normal">Normal</string>
+    <string name="shop_urgency_stock">Stock</string>
+    <string name="shop_quick_input_title">Quick Input (Multiple Items)</string>
+    <string name="shop_quick_input_placeholder">e.g. Milk, Butter, 6 Eggs, 2x Juice, 500g Meat</string>
+    <string name="shop_add_all">Add all</string>
+    <string name="plan_auto_shopping_note">Automatically added to shopping list</string>
+    <string name="plan_btn_plan">Plan</string>
+    <string name="fridge_fresh_count">Fresh: %1$d</string>
+    <string name="fridge_due_soon_count">Due soon: %1$d</string>
+    <string name="fridge_expired_count">Expired: %1$d</string>
+    <string name="fridge_sort_expiry_first">Expiry first</string>
+    <string name="fridge_recall_title">Product Recall</string>
+    <string name="fridge_open">Open</string>
+    <string name="prospekt_search_article">Search item</string>
+    <string name="prospekt_add_to_list">+ List</string>
+    <string name="scan_brochure">Scan brochure</string>
+    <string name="offer_image_label">Offer image</string>
+    <string name="offer_validity_label">Valid: %1$s</string>
+    <string name="open_in_browser">Open in browser</string>
+    <string name="set_inventory_design_sec">Inventory Cards &amp; Design</string>
+    <string name="preset_glass_tacho">Glassmorphism &amp; Tachometer</string>
+    <string name="card_style_label">Card style</string>
+    <string name="expiry_indicator_label">Expiry indicator</string>
+    <string name="grouping_mode_label">Grouping</string>
+    <string name="stack_identical_items">Stack identical items</string>
+    <string name="show_card_quick_actions">Quick actions on cards</string>
+    <string name="import_progress_prep">Preparing photo…</string>
+    <string name="import_progress_ocr">Recognizing text (OCR)…</string>
+    <string name="import_progress_mapping">Mapping items &amp; prices…</string>
+    <string name="import_progress_loading_images">Loading product images &amp; data…</string>
+    <string name="spar_radar_title">Savings Radar</string>
+    <string name="spar_radar_subtitle">Price trends &amp; cheapest markets</string>
+    <string name="spar_radar_price_trends">Price Trends</string>
+    <string name="spar_radar_cheapest_market">Cheapest Market</string>
+    <string name="spar_radar_price_increase">Price Increases</string>
+    <string name="spar_radar_price_decrease">Price Decreases</string>
+    <string name="spar_radar_empty">After at least 2 receipts, you will see price comparisons here</string>
+    <string name="spar_radar_desc">Savings Radar Overview</string>
+    <string name="rescue_plan_title">3-Day Expiry Rescue Plan</string>
+    <string name="rescue_plan_subtitle">Zero-waste cooking for items expiring soon</string>
+    <string name="rescue_plan_empty">No items expiring soon in inventory – all fresh!</string>
+    <string name="rescue_plan_day">Day %1$d: %2$s</string>
+    <string name="rescue_plan_search_recipe">Search Recipe</string>
+    <string name="rescue_plan_add_missing">Shop Missing</string>
+    <string name="rescue_plan_desc">Rescue Plan Overview</string>
+    <string name="widget_title">FoodRadar – Use Today</string>
+    <string name="widget_empty">No upcoming inventory</string>
+    <string name="widget_scan_btn">Scan Receipt</string>
+    <string name="widget_desc">Shows your most urgent expiry items</string>
+    <string name="freeze_action">Freeze</string>
+    <string name="freeze_drawer_title">Select Freezer Drawer</string>
+    <string name="freeze_drawer_num">Drawer %1$d</string>
+    <string name="freeze_drawer_unassigned">Unassigned</string>
+    <string name="freeze_success_msg">%1$s frozen in drawer %2$d</string>
+    <string name="freeze_undo">UNDO</string>
+    <string name="freeze_desc">Freeze item</string>
+    <string name="backup_section_title">Backup &amp; Device Transfer</string>
+    <string name="backup_auto_toggle">Weekly Auto-Backup</string>
+    <string name="backup_last_time">Last backup: %1$s</string>
+    <string name="backup_never">Never</string>
+    <string name="backup_export_btn">Export Backup</string>
+    <string name="backup_restore_btn">Restore Backup</string>
+    <string name="backup_success">Backup successfully created!</string>
+    <string name="backup_restore_success">Backup successfully restored!</string>
+    <string name="backup_error">Error during backup</string>
+    <string name="backup_restore_error">Error restoring backup</string>
+    <string name="backup_desc">Backup options</string>
+    <string name="scan_log_title">Receipt Scan Log</string>
+    <string name="scan_log_all">All</string>
+    <string name="scan_log_errors">Errors &amp; Warnings</string>
+    <string name="scan_log_parser">Parser</string>
+    <string name="scan_log_copy">Copy</string>
+    <string name="scan_log_share">Share</string>
+    <string name="scan_log_clear">Clear</string>
+    <string name="scan_log_copied">Log copied to clipboard</string>
+    <string name="scan_log_desc">Open scan log</string>
+    <string name="scan_log_send_dev">Send to Developer</string>
+    <string name="scan_log_privacy_hint">Sensitive payment and address data are automatically redacted. You review the email before sending.</string>
+</resources>

@@ -1,0 +1,460 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FIX: Alle UI-Texte in SettingsScreen.kt vollständig auf stringResource in 9 Sprachen umgestellt. -->
+    <string name="app_name">FoodRadar</string>
+    <string name="app_subtitle">Kiler &amp; Tazelik Takipçisi</string>
+    <string name="vorrat">Stok</string>
+    <string name="einkauf">Alışveriş</string>
+    <string name="einkaufsliste">Alışveriş listesi</string>
+    <string name="plan">Plan</string>
+    <string name="statistik">İstatistikler</string>
+    <string name="einstellungen">Ayarlar</string>
+    <string name="sprache_titel">Dil / Language</string>
+    <string name="sprache_untertitel">Uygulama dilini anında değiştirin</string>
+    <string name="system_default">Sistem varsayılanı</string>
+    <string name="lang_de">🇩🇪 Deutsch</string>
+    <string name="lang_en">🇬🇧 English</string>
+    <string name="lang_es">🇪🇸 Español</string>
+    <string name="lang_pt">🇵🇹 Português</string>
+    <string name="lang_fr">🇫🇷 Français</string>
+    <string name="lang_it">🇮🇹 Italiano</string>
+    <string name="lang_nl">🇳🇱 Nederlands</string>
+    <string name="lang_pl">🇵🇱 Polski</string>
+    <string name="lang_tr">🇹🇷 Türkçe</string>
+    <string name="hinzufuegen">Ekle</string>
+    <string name="bearbeiten">Düzenle</string>
+    <string name="speichern">Kaydet</string>
+    <string name="abbrechen">İptal</string>
+    <string name="loeschen">Sil</string>
+    <string name="name_label">Ürün Adı</string>
+    <string name="menge_label">Miktar</string>
+    <string name="haltbarkeit_label">Raf ömrü (gün)</string>
+    <string name="kategorie_label">Kategori</string>
+    <string name="lagerort_label">Depolama yeri</string>
+    <string name="preis_label">Fiyat (€)</string>
+    <string name="bio_label">Organik Kalite</string>
+    <string name="kuehlschrank">Buzdolabı</string>
+    <string name="gefrierfach">Dondurucu</string>
+    <string name="vorratskammer">Kiler</string>
+    <string name="suche_placeholder">Ara (ör. Peynir, Sebze)</string>
+    <string name="kaese">Peynir</string>
+    <string name="gemuese">Sebze</string>
+    <string name="oel">Yağ</string>
+    <string name="apfel">Elma</string>
+    <string name="saft">Meyve Suyu</string>
+    <string name="shortcut_scan_short">Fişi tara</string>
+    <string name="shortcut_scan_long">Fişi tara ve içe aktar</string>
+    <string name="shortcut_shopping_short">Alışveriş listesi</string>
+    <string name="shortcut_shopping_long">Alışveriş listesini aç</string>
+    <string name="mhd_warnung_titel">Son Kullanma Tarihi Uyarısı</string>
+    <string name="mhd_abgelaufen">Süresi doldu</string>
+    <string name="mhd_bald_abgelaufen">Yakında doluyor</string>
+    <string name="mhd_tage_uebrig">%1$d gün içinde</string>
+    <string name="zurueck">Geri</string>
+    <string name="hilfe">Yardım</string>
+    <string name="fav_icon_titel">Favori Simgesi</string>
+    <string name="fav_icon_untertitel">Tercih edilen ürünler için simge seçin</string>
+    <string name="design_studio_titel">Görünüm &amp; Arayüz Stüdyosu</string>
+    <string name="design_studio_sub">Renkleri, kartları, yazı tiplerini ve arka planları canlı olarak özelleştirin</string>
+    <string name="verbraucht">Tüketildi</string>
+    <string name="muell">Çöp</string>
+    <string name="gespart">Tasarruf edilen</string>
+    <string name="filter_alle">Tümü</string>
+    <string name="filter_3_tage">&lt; 3 Gün</string>
+    <string name="filter_7_tage">&lt; 7 Gün</string>
+    <string name="leere_liste">Ürün bulunamadı</string>
+
+    <!-- UNITS -->
+    <string name="unit_stk">adet</string>
+    <string name="unit_packung">Paket</string>
+    <string name="unit_kiste">Kasa</string>
+    <string name="unit_sack">Torba</string>
+    <string name="unit_flasche">Şişe</string>
+    <string name="unit_g">g</string>
+    <string name="unit_kg">kg</string>
+    <string name="unit_ml">ml</string>
+    <string name="unit_l">L</string>
+
+    <!-- CATEGORIES -->
+    <string name="cat_alle">Tüm Kategoriler</string>
+    <string name="cat_milch">Süt Ürünleri</string>
+    <string name="cat_fleisch">Et ve Şarküteri</string>
+    <string name="cat_obst">Meyve ve Sebze</string>
+    <string name="cat_getraenke">İçecekler</string>
+    <string name="cat_backwaren">Unlu Mamuller</string>
+    <string name="cat_tiefkuehlschrank">Dondurulmuş Gıda</string>
+    <string name="cat_konserven">Konserve ve Soslar</string>
+    <string name="cat_snack">Atıştırmalık ve Tatlılar</string>
+    <string name="cat_sonstiges">Diğer</string>
+
+    <!-- STORAGE LOCATIONS -->
+    <string name="loc_alle">Tüm Konumlar</string>
+
+    <!-- PLAN SCREEN -->
+    <string name="plan_woche">Hafta</string>
+    <string name="plan_heute">Bugün</string>
+    <string name="plan_rezepte">Tarifler</string>
+    <string name="plan_reste">Artıklar ve Tasarruf</string>
+    <string name="plan_saison">Mevsim Takvimi</string>
+    <string name="plan_gekocht">Pişirildi!</string>
+    <string name="plan_rezept">Tarif</string>
+    <string name="plan_morgen">Yarın</string>
+    <string name="meal_breakfast">Kahvaltı</string>
+    <string name="meal_lunch">Öğle Yemeği</string>
+    <string name="meal_dinner">Akşam Yemeği</string>
+    <string name="meal_snack">Atıştırmalık</string>
+    <string name="plan_meal_dialog_title">Öğün Planla</string>
+
+    <!-- STATISTIK SCREEN -->
+    <string name="stat_uebersicht">Genel Bakış ve Değerler</string>
+    <string name="stat_gesamt_wert">Toplam Kiler Değeri</string>
+    <string name="stat_nachhaltigkeit">Sürdürülebilirlik Puanı</string>
+    <string name="stat_artikel_gesamt">Toplam Ürün</string>
+    <string name="stat_quote">Tüketim ve Oran</string>
+
+    <!-- EINKAUFSLISTE SCREEN -->
+    <string name="shop_teilen">Listeyi Paylaş</string>
+    <string name="shop_kopieren">Panoya Kopyala</string>
+    <string name="shop_einraeumen">Kilere Taşı</string>
+    <string name="shop_bereinigen">İşaretlileri Temizle</string>
+    <string name="shop_leere_hinweis">Alışveriş listesi boş</string>
+
+    <!-- BUTTONS & FILTERS -->
+    <string name="btn_hinzufuegen">+ Ürün Ekle</string>
+    <string name="btn_scan">Fiş Tara</string>
+    <string name="btn_barcode">Barkod Tara</string>
+    <string name="btn_sortierung">Sırala</string>
+    <string name="btn_filter">Filtrele</string>
+    <string name="sort_name">Ad</string>
+    <string name="sort_mhd">Son Kullanma Tarihi</string>
+    <string name="sort_preis">Fiyat</string>
+    <string name="sort_kategorie">Kategori</string>
+
+    <!-- SETTINGS SCREEN STRINGS -->
+    <string name="set_appearance_studio_title">Görünüm &amp; Arayüz Stüdyosu</string>
+    <string name="set_appearance_studio_sub">Renkleri, kartları, yazı tiplerini ve arka planları canlı olarak özelleştirin</string>
+    <string name="set_bg_lighting_sec">1. Arka Plan &amp; Aydınlatma</string>
+    <string name="set_custom_bg_btn">Galeriden özel arka plan resmi seç</string>
+    <string name="set_bg_blur_title">Arka Plan Bulanıklığı (Blur)</string>
+    <string name="set_bg_dim_title">Arka Plan Karartma</string>
+    <string name="set_auto_warm_title">Otomatik Sıcak Işık (Gece)</string>
+    <string name="set_auto_warm_sub">Gözleri korumak için akşamları daha sıcak ışık</string>
+    <string name="set_colors_accents_sec">2. Renkler &amp; Vurgular</string>
+    <string name="set_select_accent_color">Vurgu rengi seçin:</string>
+    <string name="set_customize_loc_colors">Depolama konumu renklerini özelleştirin:</string>
+    <string name="set_cards_glass_sec">3. Kartlar, Cam &amp; Simgeler</string>
+    <string name="set_card_opacity_title">Kart Saydamlığı (Şeffaflık)</string>
+    <string name="set_corner_radius_title">Köşe Yuvarlama</string>
+    <string name="set_logo_variant_title">3D Simge ve Logo Varyantı:</string>
+    <string name="set_font_size_sec">4. Yazı Tipi, Boyut &amp; Okunabilirlik</string>
+    <string name="set_font_scale_title">Yazı Tipi Ölçeği</string>
+    <string name="set_high_contrast_title">Yüksek Kontrastlı Yazı Tipi</string>
+    <string name="set_high_contrast_sub">Maksimum okunabilirlik için kalın metin</string>
+    <string name="set_product_img_mode">Ürün Resmi Modu:</string>
+    <string name="set_mhd_display_fmt">Son Kullanma Görüntüleme Biçimi:</string>
+    <string name="set_nav_motion_sec">5. Gezinme &amp; Hareket</string>
+    <string name="set_list_anim_title">Liste Animasyonları</string>
+    <string name="set_list_anim_sub">Yumuşak geçiş ve hareket efektleri</string>
+    <string name="set_haptic_title">Dokunsal Geri Bildirim</string>
+    <string name="set_haptic_sub">Düğmeye basıldığında hafif titreşim</string>
+    <string name="set_save_share_design">Tasarımı Kaydet &amp; Paylaş</string>
+    <string name="set_copy_design">Tasarımı Kopyala</string>
+    <string name="set_paste_design">Tasarımı Yapıştır</string>
+    <string name="set_restore_default">Varsayılana Sıfırla</string>
+    <string name="set_pantry_shelf_life_card">Stok &amp; Raf Ömrü</string>
+    <string name="set_pantry_shelf_life_sub">Son kullanma uyarıları ve tüketim süreleri</string>
+    <string name="set_mhd_warning_title">Son Kullanma Uyarısı</string>
+    <string name="set_household_size_title">Ev Halkı Büyüklüğü</string>
+    <string name="set_shelf_life_after_opening">Açıldıktan Sonra Raf Ömrü</string>
+    <string name="set_automation_ai_card">Otomasyon &amp; Yapay Zeka Asistanı</string>
+    <string name="set_automation_ai_sub">Akıllı fiş tanıma ve liste yönetimi</string>
+    <string name="set_auto_cat_title">Otomatik Kategorizasyon</string>
+    <string name="set_auto_cat_sub">Fiş tararken kategorileri otomatik belirle</string>
+    <string name="set_offline_ai_title">Çevrimdışı Yapay Zekayı Zorla</string>
+    <string name="set_offline_ai_sub">Yapay zekayı yalnızca cihazda yerel çalıştır (bulut isteği yok)</string>
+    <string name="set_auto_clean_shop_title">Alışveriş listesini otomatik temizle</string>
+    <string name="set_auto_clean_shop_sub">Stoğa taşıdıktan sonra işaretli ürünleri listeden anında kaldır</string>
+    <string name="set_offer_popup_freq">Fırsat Bildirimi Sıklığı:</string>
+    <string name="set_units_card_title">Ambalaj Birimleri</string>
+    <string name="set_units_card_sub">Ürünler için varsayılan ve özel miktar birimleri</string>
+    <string name="set_units_card_desc">Varsayılan birimler tanımlıdır. Buraya özel birimler ekleyebilirsiniz.</string>
+    <string name="set_new_unit_label">Yeni birim (ör. Çuval)</string>
+    <string name="set_new_unit_btn">Yeni</string>
+    <string name="set_custom_units_title">Özel Birimler:</string>
+    <string name="set_budget_card_title">Bütçe &amp; Harcamalar</string>
+    <string name="set_budget_card_sub">Aylık üst sınır ve maliyet kontrolü</string>
+    <string name="set_budget_limit_label">Aylık Bütçe Uyarısı (€)</string>
+    <string name="set_data_mgmt_card_title">Veri Yönetimi &amp; Bellek</string>
+    <string name="set_data_mgmt_card_sub">Fiş düzeltmeleri ve yerel depolama</string>
+    <string name="set_export_json_backup">Tam yerel yedek (JSON) oluştur</string>
+    <string name="set_show_learned_terms">Öğrenilen terimleri göster</string>
+    <string name="set_reset_learned_knowledge">Öğrenilen ürün bilgisini sıfırla</string>
+    <string name="set_sync_card_title">Buzdolabı Senkronizasyonu</string>
+    <string name="set_sync_card_sub">Yalnızca cihaz eşleşmesi onaylandıktan sonra otomatik senkronize et</string>
+    <string name="set_pair_device_btn">Cihazı Güvenle Eşleştir</string>
+    <string name="set_learned_dialog_title">Öğrenilen Terimler</string>
+    <string name="set_learned_dialog_empty">Henüz terim öğrenilmedi. Fiş taramalarında düzeltilen terimler burada görünür.</string>
+    <string name="set_edit_term_title">Terimi Düzenle</string>
+    <string name="set_corrected_product_name">Düzeltilmiş Ürün Adı</string>
+    <string name="set_reset_knowledge_title">Öğrenilen Bilgiler Sıfırlansın mı?</string>
+    <string name="set_reset_knowledge_msg">Tüm öğrenilen fiş ve ürün düzeltmelerini silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.</string>
+    <string name="set_reset_btn">Sıfırla</string>
+    <string name="set_close_btn">Kapat</string>
+    <string name="set_email_import_title">Dijital Fiş İçe Aktarımını Bağla (E-posta)</string>
+    <string name="set_email_import_sub">Dijital fişlerin otomatik alınması (REWE, PENNY, METRO, Netto)</string>
+    <string name="set_email_label">E-posta Adresi</string>
+    <string name="set_app_password_label">Uygulama Şifresi</string>
+    <string name="set_imap_server_label">IMAP Sunucusu</string>
+    <string name="set_fetch_now_btn">Şimdi Al</string>
+    <string name="set_fetching">Alınıyor...</string>
+    <string name="set_ble_scale_title">Bluetooth Mutfak Tartısı &amp; Sensör (BLE)</string>
+    <string name="set_ble_scale_sub">Dinamik ağırlık aktarımı ve doluluk seviyesi ölçümü</string>
+    <string name="set_no_scale_connected">Bağlı tartı yok</string>
+    <string name="set_search_pair_scale">Tartı Ara &amp; Eşleştir</string>
+    <string name="set_disconnect_scale">Bağlantıyı Kes</string>
+    <string name="set_ble_dialog_title">Kullanılabilir Bluetooth Tartılar</string>
+    <string name="set_ble_searching">BLE tartıları aranıyor...</string>
+    <string name="set_ble_no_devices">Cihaz bulunamadı. Lütfen tartının açık ve Bluetooth\'un etkin olduğundan emin olun.</string>
+    <string name="set_legal_card_title">Yasal &amp; Uygulama Hakkında</string>
+    <string name="set_legal_card_sub">Gizlilik, bildirimler &amp; sorumluluk reddi</string>
+    <string name="set_privacy_policy">Gizlilik Politikası</string>
+    <string name="set_disclaimer_title">Sorumluluk Reddi</string>
+    <string name="set_terms_of_service">Hizmet Şartları</string>
+    <string name="set_disclaimer_understood">Anlaşıldı</string>
+    <string name="set_beta_feedback_title">Beta Test Kullanıcısı Geri Bildirimi &amp; Teşhis</string>
+    <string name="set_beta_feedback_sub">Hata raporunu ve günlükleri hızlıca paylaşın</string>
+    <string name="set_share_report_btn">Raporu &amp; Günlükleri Paylaş</string>
+    <string name="set_copy_report_btn">Teşhis Raporunu Kopyala</string>
+    <string name="set_popup_always">Her başlangıçta</string>
+    <string name="set_popup_daily">Günde bir kez</string>
+    <string name="set_popup_weekly">Haftada bir kez</string>
+    <string name="set_popup_never">Asla</string>
+
+    <!-- 3D DESIGN STYLES -->
+    <string name="style_title_fridge_3d">3D Işıklı Buzdolabı</string>
+    <string name="style_desc_fridge_3d">Buz mavisi işıltılı minimalist buzlu cam buzdolabı</string>
+    <string name="style_title_fresh_focus">Tazelik Odaklı</string>
+    <string name="style_desc_fresh_focus">Radar odaklı dinamik tazelik göstergesi</string>
+    <string name="style_title_smart_hourglass">Akıllı Kum Saati</string>
+    <string name="style_desc_smart_hourglass">Optimum raf ömrü için futuristik kum saati</string>
+    <string name="style_title_food_tag">Gıda Etiketi</string>
+    <string name="style_desc_food_tag">Akıllı NFC/barkod gıda etiketi</string>
+    <string name="style_title_infinity_loop">Sonsuzluk Döngüsü</string>
+    <string name="style_desc_infinity_loop">Gıda israfına karşı sürdürülebilir döngü</string>
+
+    <!-- OFFERS SCREEN -->
+    <string name="offers_title">Fırsat Radarı ve Broşürler</string>
+    <string name="offers_sub_zip">Posta Kodu: %1$s • Yalnızca güncel haftalık fırsatlar</string>
+    <string name="offers_sub_no_zip">Yalnızca güncel haftalık fırsatlar</string>
+    <string name="offers_empty_title">Güncel fırsat bulunamadı</string>
+    <string name="offers_empty_desc">Buzdolabındaki ürünleri favori (⭐) olarak işaretleyerek uygun fırsatlar hakkında bildirim alın.</string>
+    <string name="offers_btn_brochure">Broşür</string>
+    <string name="offers_btn_add_list">+ Liste</string>
+    <string name="offers_valid_until">%1$s tarihine kadar geçerli</string>
+    <string name="offers_valid_this_week">Bu hafta geçerli</string>
+
+    <!-- FAB BOTTOM SHEET -->
+    <string name="fab_sheet_title">Ekle ve İçe Aktar</string>
+    <string name="fab_section_single">Tek ürün ekle</string>
+    <string name="fab_tile_barcode_title">Barkod / QR Kod Tara</string>
+    <string name="fab_tile_barcode_desc">EAN barkodu ile hızlıca ürün ekleyin</string>
+    <string name="fab_tile_manual_title">Manuel Giriş</string>
+    <string name="fab_tile_manual_desc">Ad, miktar ve son kullanma tarihini elle girin</string>
+    <string name="fab_section_receipt">Fiş İçe Aktar</string>
+    <string name="fab_tile_photo_title">Fotoğraf Çek</string>
+    <string name="fab_tile_photo_desc">Fişin fotoğrafını çekin ve yapay zeka ile tanıyın</string>
+    <string name="fab_tile_file_title">Dosya / Galeri</string>
+    <string name="fab_tile_file_desc">Cihazdan fotoğraf veya PDF fişi seçin</string>
+    <string name="fab_tile_email_title">E-posta Kutusu</string>
+    <string name="fab_tile_email_desc">Dijital e-fişleri otomatik olarak alın</string>
+    <string name="fab_section_offers">Fırsatlar ve Tasarruf</string>
+    <string name="fab_tile_offers_title">Fırsat Radarı ve Broşürler</string>
+    <string name="fab_tile_offers_desc">Haftalık süpermarket fırsatlarına göz atın</string>
+
+    <!-- HELP SCREEN -->
+    <string name="help_title">Yardım ve El Kitabı 💡</string>
+    <string name="help_search_placeholder">Konu, soru veya terim ara...</string>
+    <string name="help_tour_title">Etkileşimli Turu Başlat</string>
+    <string name="help_tour_desc">Temel özellikleri adım adım keşfedin.</string>
+    <string name="help_faq_title">El Kitabı ve Sıkça Sorulan Sorular (SSS)</string>
+    <string name="help_topics_count">konu</string>
+    <string name="help_no_results">Eşleşen konu bulunamadı.</string>
+    <string name="help_cat_scan">Tarama ve OCR</string>
+    <string name="help_cat_pantry">Kiler ve Tazelik</string>
+    <string name="help_cat_recipes">Tasarruf ve Tarifler</string>
+    <string name="help_cat_stats">İstatistikler ve Akıllı Ev</string>
+    <string name="help_cat_settings">Ayarlar ve Güvenlik</string>
+
+    <!-- SHOPPING LIST & EXTRA UI -->
+    <string name="shop_supermarket_tour">Süpermarket Turu</string>
+    <string name="shop_checkout_title">Alışveriş Kasası</string>
+    <string name="shop_estimated_value">Tahmini Değer</string>
+    <string name="shop_no_prices">Fiyat girilmemiş</string>
+    <string name="shop_items_in_cart_fmt">%1$d / %2$d ürün (%%%3$d) sepette</string>
+    <string name="shop_items_without_price_fmt">%1$d ürün fiyatsız</string>
+    <string name="shop_smart_stock">Tükenebilir (Smart Stock)</string>
+    <string name="shop_add_placeholder">Ürün ekle (ör. Süt, 2x Tereyağı)</string>
+    <string name="shop_refill_section">Doldur (Tükenen ve Azalan):</string>
+
+    <!-- PLAN EXTRA -->
+    <string name="plan_mhd_saver_menu">Son Kullanma Tarihi Kurtarma Menüsü</string>
+    <string name="plan_mhd_saver_desc">Bu %1$d ürün acilen tüketilmelidir:</string>
+    <string name="plan_show_chefkoch_recipes">Tarifleri Göster</string>
+    <string name="plan_what_to_cook">Ne pişirsem?</string>
+    <string name="plan_meal_cooked">Pişirildi ve Düşüldü</string>
+
+    <!-- STATS EXTRA -->
+    <string name="stat_title">İstatistikler ve Analiz</string>
+    <string name="stat_this_month">Bu Ay</string>
+    <string name="stat_30_days">30 Gün</string>
+    <string name="stat_this_year">Bu Yıl</string>
+    <string name="stat_pantry_value">Kiler Değeri</string>
+    <string name="stat_utilization">Kullanım Oranı</string>
+    <string name="stat_waste_loss">İsraf Kaybı</string>
+    <string name="stat_co2_loss">CO₂ Kaybı</string>
+    <string name="stat_items">ürün</string>
+    <string name="stat_consumed">tüketildi</string>
+    <string name="stat_thrown_away">atıldı</string>
+    <string name="stat_co2_footprint">CO₂e Ayak İzi</string>
+    <string name="stat_sustainability_title">Sürdürülebilirlik ve CO₂ Etkisi</string>
+    <string name="stat_consumed_label">Tüketilen gıda:</string>
+    <string name="stat_co2_loss_label">İsraftan kaynaklı CO₂:</string>
+
+    <!-- SETTINGS EXTRA & BADGES -->
+    <string name="set_compact">Kompakt</string>
+    <string name="set_standard">Standart</string>
+    <string name="set_comfort">Konforlu Büyük</string>
+    <string name="set_img_large">Büyük Resim</string>
+    <string name="set_img_small">Küçük Küçük Resim</string>
+    <string name="set_mhd_days_left">Kalan gün</string>
+    <string name="set_mhd_exact_date">Tam tarih</string>
+    <string name="set_nav_3d_pill">Yüzen 3D Hap</string>
+    <string name="set_nav_classic_bar">Klasik Çubuk</string>
+    <string name="set_from_days_fmt">%1$d günden itibaren</string>
+    <string name="set_one_day">1 Gün</string>
+    <string name="set_days_fmt">%1$d Gün</string>
+    <string name="set_one_person">1 Kişi</string>
+    <string name="set_persons_fmt">%1$d Kişi</string>
+
+    <!-- VIEW SWITCHER -->
+    <string name="view_list">Liste görünümü</string>
+    <string name="view_grid">Izgara görünümü</string>
+    <string name="view_gallery">Galeri görünümü</string>
+    <string name="view_carousel">Atlıkarınca</string>
+    <string name="view_kanban">Pano (Kanban)</string>
+    <string name="view_tree">Ağaç görünümü</string>
+    <string name="view_calendar">Takvim</string>
+    <string name="view_shelf">Raf görünümü</string>
+    <string name="view_nutrition">Besin değerleri</string>
+
+    <!-- ONBOARDING &amp; TOUR -->
+    <string name="onboarding_title_welcome">FoodRadar\'a Hoş Geldiniz</string>
+    <string name="onboarding_title_scan">Fiş ve Barkod Tarama</string>
+    <string name="onboarding_title_offers">Fırsat Radarı ve İzleme Listesi</string>
+    <string name="onboarding_btn_skip">Atla</string>
+    <string name="onboarding_btn_back">Geri</string>
+    <string name="onboarding_btn_next">İleri</string>
+
+    <!-- PLAN ADDITIONAL -->
+    <string name="plan_todays_meals">Bugünün Öğünleri</string>
+    <string name="plan_no_meals_today">Bugün için henüz planlanmış öğün yok.</string>
+
+    <!-- STATS ADDITIONAL -->
+    <string name="stat_favorite_loss">Favori Ürünler ve Kayıp</string>
+    <string name="stat_loss_trend">Önceki Döneme Göre Kayıp Trendi</string>
+    <string name="stat_zero_waste_praise">Harika! Bu dönemde hiçbir şey atılmadı.</string>
+    <string name="stat_tip_title">Tasarruf ve Tazelik İpucu</string>
+
+    <!-- ALL OTHER UI STRINGS -->
+    <string name="shop_clean_up">İşaretlenenleri temizle</string>
+    <string name="shop_store_all_checked">Tüm işaretlenenleri kilere ekle</string>
+    <string name="shop_copy_clipboard">Panoya kopyala</string>
+    <string name="shop_clean_up_short">Temizle</string>
+    <string name="shop_bought_dialog_title">Satın Alındı – Kilere eklensin mi?</string>
+    <string name="shop_select_location">Saklama konumunu seçin:</string>
+    <string name="shop_store_in_pantry">Kilere ekle</string>
+    <string name="shop_just_check">Yalnızca işaretle</string>
+    <string name="shop_edit_item_title">Ürünü düzenle: %1$s</string>
+    <string name="shop_note_label">Not (ör. \'yalnızca organik\')</string>
+    <string name="shop_estimated_price_label">Tahmini fiyat</string>
+    <string name="shop_urgency_label">Aciliyet:</string>
+    <string name="shop_urgency_high">Acil</string>
+    <string name="shop_urgency_normal">Normal</string>
+    <string name="shop_urgency_stock">Stok</string>
+    <string name="shop_quick_input_title">Hızlı Giriş (Çoklu Ürün)</string>
+    <string name="shop_quick_input_placeholder">ör. Süt, Tereyağı, 6 Yumurta, 2x Meyve Suyu, 500g Kıyma</string>
+    <string name="shop_add_all">Tümünü ekle</string>
+    <string name="plan_auto_shopping_note">Alışveriş listesine otomatik olarak eklenir</string>
+    <string name="plan_btn_plan">Planla</string>
+    <string name="fridge_fresh_count">Taze: %1$d</string>
+    <string name="fridge_due_soon_count">Yakında doluyor: %1$d</string>
+    <string name="fridge_expired_count">Süresi doldu: %1$d</string>
+    <string name="fridge_sort_expiry_first">Önce son kullanma tarihi</string>
+    <string name="fridge_recall_title">Ürün Geri Çağırma</string>
+    <string name="fridge_open">Aç</string>
+    <string name="prospekt_search_article">Ürün ara</string>
+    <string name="prospekt_add_to_list">+ Liste</string>
+    <string name="scan_brochure">Broşür tara</string>
+    <string name="offer_image_label">Teklif görseli</string>
+    <string name="offer_validity_label">Geçerli: %1$s</string>
+    <string name="open_in_browser">Tarayıcıda aç</string>
+    <string name="set_inventory_design_sec">Envanter Kartları ve Tasarım</string>
+    <string name="preset_glass_tacho">Glassmorphism &amp; Takometre</string>
+    <string name="card_style_label">Kart stili</string>
+    <string name="expiry_indicator_label">Son kullanma göstergesi</string>
+    <string name="grouping_mode_label">Gruplama</string>
+    <string name="stack_identical_items">Özdeş ürünleri istifle</string>
+    <string name="show_card_quick_actions">Kartlarda hızlı işlemler</string>
+    <string name="import_progress_prep">Fotoğraf hazırlanıyor…</string>
+    <string name="import_progress_ocr">Metin tanınıyor (OCR)…</string>
+    <string name="import_progress_mapping">Ürünler ve fiyatlar eşleniyor…</string>
+    <string name="import_progress_loading_images">Ürün görselleri ve verileri yükleniyor…</string>
+    <string name="spar_radar_title">Tasarruf Radarı</string>
+    <string name="spar_radar_subtitle">Fiyat trendleri &amp; en ucuz marketler</string>
+    <string name="spar_radar_price_trends">Fiyat Trendleri</string>
+    <string name="spar_radar_cheapest_market">En Ucuz Market</string>
+    <string name="spar_radar_price_increase">Fiyat Artışları</string>
+    <string name="spar_radar_price_decrease">Fiyat Düşüşleri</string>
+    <string name="spar_radar_empty">En az 2 fişten sonra burada fiyat karşılaştırmalarını görebilirsiniz</string>
+    <string name="spar_radar_desc">Tasarruf Radarı Genel Bakış</string>
+    <string name="rescue_plan_title">3 Günlük Kurtarma Planı</string>
+    <string name="rescue_plan_subtitle">Tarihi yaklaşan ürünler için atıksız mutfak</string>
+    <string name="rescue_plan_empty">Tarihi yaklaşan ürün yok – her şey taze!</string>
+    <string name="rescue_plan_day">Gün %1$d: %2$s</string>
+    <string name="rescue_plan_search_recipe">Tarif Ara</string>
+    <string name="rescue_plan_add_missing">Eksikleri Al</string>
+    <string name="rescue_plan_desc">Kurtarma Planı Genel Bakış</string>
+    <string name="widget_title">FoodRadar – Bugün Tüket</string>
+    <string name="widget_empty">Yaklaşan stok yok</string>
+    <string name="widget_scan_btn">Fiş Tara</string>
+    <string name="widget_desc">Acil ürünlerinizi gösterir</string>
+    <string name="freeze_action">Dondur</string>
+    <string name="freeze_drawer_title">Dondurucu çekmecesi seç</string>
+    <string name="freeze_drawer_num">Çekmece %1$d</string>
+    <string name="freeze_drawer_unassigned">Atanmamış</string>
+    <string name="freeze_success_msg">%1$s, %2$d numaralı çekmecede donduruldu</string>
+    <string name="freeze_undo">GERİ AL</string>
+    <string name="freeze_desc">Ürünü dondur</string>
+    <string name="backup_section_title">Yedekleme ve Cihaz Değişimi</string>
+    <string name="backup_auto_toggle">Haftalık Otomatik Yedekleme</string>
+    <string name="backup_last_time">Son yedekleme: %1$s</string>
+    <string name="backup_never">Asla</string>
+    <string name="backup_export_btn">Yedekle İhracat Et</string>
+    <string name="backup_restore_btn">Yedeği Geri Yükle</string>
+    <string name="backup_success">Yedek başarıyla oluşturuldu!</string>
+    <string name="backup_restore_success">Yedek başarıyla geri yüklendi!</string>
+    <string name="backup_error">Yedekleme sırasında hata oluştu</string>
+    <string name="backup_restore_error">Yedek geri yüklenirken hata oluştu</string>
+    <string name="backup_desc">Yedekleme seçenekleri</string>
+    <string name="scan_log_title">Tarama Günlüğü</string>
+    <string name="scan_log_all">Tümü</string>
+    <string name="scan_log_errors">Hatalar ve Uyarılar</string>
+    <string name="scan_log_parser">Ayrıştırıcı</string>
+    <string name="scan_log_copy">Kopyala</string>
+    <string name="scan_log_share">Paylaş</string>
+    <string name="scan_log_clear">Temizle</string>
+    <string name="scan_log_copied">Günlük panoya kopyalandı</string>
+    <string name="scan_log_desc">Günlüğü aç</string>
+    <string name="scan_log_send_dev">Geliştiriciye Gönder</string>
+    <string name="scan_log_privacy_hint">Hassas ödeme ve adres verileri otomatik olarak gizlenir. Göndermeden önce e-postayı kontrol edersiniz.</string>
+</resources>
