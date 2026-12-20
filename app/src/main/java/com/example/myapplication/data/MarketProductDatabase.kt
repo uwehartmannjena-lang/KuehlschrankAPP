@@ -185,12 +185,16 @@ abstract class MarketProductDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 try {
                     db.execSQL("ALTER TABLE `market_products` ADD COLUMN `market_id` TEXT")
+                } catch (e: Exception) {
+                    Log.e("MarketProductDb", "Migration 6_7 add column failed", e)
+                }
+                try {
                     db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_products_category` ON `market_products` (`category`)")
                     db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_products_market` ON `market_products` (`market`)")
                     db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_products_updated_at` ON `market_products` (`updatedAt`)")
                     db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_products_is_deleted` ON `market_products` (`isDeleted`)")
                 } catch (e: Exception) {
-                    Log.e("MarketProductDb", "Migration 6_7 failed", e)
+                    Log.e("MarketProductDb", "Migration 6_7 indices failed", e)
                 }
             }
         }

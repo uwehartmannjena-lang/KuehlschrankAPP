@@ -1259,7 +1259,7 @@ fun ModernShoppingItemCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
-                            contentDescription = "Artikel löschen",
+                            contentDescription = stringResource(R.string.loeschen),
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(20.dp)
                         )

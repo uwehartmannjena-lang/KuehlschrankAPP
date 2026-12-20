@@ -202,6 +202,16 @@ abstract class AppDatabase : RoomDatabase() {
                         try { db.execSQL("ALTER TABLE shopping_list ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0") } catch (e: Exception) { Log.e("AppDatabase", "legacy shopping_list isFavorite", e) }
                     }
 
+                    try {
+                        val correctionColumns = columnNames(db, "UserLearnedCorrections")
+                        if ("image_url" !in correctionColumns) {
+                            try { db.execSQL("ALTER TABLE UserLearnedCorrections ADD COLUMN image_url TEXT") } catch (e: Exception) { Log.e("AppDatabase", "legacy add image_url", e) }
+                        }
+                        if ("eanCode" !in correctionColumns) {
+                            try { db.execSQL("ALTER TABLE UserLearnedCorrections ADD COLUMN eanCode TEXT") } catch (e: Exception) { Log.e("AppDatabase", "legacy add eanCode", e) }
+                        }
+                    } catch (_: Exception) {}
+
                     db.execSQL("CREATE INDEX IF NOT EXISTS `idx_clean_name` ON `market_dictionary` (`cleanName`)")
                     db.execSQL("""
                         CREATE TABLE IF NOT EXISTS product_recalls (
