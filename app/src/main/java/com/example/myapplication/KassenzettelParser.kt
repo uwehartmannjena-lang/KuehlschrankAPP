@@ -1,4 +1,3 @@
-// FIX: P0-Fixes für Room-Migrationen, PdfRenderer-ARGB8888-Fallback, Umlaut-/Leerstring-Bug im Parser, Bitmap-OOM/Recycle-Safety und WebCompanionServer-Limits/Socket-Leaks.
 // FIX: Persistenter Ladebalken in ReceiptPreviewScreen.kt, harte PLZ-/Straßen-Filterung (auch bei OCR-Split "St Raße") und Korrektur von fehlenden Zeilen & Zeilen-Versatz im ALDI-Bon umgesetzt.
 // FIX: 4-Stufen-Artikelerkennung mit OFF-Treffer-Validierung sowie zweistufiger Bild-Downloader mit 3D-/fotorealistischen Produkt-Fallbacks integriert.
 // FIX: 8-Stufen-Artikelerkennung mit Pre-OCR, Kaufhistorien-Ranking, Konfidenz-Ampel und 3D-Foto-Resolver integriert.
@@ -1356,7 +1355,7 @@ object KassenzettelParser {
                 val unitPriceVal = multMatch.groupValues[2].replace(',', '.').toDoubleOrNull() ?: 0.0
                 if (priceAfterMult != null) {
                     val lineTotal = validateMultiplierLineTotal(tempQty, unitPriceVal, numericPricesAfter)
-                    val midText = line.substring(multMatch.range.last + 1, priceAfterMult.range.first).trim()
+                    val midText = line.substring(multMatch.range.last, priceAfterMult.range.first).trim()
                     val cleanedMid = TAX_SUFFIX_REGEX.replace(midText, "").replace(Regex("""[*#xX\s]+$"""), "").trim()
                     if (cleanedMid.isNotBlank() && !isHeaderOrNoiseLine(cleanedMid, cleanedMid.uppercase())) {
                         if (nameBuffer.isNotEmpty()) nameBuffer.append(" ")
@@ -2048,12 +2047,11 @@ object KassenzettelParser {
     }
 
     private fun applyFuzzyCorrections(name: String, corrections: Map<String, String>): String {
-        val upper = name.uppercase(Locale.GERMAN)
-        val normalized = upper.replace('0', 'O').replace('1', 'I').replace(Regex("[^A-ZÄÖÜß0-9]"), "")
+        val upper = name.uppercase()
+        val normalized = upper.replace('0', 'O').replace('1', 'I').replace(Regex("[^A-Z0-9]"), "")
         for ((key, value) in corrections) {
-            val normalizedKey = key.uppercase(Locale.GERMAN).replace('0', 'O').replace('1', 'I').replace(Regex("[^A-ZÄÖÜß0-9]"), "")
-            if (normalizedKey.isBlank()) continue
-            if (upper == key.uppercase(Locale.GERMAN) || upper.contains(key.uppercase(Locale.GERMAN)) ||
+            val normalizedKey = key.uppercase().replace('0', 'O').replace('1', 'I').replace(Regex("[^A-Z0-9]"), "")
+            if (upper == key.uppercase() || upper.contains(key.uppercase()) ||
                 normalized == normalizedKey || normalized.contains(normalizedKey) || normalizedKey.contains(normalized)) {
                 return value
             }
