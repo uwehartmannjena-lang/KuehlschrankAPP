@@ -457,4 +457,7 @@
     <string name="scan_log_desc">Open scan log</string>
     <string name="scan_log_send_dev">Send to Developer</string>
     <string name="scan_log_privacy_hint">Sensitive payment and address data are automatically redacted. You review the email before sending.</string>
+    <string name="set_img_hidden">Hidden</string>
+    <string name="set_mhd_progress_bar">Progress bar</string>
+    <string name="set_nav_icons_only">Icons only</string>
 </resources>

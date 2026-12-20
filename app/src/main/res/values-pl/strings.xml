@@ -457,4 +457,7 @@
     <string name="scan_log_desc">Otwórz dziennik</string>
     <string name="scan_log_send_dev">Wyślij do Dewelopera</string>
     <string name="scan_log_privacy_hint">Wrażliwe dane płatności i adresowe są automatycznie ukrywane. Sprawdzasz e-mail przed wysłaniem.</string>
+    <string name="set_img_hidden">Ukryty</string>
+    <string name="set_mhd_progress_bar">Pasek postępu</string>
+    <string name="set_nav_icons_only">Tylko ikony</string>
 </resources>

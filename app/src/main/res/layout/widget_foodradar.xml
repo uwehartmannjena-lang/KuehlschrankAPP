@@ -31,8 +31,9 @@
             android:text="@string/widget_scan_btn"
             android:textSize="11sp"
             android:textColor="#FFFFFF"
-            android:backgroundTint="#0284C7"
-            android:paddingHorizontal="10dp"/>
+            android:background="@android:drawable/btn_default"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"/>
     </LinearLayout>
 
     <TextView
@@ -58,6 +59,7 @@
             android:id="@+id/item_dot_1"
             android:layout_width="8dp"
             android:layout_height="8dp"
+            android:contentDescription="@string/widget_desc"
             android:src="@android:drawable/presence_online"/>
         <TextView
             android:id="@+id/item_name_1"
@@ -90,6 +92,7 @@
             android:id="@+id/item_dot_2"
             android:layout_width="8dp"
             android:layout_height="8dp"
+            android:contentDescription="@string/widget_desc"
             android:src="@android:drawable/presence_online"/>
         <TextView
             android:id="@+id/item_name_2"
@@ -122,6 +125,7 @@
             android:id="@+id/item_dot_3"
             android:layout_width="8dp"
             android:layout_height="8dp"
+            android:contentDescription="@string/widget_desc"
             android:src="@android:drawable/presence_online"/>
         <TextView
             android:id="@+id/item_name_3"

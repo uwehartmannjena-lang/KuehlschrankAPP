@@ -1,4 +1,4 @@
-// FIX: JSON-Export/Import (Vorrat, Einkaufsliste, gelernte Korrekturen) und wöchentliches WorkManager-Auto-Backup in SettingsScreen ergänzt.
+// FIX: P0 OOM-Crash, Bitmap-Recycle, Locale.ROOT, Widget-Timeout/RemoteViews, Atomares Auto-Backup und CurrencyFormatter behoben.
 package com.example.myapplication
 
 import android.content.Context
@@ -12,7 +12,10 @@ import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import java.io.BufferedWriter
 import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStreamWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -40,10 +43,18 @@ class AutoBackupWorker(
 
             val backupDir = File(context.filesDir, "autobackups").apply { mkdirs() }
             val dateStr = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.GERMANY).format(Date())
-            val file = File(backupDir, "foodradar_backup_$dateStr.json")
-            file.writeText(Gson().toJson(backupPayload))
+            val tempFile = File(backupDir, "foodradar_backup_$dateStr.json.tmp")
+            val targetFile = File(backupDir, "foodradar_backup_$dateStr.json")
 
-            val existingFiles = backupDir.listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
+            BufferedWriter(OutputStreamWriter(FileOutputStream(tempFile), Charsets.UTF_8)).use { writer ->
+                Gson().toJson(backupPayload, writer)
+            }
+            if (tempFile.exists()) {
+                tempFile.renameTo(targetFile)
+            }
+
+            val existingFiles = backupDir.listFiles()?.filter { it.isFile && it.name.startsWith("foodradar_backup_") && it.name.endsWith(".json") }
+                ?.sortedByDescending { it.lastModified() } ?: emptyList()
             if (existingFiles.size > 3) {
                 for (i in 3 until existingFiles.size) {
                     try { existingFiles[i].delete() } catch (_: Exception) {}

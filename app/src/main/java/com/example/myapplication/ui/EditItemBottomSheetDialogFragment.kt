@@ -97,7 +97,7 @@ class EditItemBottomSheetDialogFragment(
         return ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                MaterialTheme {
+                com.example.myapplication.ui.theme.KuehlschrankProfiTheme {
                     ItemEditSheetContent(
                         item = item,
                         viewModel = viewModel,

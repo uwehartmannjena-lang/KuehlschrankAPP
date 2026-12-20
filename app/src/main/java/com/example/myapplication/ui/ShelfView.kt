@@ -188,7 +188,8 @@ fun ShelfView(
                     .fillMaxSize()
                     .padding(horizontal = 8.dp, vertical = 6.dp)
                     .graphicsLayer { alpha = lightProgress.value },
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+                contentPadding = PaddingValues(bottom = 120.dp)
             ) {
                 if (fridgeShelves.isNotEmpty()) {
                     item(key = "section_3d_fridge") {

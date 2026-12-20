@@ -1,4 +1,4 @@
-// FIX: Natives Homescreen-Widget „Heute verbrauchen“ (Top-3-MHD + Bon-Scan-Direktstart) ohne neue Dependencies ergänzt.
+// FIX: P0 OOM-Crash, Bitmap-Recycle, Locale.ROOT, Widget-Timeout/RemoteViews, Atomares Auto-Backup und CurrencyFormatter behoben.
 package com.example.myapplication
 
 import android.app.PendingIntent
@@ -10,7 +10,9 @@ import android.widget.RemoteViews
 import com.example.myapplication.data.AppDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
@@ -18,17 +20,19 @@ class FoodRadarWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val db = AppDatabase.getDatabase(context)
-                val allItems = db.fridgeItemDao().getAllFridgeItemsSync()
-                val topUrgent = allItems
-                    .filter { !it.isDeleted && it.expiryDate != null }
-                    .sortedBy { it.expiryDate ?: Long.MAX_VALUE }
-                    .take(3)
+                withTimeout(8_000L) {
+                    val db = AppDatabase.getDatabase(context)
+                    val allItems = db.fridgeItemDao().getAllFridgeItemsSync()
+                    val topUrgent = allItems
+                        .filter { !it.isDeleted && it.expiryDate != null }
+                        .sortedBy { it.expiryDate ?: Long.MAX_VALUE }
+                        .take(3)
 
-                for (appWidgetId in appWidgetIds) {
-                    updateAppWidget(context, appWidgetManager, appWidgetId, topUrgent)
+                    for (appWidgetId in appWidgetIds) {
+                        updateAppWidget(context, appWidgetManager, appWidgetId, topUrgent)
+                    }
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -95,7 +99,7 @@ class FoodRadarWidgetProvider : AppWidgetProvider() {
                         val (infoStr, colorRes) = when {
                             days < 0 -> Pair("Abgelaufen (${-days}d)", android.graphics.Color.parseColor("#E53935"))
                             days == 0 -> Pair("Heute fällig!", android.graphics.Color.parseColor("#E53935"))
-                            days <= 3 -> Pair("Noch $days Tage", android.graphics.Color.parseColor("#FBC02D"))
+                            days == 1 -> Pair("Noch 1 Tag", android.graphics.Color.parseColor("#FBC02D"))
                             else -> Pair("Noch $days Tage", android.graphics.Color.parseColor("#4CAF50"))
                         }
                         views.setTextViewText(infoId, infoStr)

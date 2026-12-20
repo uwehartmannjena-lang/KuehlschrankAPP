@@ -114,6 +114,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.data.Product
+import androidx.compose.ui.tooling.preview.Preview
 import com.example.myapplication.ui.BarcodeScannerIconButton
 import com.example.myapplication.ui.rememberBarcodeScanner
 import java.util.Locale
@@ -654,7 +655,10 @@ fun ReceiptPreviewScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Button(
-                onClick = onConfirm,
+                onClick = {
+                    viewModel.saveImportedReceiptFingerprint(scannedProducts)
+                    onConfirm()
+                },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = scannedProducts.isNotEmpty()
             ) {
@@ -1623,4 +1627,20 @@ fun EmailReceiptSelectionDialog(
             }
         }
     )
+}
+
+@Preview(name = "Kassenbon Vorschau", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun ReceiptPreviewScreenPreview() {
+    val context = LocalContext.current
+    val viewModel = remember {
+        ReceiptScanViewModel(context.applicationContext as android.app.Application)
+    }
+    MaterialTheme {
+        ReceiptPreviewScreen(
+            viewModel = viewModel,
+            onConfirm = {},
+            onDismiss = {}
+        )
+    }
 }

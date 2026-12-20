@@ -3,6 +3,7 @@ package com.example.myapplication.ui
 // FIX: Alle verbliebenen deutschen UI-Texte entfernt und in allen 9 Sprachen (de, en, es, pt, fr, it, nl, pl, tr) inklusive Live-Audit auf dem Smartphone umgesetzt.
 // FIX: Vollständige Mehrsprachigkeit (9 Sprachen) für alle Screens, Filter, Hinzufügen-Button, Einstellungen, Plan, Einkaufsliste, Statistik und Standard-Verpackungseinheiten umgesetzt.
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import com.example.myapplication.R
 
 import android.widget.Toast
@@ -336,9 +337,9 @@ fun TodayPlanTab(
 
     LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp)
     ) {
         // 3-Tage-MHD-Rettungsplan Card
         item {
@@ -1093,5 +1094,37 @@ fun PlanMealDialog(
             }
         }
     )
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun PlanScreenPreview() {
+    MaterialTheme {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            val context = LocalContext.current
+            val db = remember {
+                com.example.myapplication.data.AppDatabase.getDatabase(context)
+            }
+            val viewModel = remember {
+                FridgeViewModel(db.fridgeItemDao(), context)
+            }
+            val samplePlans = listOf(
+                MealPlan(id = "1", date = System.currentTimeMillis(), recipeTitle = "Spaghetti Bolognese", mealType = "Abendessen"),
+                MealPlan(id = "2", date = System.currentTimeMillis() + 86400000L, recipeTitle = "Gemüse-Curry mit Reis", mealType = "Mittagessen")
+            )
+            val sampleInventory = listOf(
+                FridgeItem(id = "1", name = "Bio-Vollmilch", quantity = 1, unit = "Flasche", category = "Milchprodukte", expiryDate = System.currentTimeMillis() + 86400000L),
+                FridgeItem(id = "2", name = "Hähnchenschnitzel", quantity = 2, unit = "Stk.", category = "Fleisch", expiryDate = System.currentTimeMillis() - 86400000L)
+            )
+            PlanScreen(
+                viewModel = viewModel,
+                plans = samplePlans,
+                inventory = sampleInventory
+            )
+        }
+    }
 }
 

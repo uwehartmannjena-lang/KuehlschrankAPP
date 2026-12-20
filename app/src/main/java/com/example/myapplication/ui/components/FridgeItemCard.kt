@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.data.FridgeItem
@@ -264,8 +265,9 @@ fun FridgeItemCard(
                                 text = item.name,
                                 fontWeight = if (config.highContrastText) FontWeight.ExtraBold else FontWeight.Bold,
                                 fontSize = if (isCompact) 14.sp else 16.sp,
-                                maxLines = 3,
+                                maxLines = Int.MAX_VALUE,
                                 softWrap = true,
+                                overflow = TextOverflow.Visible,
                                 modifier = Modifier.weight(1f)
                             )
                             IconButton(
@@ -293,10 +295,20 @@ fun FridgeItemCard(
                                 shape = RoundedCornerShape(6.dp),
                                 color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
                             ) {
+                                val daysRem = item.expiryDate?.let { com.example.myapplication.ui.calculateDaysRemaining(it) }
+                                val expirySub = when {
+                                    daysRem == null -> ""
+                                    daysRem < 0 -> " • abgelaufen"
+                                    daysRem == 0 -> " • heute"
+                                    daysRem == 1 -> " • noch 1 Tag"
+                                    else -> " • noch $daysRem Tage"
+                                }
                                 Text(
-                                    text = com.example.myapplication.ui.getLocalizedLocation(item.storageLocation),
+                                    text = "${com.example.myapplication.ui.getLocalizedLocation(item.storageLocation)}$expirySub",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
@@ -469,3 +481,32 @@ fun getSeasonalTip(itemName: String): String? {
     if (lower.contains("spargel")) return "💡 Saison: April bis Juni. In ein feuchtes Tuch gewickelt kühlen."
     return null
 }
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+fun FridgeItemCardPreview() {
+    MaterialTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            FridgeItemCard(
+                item = FridgeItem(
+                    name = "2 XXL Hähnchenschnitzel",
+                    quantity = 1,
+                    unit = "Stk.",
+                    price = 3.99,
+                    expiryDate = System.currentTimeMillis() + TimeUnit.DAYS.toMillis(1),
+                    storageLocation = "Kühlschrank"
+                ),
+                isSelected = false,
+                isCompact = false,
+                cornerRadius = 12,
+                onDelete = {},
+                onEdit = {},
+                onConsume = {},
+                onWaste = {},
+                onToggleFav = {},
+                onLongClick = {}
+            )
+        }
+    }
+}
+

@@ -19,6 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.Icon
 import androidx.compose.ui.Modifier
 import com.example.myapplication.data.ProductEntity
 import com.example.myapplication.ui.screens.ProductDetailScreen
@@ -58,6 +61,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
@@ -171,7 +178,8 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
             val fridgeViewModel: FridgeViewModel = viewModel(factory = factory)
             val navController = rememberNavController()
 
-            val settingsViewModel: SettingsViewModel = viewModel()
+            val settingsFactory = remember { SettingsViewModelFactory(context) }
+            val settingsViewModel: SettingsViewModel = viewModel(factory = settingsFactory)
             val uiConfig by settingsViewModel.uiAppearance.collectAsState()
 
             LaunchedEffect(Unit) {
@@ -619,10 +627,11 @@ fun AppNavHost(
         }
         composable<SettingsRoute> {
             val context = LocalContext.current
+            var showSettingsHelp by remember { mutableStateOf(false) }
             SettingsScreen(
                 viewModel = fridgeViewModel,
                 onBack = { navController.popBackStack() },
-                onOpenHelp = { },
+                onOpenHelp = { showSettingsHelp = true },
                 onStartTour = { },
                 onExportBackup = { fridgeViewModel.exportBackup(context) },
                 onOpenWebCompanion = { },
@@ -631,6 +640,28 @@ fun AppNavHost(
                     navController.navigate(ReceiptScannerRoute)
                 }
             )
+            if (showSettingsHelp) {
+                AlertDialog(
+                    onDismissRequest = { showSettingsHelp = false },
+                    icon = { Icon(Icons.Outlined.HelpOutline, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                    title = { Text("Einstellungs-Hilfe & Kurzübersicht", fontWeight = FontWeight.Bold) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Willkommen in den FoodRadar-Einstellungen 🍏")
+                            Text("• Design & Darstellung: Passe Farb-Themes, Hintergründe, 3D-Kartenstile und Live-Vorschau an.")
+                            Text("• Vorrat, MHD & Einheiten: Verwalte Haushaltsgröße, Frische-Grenzwerte und eigene Mengeneinheiten.")
+                            Text("• Scan, KI & Automatisierung: Konfiguriere Barcode-Scanner, Offline-KI und automatische Bereinigungen.")
+                            Text("• Backup, Sync & E-Mail: Exportiere Backups, verbinde den Web-Companion oder IMAP E-Mail-Empfang.")
+                            Text("• Waage, Rechtliches & Feedback: Steuere Bluetooth-Waagen, Protokolle und Feedback.")
+                        }
+                    },
+                    confirmButton = {
+                        Button(onClick = { showSettingsHelp = false }) {
+                            Text("Verstanden")
+                        }
+                    }
+                )
+            }
         }
         composable<ReceiptScannerRoute> {
             ReceiptScannerScreen(

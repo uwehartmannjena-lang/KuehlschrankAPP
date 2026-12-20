@@ -1,4 +1,4 @@
-// FIX: Bild-Vorverarbeitung (EXIF-Rotation, proportionale Skalierung, Kontrast-/Graustufen-Optimierung) vor ML-Kit-OCR ergänzt.
+// FIX: Zwei-Pass-Dekodierung, OOM-Sicherheit, Skalierung vor EXIF-Rotation und try/finally für OCR-Kopie optimiert.
 package com.example.myapplication
 
 import android.content.Context
@@ -15,41 +15,91 @@ import java.io.InputStream
 object ReceiptImagePreprocessor {
 
     private const val MAX_WIDTH = 1600
+    private const val MAX_HEIGHT = 4800
 
-    /**
-     * Bereitet ein Bild von einer URI für die OCR-Verarbeitung und UI-Vorschau vor:
-     * 1. Korrigiert die EXIF-Rotation für korrekte Ausrichtung.
-     * 2. Skaliert proportional auf max. 1600px Breite (OOM-Schutz & Performance).
-     * 3. Erzeugt ZWEI Bitmaps:
-     *    - UI-Bitmap (korrekt gedreht & skaliert) für die Vorschau.
-     *    - OCR-Bitmap (mit Thermopapier-Filter: Graustufen + Kontrast/Helligkeit) für präzisere Texterkennung.
-     */
     fun prepareBitmapFromUri(context: Context, uri: Uri): Pair<Bitmap, Bitmap>? {
         var inputStream: InputStream? = null
+        var inputStream2: InputStream? = null
+        var rawBitmap: Bitmap? = null
+        var scaledBitmap: Bitmap? = null
+        var rotatedBitmap: Bitmap? = null
+        var ocrBitmap: Bitmap? = null
         try {
+            val options = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
             inputStream = context.contentResolver.openInputStream(uri) ?: return null
-            val rawBitmap = BitmapFactory.decodeStream(inputStream) ?: return null
+            BitmapFactory.decodeStream(inputStream, null, options)
+            inputStream.close()
+            inputStream = null
 
-            val orientation = getExifOrientation(context, uri)
-            val rotatedBitmap = rotateBitmap(rawBitmap, orientation)
-            if (rotatedBitmap !== rawBitmap && !rawBitmap.isRecycled) {
+            options.inSampleSize = calculateInSampleSize(options, MAX_WIDTH, MAX_HEIGHT)
+            options.inJustDecodeBounds = false
+
+            inputStream2 = context.contentResolver.openInputStream(uri) ?: return null
+            rawBitmap = BitmapFactory.decodeStream(inputStream2, null, options) ?: return null
+            inputStream2.close()
+            inputStream2 = null
+
+            // 1. Erst skalieren
+            scaledBitmap = scaleProportionally(rawBitmap, MAX_WIDTH)
+            if (scaledBitmap !== rawBitmap && !rawBitmap.isRecycled) {
                 rawBitmap.recycle()
             }
+            rawBitmap = null
 
-            val scaledBitmap = scaleProportionally(rotatedBitmap, MAX_WIDTH)
-            if (scaledBitmap !== rotatedBitmap && !rotatedBitmap.isRecycled) {
-                rotatedBitmap.recycle()
+            // 2. Dann EXIF rotieren
+            val orientation = getExifOrientation(context, uri)
+            rotatedBitmap = rotateBitmap(scaledBitmap, orientation)
+            if (rotatedBitmap !== scaledBitmap && scaledBitmap != null && !scaledBitmap.isRecycled) {
+                scaledBitmap.recycle()
             }
+            scaledBitmap = null
 
-            val ocrBitmap = createThermalPaperOcrCopy(scaledBitmap)
-
-            return Pair(scaledBitmap, ocrBitmap)
+            // 3. OCR Copy erzeugen mit try/finally Schutz
+            try {
+                ocrBitmap = createThermalPaperOcrCopy(rotatedBitmap)
+                return Pair(rotatedBitmap, ocrBitmap)
+            } catch (t: Throwable) {
+                if (rotatedBitmap != null && !rotatedBitmap.isRecycled) {
+                    rotatedBitmap.recycle()
+                }
+                if (ocrBitmap != null && !ocrBitmap.isRecycled) {
+                    ocrBitmap.recycle()
+                }
+                throw t
+            }
+        } catch (oom: OutOfMemoryError) {
+            System.gc()
+            if (rawBitmap != null && !rawBitmap.isRecycled) rawBitmap.recycle()
+            if (scaledBitmap != null && !scaledBitmap.isRecycled) scaledBitmap.recycle()
+            if (rotatedBitmap != null && !rotatedBitmap.isRecycled) rotatedBitmap.recycle()
+            if (ocrBitmap != null && !ocrBitmap.isRecycled) ocrBitmap.recycle()
+            return null
         } catch (e: Exception) {
             e.printStackTrace()
+            if (rawBitmap != null && !rawBitmap.isRecycled) rawBitmap.recycle()
+            if (scaledBitmap != null && !scaledBitmap.isRecycled) scaledBitmap.recycle()
+            if (rotatedBitmap != null && !rotatedBitmap.isRecycled) rotatedBitmap.recycle()
+            if (ocrBitmap != null && !ocrBitmap.isRecycled) ocrBitmap.recycle()
             return null
         } finally {
             try { inputStream?.close() } catch (_: Exception) {}
+            try { inputStream2?.close() } catch (_: Exception) {}
         }
+    }
+
+    private fun calculateInSampleSize(options: BitmapFactory.Options, reqWidth: Int, reqHeight: Int): Int {
+        val (height: Int, width: Int) = options.run { outHeight to outWidth }
+        var inSampleSize = 1
+        if (height > reqHeight || width > reqWidth) {
+            val halfHeight: Int = height / 2
+            val halfWidth: Int = width / 2
+            while ((halfHeight / inSampleSize) >= reqHeight && (halfWidth / inSampleSize) >= reqWidth) {
+                inSampleSize *= 2
+            }
+        }
+        return inSampleSize.coerceAtLeast(1)
     }
 
     private fun getExifOrientation(context: Context, uri: Uri): Int {
@@ -70,31 +120,45 @@ object ReceiptImagePreprocessor {
     }
 
     fun rotateBitmap(bitmap: Bitmap, orientation: Int): Bitmap {
-        val matrix = Matrix()
-        when (orientation) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
-            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
-            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
-            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
-            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
-            else -> return bitmap
-        }
         return try {
+            val matrix = Matrix()
+            when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+                ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+                ExifInterface.ORIENTATION_TRANSPOSE -> {
+                    matrix.postRotate(90f)
+                    matrix.postScale(-1f, 1f)
+                }
+                ExifInterface.ORIENTATION_TRANSVERSE -> {
+                    matrix.postRotate(270f)
+                    matrix.postScale(-1f, 1f)
+                }
+                else -> return bitmap
+            }
             Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        } catch (oom: OutOfMemoryError) {
+            System.gc()
+            bitmap
         } catch (_: Exception) {
             bitmap
         }
     }
 
     private fun scaleProportionally(bitmap: Bitmap, maxWidth: Int): Bitmap {
-        val width = bitmap.width
-        val height = bitmap.height
-        if (width <= maxWidth) return bitmap
-        val aspectRatio = height.toFloat() / width.toFloat()
-        val targetWidth = maxWidth
-        val targetHeight = (targetWidth * aspectRatio).toInt().coerceAtLeast(1)
         return try {
+            val width = bitmap.width
+            val height = bitmap.height
+            if (width <= maxWidth) return bitmap
+            val aspectRatio = height.toFloat() / width.toFloat()
+            val targetWidth = maxWidth
+            val targetHeight = (targetWidth * aspectRatio).toInt().coerceAtLeast(1)
             Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
+        } catch (oom: OutOfMemoryError) {
+            System.gc()
+            bitmap
         } catch (_: Exception) {
             bitmap
         }

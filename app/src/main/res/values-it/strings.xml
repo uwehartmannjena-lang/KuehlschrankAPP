@@ -457,4 +457,7 @@
     <string name="scan_log_desc">Apri registro</string>
     <string name="scan_log_send_dev">Invia allo Sviluppatore</string>
     <string name="scan_log_privacy_hint">I dati sensibili di pagamento e indirizzo vengono oscurati automaticamente. Verifichi l\'email prima dell\'invio.</string>
+    <string name="set_img_hidden">Nascondi</string>
+    <string name="set_mhd_progress_bar">Barra di progresso</string>
+    <string name="set_nav_icons_only">Solo icone</string>
 </resources>

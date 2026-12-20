@@ -6,9 +6,11 @@ import android.app.Application
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.myapplication.data.AppDatabase
+import com.example.myapplication.data.BudgetConfig
 import com.example.myapplication.data.UiAppearanceConfig
 import com.example.myapplication.data.UserLearnedCorrection
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +48,14 @@ import java.util.Locale
 val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings_datastore")
 
 // FIX: E-Mail-Postfach-Verknüpfung (IMAP/App-Passwort) in Einstellungen und Worker integriert.
-class SettingsViewModel(application: Application) : AndroidViewModel(application) {
+class SettingsViewModelFactory(private val context: Context) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        return SettingsViewModel(context.applicationContext) as T
+    }
+}
+
+class SettingsViewModel(val applicationContext: Context) : ViewModel() {
 
     companion object {
         val BASE_UNITS = listOf("Stk.", "g", "kg", "ml", "L", "Packung")
@@ -164,10 +173,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    private val db = AppDatabase.getDatabase(application)
+    private val db = AppDatabase.getDatabase(applicationContext)
     private val userLearnedDao = db.userLearnedDao()
-    private val prefs = application.getSharedPreferences("receipt_folder_prefs", Context.MODE_PRIVATE)
-    private val settingsPrefs = application.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
+    private val prefs = applicationContext.getSharedPreferences("receipt_folder_prefs", Context.MODE_PRIVATE)
+    private val settingsPrefs = applicationContext.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
 
     private val _learnedCorrections = MutableStateFlow<List<UserLearnedCorrection>>(emptyList())
     val learnedCorrections: StateFlow<List<UserLearnedCorrection>> = _learnedCorrections.asStateFlow()
@@ -190,7 +199,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _forceOfflineAi = MutableStateFlow(settingsPrefs.getBoolean(PREF_FORCE_OFFLINE_AI, false))
     val forceOfflineAi: StateFlow<Boolean> = _forceOfflineAi.asStateFlow()
 
-    private val _budgetLimit = MutableStateFlow(settingsPrefs.getInt(PREF_BUDGET_LIMIT, 150))
+    private val _budgetLimit = MutableStateFlow(settingsPrefs.getInt(PREF_BUDGET_LIMIT, 500))
     val budgetLimit: StateFlow<Int> = _budgetLimit.asStateFlow()
 
     private val _openedShelfLife = MutableStateFlow(settingsPrefs.getInt(PREF_OPENED_SHELF_LIFE, 3))
@@ -231,7 +240,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    private val _uiAppearance = MutableStateFlow(getUiAppearanceConfig(application))
+    private val _uiAppearance = MutableStateFlow(getUiAppearanceConfig(applicationContext))
     val uiAppearance: StateFlow<UiAppearanceConfig> = _uiAppearance.asStateFlow()
 
     fun updateUiAppearance(update: (UiAppearanceConfig) -> UiAppearanceConfig) {
@@ -279,13 +288,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         settingsPrefs.edit().putString(PREF_APP_DESIGN_STYLE, style).apply()
     }
 
-    val emailAddressFlow: Flow<String> = getApplication<Application>().settingsDataStore.data
+    val emailAddressFlow: Flow<String> = applicationContext.settingsDataStore.data
         .map { prefs -> prefs[KEY_EMAIL_ADDRESS] ?: settingsPrefs.getString(PREF_EMAIL_ADDRESS, "") ?: "" }
 
-    val emailPasswordFlow: Flow<String> = getApplication<Application>().settingsDataStore.data
+    val emailPasswordFlow: Flow<String> = applicationContext.settingsDataStore.data
         .map { prefs -> prefs[KEY_EMAIL_APP_PASSWORD] ?: settingsPrefs.getString(PREF_EMAIL_APP_PASSWORD, "") ?: "" }
 
-    val imapServerFlow: Flow<String> = getApplication<Application>().settingsDataStore.data
+    val imapServerFlow: Flow<String> = applicationContext.settingsDataStore.data
         .map { prefs -> prefs[KEY_IMAP_SERVER] ?: settingsPrefs.getString(PREF_IMAP_SERVER, "imap.gmail.com") ?: "imap.gmail.com" }
 
     val emailAddress: StateFlow<String> = emailAddressFlow
@@ -303,7 +312,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         val cleanHost = imapServer.trim().ifBlank { "imap.gmail.com" }
 
         viewModelScope.launch(Dispatchers.IO) {
-            getApplication<Application>().settingsDataStore.edit { prefs ->
+            applicationContext.settingsDataStore.edit { prefs ->
                 prefs[KEY_EMAIL_ADDRESS] = cleanEmail
                 prefs[KEY_EMAIL_APP_PASSWORD] = cleanPass
                 prefs[KEY_IMAP_SERVER] = cleanHost
@@ -317,7 +326,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             .apply()
 
         EmailFetchWorker.saveEmailCredentials(
-            context = getApplication(),
+            context = applicationContext,
             host = cleanHost,
             port = 993,
             user = cleanEmail,
@@ -371,6 +380,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         val safeLimit = limit.coerceAtLeast(0)
         _budgetLimit.value = safeLimit
         settingsPrefs.edit().putInt(PREF_BUDGET_LIMIT, safeLimit).apply()
+        val currentMonthYear = SimpleDateFormat("MM.yyyy", Locale.GERMANY).format(Date())
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                db.fridgeItemDao().insertBudget(BudgetConfig(currentMonthYear, safeLimit.toDouble()))
+            } catch (_: Exception) {}
+        }
     }
 
     fun setOpenedShelfLife(days: Int) {
@@ -439,7 +454,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setScanInterval(minutes: Long) {
         _scanIntervalMinutes.value = minutes
-        FolderObserverWorker.updateInterval(getApplication(), minutes)
+        FolderObserverWorker.updateInterval(applicationContext, minutes)
     }
 
     fun createFullJsonBackup(context: Context, onResult: ((Boolean, String) -> Unit)? = null) {

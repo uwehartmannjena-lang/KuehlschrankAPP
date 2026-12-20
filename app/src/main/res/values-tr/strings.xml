@@ -457,4 +457,7 @@
     <string name="scan_log_desc">Günlüğü aç</string>
     <string name="scan_log_send_dev">Geliştiriciye Gönder</string>
     <string name="scan_log_privacy_hint">Hassas ödeme ve adres verileri otomatik olarak gizlenir. Göndermeden önce e-postayı kontrol edersiniz.</string>
+    <string name="set_img_hidden">Gizli</string>
+    <string name="set_mhd_progress_bar">İlerleme çubuğu</string>
+    <string name="set_nav_icons_only">Yalnızca simgeler</string>
 </resources>

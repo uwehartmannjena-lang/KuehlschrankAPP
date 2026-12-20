@@ -509,7 +509,10 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                         Text(
                             "Einkaufsliste",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (!isSupermarketMode) FontWeight.Bold else FontWeight.Normal
+                            fontWeight = if (!isSupermarketMode) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -1029,7 +1032,10 @@ fun LiveBudgetCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Icon(
                         Icons.Default.Calculate,
                         contentDescription = null,
@@ -1039,7 +1045,9 @@ fun LiveBudgetCard(
                     Text(
                         if (isSupermarketMode) stringResource(R.string.shop_checkout_title) else stringResource(R.string.shop_estimated_value),
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -1199,25 +1207,28 @@ fun ModernShoppingItemCard(
             containerColor = if (item.isChecked) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = config.cardOpacity * 0.5f) else MaterialTheme.colorScheme.surface.copy(alpha = config.cardOpacity)
         )
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { onToggle() }
-                .padding(if (isSupermarketMode) 16.dp else 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(if (isSupermarketMode) 16.dp else 12.dp)
         ) {
-            // Checkbox
-            Checkbox(
-                checked = item.isChecked,
-                onCheckedChange = { onToggle() },
-                modifier = if (isSupermarketMode) Modifier.size(28.dp) else Modifier
-            )
-
-            Spacer(Modifier.width(8.dp))
-
-            // Item Details
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            // Line 1: Checkbox + full article name + favorite icon
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = item.isChecked,
+                        onCheckedChange = { onToggle() },
+                        modifier = if (isSupermarketMode) Modifier.size(28.dp) else Modifier
+                    )
+                    Spacer(Modifier.width(8.dp))
                     if (item.urgency == "URGENT" && !item.isChecked) {
                         Box(
                             modifier = Modifier
@@ -1234,14 +1245,42 @@ fun ModernShoppingItemCard(
                         textDecoration = if (item.isChecked) TextDecoration.LineThrough else TextDecoration.None,
                         color = if (item.isChecked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        softWrap = true,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
                 }
 
+                if (!isSupermarketMode && !item.isChecked) {
+                    IconButton(
+                        onClick = { viewModel.toggleShoppingItemFavorite(item) },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = getFavoriteIconVector(viewModel.favoriteIconName.value),
+                            contentDescription = if (item.isFavorite) "Favorit entfernen" else "Als Favorit markieren",
+                            tint = if (item.isFavorite) viewModel.favoriteIconColor.value else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            // Line 2: Notes & price left, compact quantity stepper & edit icon right
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    Spacer(Modifier.width(if (isSupermarketMode) 36.dp else 32.dp))
+
                     if (item.quantity > 1 || item.unit != "Stk.") {
                         Text(
                             "${item.quantity} ${item.unit}",
@@ -1280,79 +1319,38 @@ fun ModernShoppingItemCard(
                         )
                     }
                 }
-            }
 
-            // Controls (Quantity Stepper, Edit Button & Favorite Button in standard mode)
-            if (!isSupermarketMode && !item.isChecked) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = { viewModel.toggleShoppingItemFavorite(item) },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = getFavoriteIconVector(viewModel.favoriteIconName.value),
-                            contentDescription = if (item.isFavorite) "Favorit entfernen" else "Als Favorit markieren",
-                            tint = if (item.isFavorite) viewModel.favoriteIconColor.value else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                            modifier = Modifier.size(20.dp)
+                if (!isSupermarketMode && !item.isChecked) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { viewModel.updateShoppingItemQuantity(item, item.quantity - 1) },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(Icons.Default.RemoveCircleOutline, "Minus", modifier = Modifier.size(18.dp))
+                        }
+
+                        Text(
+                            "${item.quantity}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 2.dp)
                         )
-                    }
 
-                    IconButton(
-                        onClick = { viewModel.updateShoppingItemQuantity(item, item.quantity - 1) },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(Icons.Default.RemoveCircleOutline, "Minus", modifier = Modifier.size(20.dp))
-                    }
+                        IconButton(
+                            onClick = { viewModel.updateShoppingItemQuantity(item, item.quantity + 1) },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(Icons.Default.AddCircleOutline, "Plus", modifier = Modifier.size(18.dp))
+                        }
 
-                    Text(
-                        "${item.quantity}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
-
-                    IconButton(
-                        onClick = { viewModel.updateShoppingItemQuantity(item, item.quantity + 1) },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(Icons.Default.AddCircleOutline, "Plus", modifier = Modifier.size(20.dp))
+                        IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Default.Edit, "Bearbeiten", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-
-                    IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Edit, "Bearbeiten", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            } else if (isSupermarketMode && !item.isChecked) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = { viewModel.toggleShoppingItemFavorite(item) },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = getFavoriteIconVector(viewModel.favoriteIconName.value),
-                            contentDescription = if (item.isFavorite) "Favorit entfernen" else "Als Favorit markieren",
-                            tint = if (item.isFavorite) viewModel.favoriteIconColor.value else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    // Large "Gekauft" button in Supermarket mode
+                } else if (isSupermarketMode && !item.isChecked) {
                     IconButton(onClick = onToggle) {
-                        Icon(
-                            Icons.Default.CheckCircle,
-                            "Abhaken",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(32.dp)
-                        )
+                        Icon(Icons.Default.ShoppingCart, "Gekauft", tint = MaterialTheme.colorScheme.primary)
                     }
-                }
-            }
-
-            if (item.isChecked) {
-                IconButton(
-                    onClick = { viewModel.removeFromShoppingList(item) },
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(Icons.Default.Delete, "Löschen", tint = MaterialTheme.colorScheme.error)
                 }
             }
         }

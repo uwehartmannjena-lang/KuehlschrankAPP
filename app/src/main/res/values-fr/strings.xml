@@ -457,4 +457,7 @@
     <string name="scan_log_desc">Ouvrir le journal</string>
     <string name="scan_log_send_dev">Envoyer au Développeur</string>
     <string name="scan_log_privacy_hint">Les données de paiement et d\'adresse sensibles sont masquées automatiquement. Vous vérifiez l\'e-mail avant l\'envoi.</string>
+    <string name="set_img_hidden">Masqué</string>
+    <string name="set_mhd_progress_bar">Barre de progression</string>
+    <string name="set_nav_icons_only">Icônes seulement</string>
 </resources>

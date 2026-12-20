@@ -36,6 +36,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -703,6 +704,23 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
             emptyMap()
         }
 
+        val uniqueNames = products.map { (it.rawText?.takeIf { t -> t.isNotBlank() } ?: it.name).trim() }.distinct()
+        val historyMap = mutableMapOf<String, com.example.myapplication.data.PriceRecord?>()
+        uniqueNames.chunked(10).forEach { batch ->
+            val batchResults = coroutineScope {
+                batch.map { name ->
+                    async(Dispatchers.IO) {
+                        name to try {
+                            dao.getHistoryByName(name).firstOrNull { it.price > 0.0 }
+                        } catch (_: Throwable) {
+                            null
+                        }
+                    }
+                }.awaitAll()
+            }
+            historyMap.putAll(batchResults.toMap())
+        }
+
         val validated = mutableListOf<Product>()
         for (prod in products) {
             val rawName = prod.rawText?.takeIf { it.isNotBlank() } ?: prod.name
@@ -751,13 +769,11 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                 } catch (_: Exception) {}
             }
 
-            val prevUnitPrice = try {
-                val past = dao.getHistoryByName(cleanName).firstOrNull { it.price > 0.0 }
-                if (past != null) {
-                    val div = if (past.quantity in 1..98) past.quantity else 1
-                    past.price / div
-                } else 0.0
-            } catch (_: Throwable) { 0.0 }
+            val past = historyMap[cleanName] ?: historyMap[rawName]
+            val prevUnitPrice = if (past != null && past.price > 0.0) {
+                val div = if (past.quantity in 1..98) past.quantity else 1
+                past.price / div
+            } else 0.0
 
             validated.add(
                 prod.copy(

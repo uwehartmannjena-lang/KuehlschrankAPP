@@ -65,6 +65,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -774,4 +775,95 @@ private enum class FridgeStorageFilter(val label: String) {
     FRIDGE("Kühlschrank"),
     FREEZER("Gefrierfach"),
     PANTRY("Vorrat")
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+fun FridgeScreenPreview() {
+    MaterialTheme {
+        val sampleItems = listOf(
+            FridgeItem(
+                name = "2 XXL Hähnchenschnitzel",
+                quantity = 1,
+                unit = "Stk.",
+                category = "Fleisch",
+                price = 3.99,
+                expiryDate = System.currentTimeMillis() + 86400000L, // 1 Tag (bald fällig)
+                storageLocation = "Kühlschrank"
+            ),
+            FridgeItem(
+                name = "Bio-Vollmilch 1,5%",
+                quantity = 2,
+                unit = "Flaschen",
+                category = "Milchprodukte",
+                price = 1.49,
+                expiryDate = System.currentTimeMillis() + 3 * 86400000L,
+                storageLocation = "Kühlschrank"
+            ),
+            FridgeItem(
+                name = "Avocados (Hass)",
+                quantity = 3,
+                unit = "Stk.",
+                category = "Obst & Gemüse",
+                price = 2.49,
+                expiryDate = System.currentTimeMillis() + 5 * 86400000L,
+                storageLocation = "Vorratskammer"
+            ),
+            FridgeItem(
+                name = "Gouda Käse am Stück",
+                quantity = 1,
+                unit = "Pkg.",
+                category = "Käse",
+                price = 2.29,
+                expiryDate = System.currentTimeMillis() + 7 * 86400000L,
+                storageLocation = "Kühlschrank"
+            )
+        )
+
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Kühlschrank Profi 🍏 (Vorschau)",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Beispiel-Artikel (${sampleItems.size}):",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                sampleItems.forEach { item ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp)
+                        ) {
+                            Text(
+                                text = item.name,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "Menge: ${item.quantity} ${item.unit} | Ort: ${item.storageLocation} | Preis: ${item.price} €",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

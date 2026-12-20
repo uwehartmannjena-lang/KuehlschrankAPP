@@ -457,4 +457,7 @@
     <string name="scan_log_desc">Logboek openen</string>
     <string name="scan_log_send_dev">Verzenden naar Ontwikkelaar</string>
     <string name="scan_log_privacy_hint">Gevoelige betaal- en adresgegevens worden automatisch verborgen. Je controleert de e-mail zelf voor verzending.</string>
+    <string name="set_img_hidden">Verborgen</string>
+    <string name="set_mhd_progress_bar">Voortgangsbalk</string>
+    <string name="set_nav_icons_only">Alleen iconen</string>
 </resources>

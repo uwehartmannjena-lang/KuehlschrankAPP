@@ -393,6 +393,15 @@ fun MainScreenContent(
     LaunchedEffect(initialTab) {
         selectedTab = initialTab
     }
+    val chefkochUrl by com.example.myapplication.data.ChefkochHelper.currentChefkochUrl.collectAsState()
+    val activeChefkochUrl = chefkochUrl
+    if (activeChefkochUrl != null) {
+        com.example.myapplication.ui.screens.ProspektWebViewDialog(
+            storeName = "Chefkoch.de",
+            url = activeChefkochUrl,
+            onDismiss = { com.example.myapplication.data.ChefkochHelper.currentChefkochUrl.value = null }
+        )
+    }
     var isBottomBarExpanded by rememberSaveable { mutableStateOf(true) }
     var showMenu by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -969,9 +978,11 @@ fun MainScreenContent(
             floatingActionButton = {
                 // FIX: Dreidimensionales "FoodRadar"-Branding mit Rotation, 3D-Kühlschrank, interaktiver Glow-Gesten für den Hinzufügen-Button und Performance-Gradients integriert.
                 // FIX: Haptisches Feedback (Haptic Glass) für 3D-Buttons integriert
-                FloatingAddButton(
-                    onClick = { showFabSheet = true }
-                )
+                if (selectedTab != 1) {
+                    FloatingAddButton(
+                        onClick = { showFabSheet = true }
+                    )
+                }
             }
         ) { paddingValues ->
             Column(modifier = Modifier.padding(paddingValues).fillMaxSize()) {

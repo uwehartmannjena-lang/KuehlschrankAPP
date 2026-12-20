@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,8 +74,9 @@ fun FridgeItemRow(
                 text = item.name,
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
-                maxLines = 3,
+                maxLines = Int.MAX_VALUE,
                 softWrap = true,
+                overflow = TextOverflow.Visible,
                 style = MaterialTheme.typography.titleMedium
             )
             item.brand?.let {
@@ -86,9 +88,19 @@ fun FridgeItemRow(
                     )
                 }
             }
+            val daysRem = item.expiryDate?.let { com.example.myapplication.ui.calculateDaysRemaining(it) } ?: 0
+            val expiryDesc = when {
+                item.expiryDate == null -> ""
+                daysRem < 0 -> " • abgelaufen"
+                daysRem == 0 -> " • heute ablaufend"
+                daysRem == 1 -> " • noch 1 Tag"
+                else -> " • noch $daysRem Tage"
+            }
             Text(
-                text = "${item.quantity} ${com.example.myapplication.ui.getLocalizedUnit(item.unit)} • ${com.example.myapplication.ui.getLocalizedLocation(item.storageLocation)}",
+                text = "${item.quantity} ${com.example.myapplication.ui.getLocalizedUnit(item.unit)} • ${com.example.myapplication.ui.getLocalizedLocation(item.storageLocation)}$expiryDesc",
                 fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

@@ -246,7 +246,7 @@ object StatisticsHelper {
         val rescueRate = if (totalHandled > 0) {
             (totalConsumed.toDouble() / totalHandled.toDouble()) * 100.0
         } else {
-            100.0
+            0.0
         }
 
         val wastedVal = wasted.sumOf { it.price * it.quantity }

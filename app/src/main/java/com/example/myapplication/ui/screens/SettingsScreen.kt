@@ -8,6 +8,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +41,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import android.widget.Toast
 // FIX: Alle verbliebenen deutschen UI-Texte, 3-Punkte-Menü, FAB-Überlagerung und Bottom-Nav-Labels in allen 9 Sprachen umgesetzt.
 // FIX: Alle verbliebenen deutschen UI-Texte entfernt und in allen 9 Sprachen (de, en, es, pt, fr, it, nl, pl, tr) inklusive Live-Audit auf dem Smartphone umgesetzt.
+import android.content.res.Configuration
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import com.example.myapplication.ui.getLocalizedLayoutDensity
 import com.example.myapplication.ui.getLocalizedProductImageMode
@@ -44,7 +52,7 @@ import com.example.myapplication.ui.getLocalizedNavBarStyle
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -168,12 +176,75 @@ fun UiDesignStudioLivePreviewCard(config: UiAppearanceConfig) {
     }
 }
 
+@Composable
+fun CollapsibleSettingsCategory(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle)
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = if (expanded) "Einklappen" else "Ausklappen",
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+            AnimatedVisibility(
+                visible = expanded,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    content()
+                }
+            }
+        }
+    }
+}
+
 // FIX: In-App Protokollführer (AppLogger) inkl. Copy-Button und IMAP-Timeouts integriert.
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     viewModel: FridgeViewModel? = null,
-    settingsViewModel: SettingsViewModel = viewModel(),
+    settingsViewModel: SettingsViewModel = viewModel(factory = com.example.myapplication.SettingsViewModelFactory(LocalContext.current)),
     onBack: () -> Unit = {},
     onOpenHelp: () -> Unit = {},
     onStartTour: () -> Unit = {},
@@ -339,6 +410,8 @@ fun SettingsScreen(
             )
         }
     ) { paddingValues ->
+        var expandedCategory by remember { mutableStateOf("Design & Darstellung") }
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -346,17 +419,129 @@ fun SettingsScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // FIX: Einstellungs-Option und dynamische Umschaltung für die 5 verschiedenen App-Design-Stile implementiert.
-            // 0. APP-DESIGN & LOGO-STIL
+            // FIX: Akkordeon-Kategorien für Einstellungen, Live-Vorschau und 1-Klick-Design-Profile integriert.
             item {
-                ModernSettingsCard(
-                    title = stringResource(R.string.set_appearance_studio_title),
-                    subtitle = stringResource(R.string.set_appearance_studio_sub),
+                CollapsibleSettingsCategory(
+                    title = "Design & Darstellung",
                     icon = Icons.Outlined.Palette,
-                    iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    iconColor = MaterialTheme.colorScheme.primary
+                    expanded = expandedCategory == "Design & Darstellung",
+                    onToggle = { expandedCategory = if (expandedCategory == "Design & Darstellung") "" else "Design & Darstellung" }
                 ) {
                     UiDesignStudioLivePreviewCard(config = uiConfig)
+
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "Hell- / Dunkel-Modus",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(AppThemeMode.entries) { mode ->
+                            FilterChip(
+                                selected = uiConfig.themeMode == mode,
+                                onClick = {
+                                    settingsViewModel.updateUiAppearance { it.copy(themeMode = mode) }
+                                },
+                                label = { Text(mode.displayName) }
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "Vorgefertigte Design-Profile",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            Triple("Hell & Frisch", Color(0xFF426B4A), BackgroundPreset.FRESH_MINT),
+                            Triple("Dunkel Modern", Color(0xFFB4D5AF), BackgroundPreset.SLATE_DARK),
+                            Triple("OLED Kontrast", Color(0xFF00E676), BackgroundPreset.SLATE_DARK),
+                            Triple("Kompakt Hell", Color(0xFF9A5528), BackgroundPreset.WARM_LINEN)
+                        ).forEach { (profileName, tileColor, preset) ->
+                            ElevatedCard(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        when (profileName) {
+                                            "Hell & Frisch" -> {
+                                                settingsViewModel.updateUiAppearance {
+                                                    it.copy(
+                                                        themeMode = AppThemeMode.LIGHT,
+                                                        backgroundPreset = preset,
+                                                        cardStyle = CardStyle.GLASSMORPHISM,
+                                                        accentPreset = AppAccentColor.SAGE
+                                                    )
+                                                }
+                                            }
+                                            "Dunkel Modern" -> {
+                                                settingsViewModel.updateUiAppearance {
+                                                    it.copy(
+                                                        themeMode = AppThemeMode.DARK,
+                                                        backgroundPreset = preset,
+                                                        cardStyle = CardStyle.ELEVATED_3D,
+                                                        accentPreset = AppAccentColor.SAGE
+                                                    )
+                                                }
+                                            }
+                                            "OLED Kontrast" -> {
+                                                settingsViewModel.updateUiAppearance {
+                                                    it.copy(
+                                                        themeMode = AppThemeMode.OLED_BLACK,
+                                                        backgroundPreset = preset,
+                                                        cardStyle = CardStyle.OUTLINED_FLAT,
+                                                        accentPreset = AppAccentColor.OCEAN
+                                                    )
+                                                }
+                                            }
+                                            "Kompakt Hell" -> {
+                                                settingsViewModel.updateUiAppearance {
+                                                    it.copy(
+                                                        themeMode = AppThemeMode.LIGHT,
+                                                        backgroundPreset = preset,
+                                                        cardStyle = CardStyle.OUTLINED_FLAT,
+                                                        layoutDensity = LayoutDensity.COMPACT,
+                                                        accentPreset = AppAccentColor.TERRACOTTA
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    },
+                                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clip(CircleShape)
+                                            .background(tileColor)
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = profileName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     Spacer(Modifier.height(12.dp))
 
@@ -453,22 +638,6 @@ fun SettingsScreen(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
-                    Spacer(Modifier.height(6.dp))
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        items(AppThemeMode.entries) { mode ->
-                            FilterChip(
-                                selected = uiConfig.themeMode == mode,
-                                onClick = {
-                                    settingsViewModel.updateUiAppearance { it.copy(themeMode = mode) }
-                                },
-                                label = { Text(mode.displayName) }
-                            )
-                        }
-                    }
-
                     Spacer(Modifier.height(10.dp))
                     Text(
                         text = stringResource(R.string.set_select_accent_color),
@@ -2384,6 +2553,78 @@ fun BetaTesterFeedbackSection(modifier: Modifier = Modifier) {
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.set_copy_report_btn))
             }
+        }
+    }
+}
+
+@Preview(name = "SettingsScreen Light", showBackground = true)
+@Preview(name = "SettingsScreen Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun SettingsScreenPreview() {
+    com.example.myapplication.ui.theme.KuehlschrankProfiTheme {
+        SettingsScreen()
+    }
+}
+
+@Preview(name = "UI Design Studio Live Preview Card", showBackground = true)
+@Composable
+fun UiDesignStudioLivePreviewCardPreview() {
+    com.example.myapplication.ui.theme.KuehlschrankProfiTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            UiDesignStudioLivePreviewCard(
+                config = UiAppearanceConfig(
+                    themeMode = AppThemeMode.LIGHT,
+                    accentPreset = AppAccentColor.SAGE,
+                    cardStyle = CardStyle.GLASSMORPHISM,
+                    mhdDisplayMode = MhdDisplayFormat.DAYS_LEFT,
+                    mhdTrafficLightStyle = MhdTrafficLightStyle.CLASSIC,
+                    productImageMode = ProductImageMode.LARGE,
+                    cardCornerRadiusDp = 16,
+                    cardOpacity = 0.85f
+                )
+            )
+        }
+    }
+}
+
+@Preview(name = "Email Settings Section", showBackground = true)
+@Composable
+fun EmailSettingsSectionPreview() {
+    com.example.myapplication.ui.theme.KuehlschrankProfiTheme {
+        val context = LocalContext.current
+        val settingsViewModel = remember { SettingsViewModel(context.applicationContext) }
+        Box(modifier = Modifier.padding(16.dp)) {
+            EmailSettingsSection(viewModel = settingsViewModel)
+        }
+    }
+}
+
+@Preview(name = "Bluetooth Scale Section", showBackground = true)
+@Composable
+fun BluetoothScaleSectionPreview() {
+    com.example.myapplication.ui.theme.KuehlschrankProfiTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            BluetoothScaleSection()
+        }
+    }
+}
+
+@Preview(name = "Legal Compliance Section", showBackground = true)
+@Composable
+fun LegalComplianceSectionPreview() {
+    com.example.myapplication.ui.theme.KuehlschrankProfiTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            LegalComplianceSection()
+        }
+    }
+}
+
+@Preview(name = "Beta Tester Feedback Section", showBackground = true)
+@Composable
+fun BetaTesterFeedbackSectionPreview() {
+    com.example.myapplication.ui.theme.KuehlschrankProfiTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            BetaTesterFeedbackSection()
         }
     }
 }

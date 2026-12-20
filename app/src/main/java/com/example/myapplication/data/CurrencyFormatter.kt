@@ -1,8 +1,8 @@
+// FIX: P0 OOM-Crash, Bitmap-Recycle, Locale.ROOT, Widget-Timeout/RemoteViews, Atomares Auto-Backup und CurrencyFormatter behoben.
 package com.example.myapplication.data
 
-// FIX: Fehlende 9-Sprachen-Übersetzungen (Ansichten, Filter, Menü, Plan, Statistik, Hilfe-FAQs, Onboarding, Einstellungen), sprachabhängige Währungsformatierung und Layout-Fixes umgesetzt.
-
 import java.text.NumberFormat
+import java.util.Currency
 import java.util.Locale
 
 object CurrencyFormatter {
@@ -12,7 +12,8 @@ object CurrencyFormatter {
             val formatter = NumberFormat.getCurrencyInstance(locale)
             formatter.format(amount)
         } catch (_: Exception) {
-            String.format(locale, "%.2f €", amount)
+            val symbol = try { Currency.getInstance(locale).symbol } catch (_: Exception) { "€" }
+            String.format(locale, "%.2f %s", amount, symbol)
         }
     }
 

@@ -1,11 +1,12 @@
 package com.example.myapplication.data
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.net.URLEncoder
 
 object ChefkochHelper {
+
+    val currentChefkochUrl = MutableStateFlow<String?>(null)
 
     fun cleanIngredientForChefkoch(raw: String): String {
         var text = raw.replace(",", " ")
@@ -45,17 +46,11 @@ object ChefkochHelper {
 
     fun openChefkoch(context: Context, ingredients: List<String>) {
         val url = buildChefkochSearchUrl(ingredients)
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        context.startActivity(intent)
+        currentChefkochUrl.value = url
     }
 
     fun openChefkochUrl(context: Context, recipeUrl: String) {
         val url = if (recipeUrl.startsWith("http")) recipeUrl else buildChefkochSearchUrl(listOf(recipeUrl))
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        context.startActivity(intent)
+        currentChefkochUrl.value = url
     }
 }
