@@ -271,7 +271,14 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41
                 )
                 .addMigrations(
-                    legacyMigrationTo41(30), legacyMigrationTo41(31), legacyMigrationTo41(32),
+                    legacyMigrationTo41(1), legacyMigrationTo41(2), legacyMigrationTo41(3), legacyMigrationTo41(4),
+                    legacyMigrationTo41(5), legacyMigrationTo41(6), legacyMigrationTo41(7), legacyMigrationTo41(8),
+                    legacyMigrationTo41(9), legacyMigrationTo41(10), legacyMigrationTo41(11), legacyMigrationTo41(12),
+                    legacyMigrationTo41(13), legacyMigrationTo41(14), legacyMigrationTo41(15), legacyMigrationTo41(16),
+                    legacyMigrationTo41(17), legacyMigrationTo41(18), legacyMigrationTo41(19), legacyMigrationTo41(20),
+                    legacyMigrationTo41(21), legacyMigrationTo41(22), legacyMigrationTo41(23), legacyMigrationTo41(24),
+                    legacyMigrationTo41(25), legacyMigrationTo41(26), legacyMigrationTo41(27), legacyMigrationTo41(28),
+                    legacyMigrationTo41(29), legacyMigrationTo41(30), legacyMigrationTo41(31), legacyMigrationTo41(32),
                     legacyMigrationTo41(33), legacyMigrationTo41(34), legacyMigrationTo41(35), legacyMigrationTo41(36)
                 )
                 .build()
