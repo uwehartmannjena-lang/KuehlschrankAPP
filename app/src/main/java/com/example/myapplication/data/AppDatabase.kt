@@ -7,6 +7,8 @@ import android.util.Log
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(entities = [
     FridgeItem::class, WastedItem::class, ConsumedItem::class, CustomUnit::class, 
@@ -29,66 +31,92 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
-        val MIGRATION_33_34 = object : androidx.room.migration.Migration(33, 34) {
-            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE shopping_list ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0")
+        val MIGRATION_33_34 = object : Migration(33, 34) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    db.execSQL("ALTER TABLE shopping_list ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0")
+                } catch (e: Exception) {
+                    Log.e("AppDatabase", "Migration 33_34 failed", e)
+                }
             }
         }
 
-        val MIGRATION_35_36 = object : androidx.room.migration.Migration(35, 36) {
-            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        val MIGRATION_34_35 = object : Migration(34, 35) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    db.execSQL("ALTER TABLE fridge_items ADD COLUMN category TEXT NOT NULL DEFAULT 'Sonstiges'")
+                } catch (e: Exception) {
+                    Log.e("AppDatabase", "Migration 34_35 failed", e)
+                }
+            }
+        }
+
+        val MIGRATION_35_36 = object : Migration(35, 36) {
+            override fun migrate(db: SupportSQLiteDatabase) {
                 try {
                     db.execSQL("ALTER TABLE fridge_items ADD COLUMN calories TEXT NOT NULL DEFAULT ''")
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    Log.e("AppDatabase", "Migration 35_36 failed", e)
+                }
             }
         }
 
-        val MIGRATION_37_38 = object : androidx.room.migration.Migration(37, 38) {
-            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        val MIGRATION_36_37 = object : Migration(36, 37) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    db.execSQL("ALTER TABLE fridge_items ADD COLUMN brand TEXT DEFAULT NULL")
+                } catch (e: Exception) {
+                    Log.e("AppDatabase", "Migration 36_37 failed", e)
+                }
+            }
+        }
+
+        val MIGRATION_37_38 = object : Migration(37, 38) {
+            override fun migrate(db: SupportSQLiteDatabase) {
                 try {
                     db.execSQL("ALTER TABLE fridge_items ADD COLUMN isOpened INTEGER NOT NULL DEFAULT 0")
-                } catch (_: Exception) {}
+                } catch (e: Exception) { Log.e("AppDatabase", "M37_38 isOpened", e) }
                 try {
                     db.execSQL("ALTER TABLE fridge_items ADD COLUMN openedDate INTEGER DEFAULT NULL")
-                } catch (_: Exception) {}
+                } catch (e: Exception) { Log.e("AppDatabase", "M37_38 openedDate", e) }
                 try {
                     db.execSQL("ALTER TABLE fridge_items ADD COLUMN consumptionAfterOpeningDays INTEGER DEFAULT NULL")
-                } catch (_: Exception) {}
+                } catch (e: Exception) { Log.e("AppDatabase", "M37_38 consumptionAfterOpeningDays", e) }
                 try {
                     db.execSQL("ALTER TABLE fridge_items ADD COLUMN isRecallChecked INTEGER NOT NULL DEFAULT 0")
-                } catch (_: Exception) {}
+                } catch (e: Exception) { Log.e("AppDatabase", "M37_38 isRecallChecked", e) }
                 try {
                     db.execSQL("ALTER TABLE fridge_items ADD COLUMN lastRecallStatus TEXT NOT NULL DEFAULT 'OK'")
-                } catch (_: Exception) {}
+                } catch (e: Exception) { Log.e("AppDatabase", "M37_38 lastRecallStatus", e) }
                 try {
                     db.execSQL("ALTER TABLE fridge_items ADD COLUMN freezerDrawer INTEGER NOT NULL DEFAULT 0")
-                } catch (_: Exception) {}
+                } catch (e: Exception) { Log.e("AppDatabase", "M37_38 freezerDrawer", e) }
                 try {
                     db.execSQL("ALTER TABLE fridge_items ADD COLUMN isDonationCandidate INTEGER NOT NULL DEFAULT 0")
-                } catch (_: Exception) {}
+                } catch (e: Exception) { Log.e("AppDatabase", "M37_38 isDonationCandidate", e) }
                 try {
                     db.execSQL("ALTER TABLE fridge_items ADD COLUMN sharedWithUserId TEXT DEFAULT NULL")
-                } catch (_: Exception) {}
+                } catch (e: Exception) { Log.e("AppDatabase", "M37_38 sharedWithUserId", e) }
                 try {
                     db.execSQL("ALTER TABLE fridge_items ADD COLUMN nfcTagId TEXT DEFAULT NULL")
-                } catch (_: Exception) {}
+                } catch (e: Exception) { Log.e("AppDatabase", "M37_38 nfcTagId", e) }
                 try {
                     db.execSQL("""
                         CREATE TABLE IF NOT EXISTS purchase_history (
                             id TEXT PRIMARY KEY NOT NULL,
                             productName TEXT NOT NULL,
+                            purchaseDate TEXT NOT NULL DEFAULT '',
+                            storeName TEXT NOT NULL DEFAULT '',
                             price REAL NOT NULL,
-                            supermarket TEXT NOT NULL,
-                            timestamp INTEGER NOT NULL,
-                            receiptId TEXT
+                            timestamp INTEGER NOT NULL DEFAULT 0
                         )
                     """.trimIndent())
-                } catch (_: Exception) {}
+                } catch (e: Exception) { Log.e("AppDatabase", "M37_38 purchase_history", e) }
             }
         }
 
-        val MIGRATION_38_39 = object : androidx.room.migration.Migration(38, 39) {
-            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        val MIGRATION_38_39 = object : Migration(38, 39) {
+            override fun migrate(db: SupportSQLiteDatabase) {
                 try {
                     db.execSQL("""
                         CREATE TABLE IF NOT EXISTS product_recalls (
@@ -100,12 +128,14 @@ abstract class AppDatabase : RoomDatabase() {
                             publishDate INTEGER NOT NULL DEFAULT 0
                         )
                     """.trimIndent())
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    Log.e("AppDatabase", "Migration 38_39 failed", e)
+                }
             }
         }
 
-        val MIGRATION_39_40 = object : androidx.room.migration.Migration(39, 40) {
-            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        val MIGRATION_39_40 = object : Migration(39, 40) {
+            override fun migrate(db: SupportSQLiteDatabase) {
                 try {
                     db.execSQL("""
                         CREATE TABLE IF NOT EXISTS imported_receipts (
@@ -120,25 +150,29 @@ abstract class AppDatabase : RoomDatabase() {
                         )
                     """.trimIndent())
                     db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `idx_imported_receipts_fingerprint` ON `imported_receipts` (`fingerprint`)")
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    Log.e("AppDatabase", "Migration 39_40 failed", e)
+                }
             }
         }
 
-        val MIGRATION_40_41 = object : androidx.room.migration.Migration(40, 41) {
-            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        val MIGRATION_40_41 = object : Migration(40, 41) {
+            override fun migrate(db: SupportSQLiteDatabase) {
                 try {
                     db.execSQL("ALTER TABLE fridge_items ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0")
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    Log.e("AppDatabase", "Migration 40_41 failed", e)
+                }
             }
         }
 
-        // Direkter Upgrade-Pfad für die im Repository belegten Altstände.
-        // Bestehende Spalten (und damit ihre Werte) werden nicht überschrieben.
-        private fun legacyMigrationTo41(from: Int) = object : androidx.room.migration.Migration(from, 41) {
-            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        private fun legacyMigrationTo41(from: Int) = object : Migration(from, 41) {
+            override fun migrate(db: SupportSQLiteDatabase) {
                 try {
                     val fridgeColumns = columnNames(db, "fridge_items")
                     val optionalColumns = mapOf(
+                        "category" to "TEXT NOT NULL DEFAULT 'Sonstiges'",
+                        "brand" to "TEXT DEFAULT NULL",
                         "calories" to "TEXT NOT NULL DEFAULT ''",
                         "lastModified" to "INTEGER NOT NULL DEFAULT 0",
                         "isOpened" to "INTEGER NOT NULL DEFAULT 0",
@@ -146,33 +180,26 @@ abstract class AppDatabase : RoomDatabase() {
                         "openedDate" to "INTEGER",
                         "consumptionAfterOpeningDays" to "INTEGER",
                         "isRecallChecked" to "INTEGER NOT NULL DEFAULT 0",
-                        "lastRecallStatus" to "TEXT",
-                        "freezerDrawer" to "INTEGER NOT NULL DEFAULT 1",
+                        "lastRecallStatus" to "TEXT NOT NULL DEFAULT 'OK'",
+                        "freezerDrawer" to "INTEGER NOT NULL DEFAULT 0",
                         "isDonationCandidate" to "INTEGER NOT NULL DEFAULT 0",
                         "sharedWithUserId" to "TEXT",
                         "nfcTagId" to "TEXT"
                     )
                     for ((col, def) in optionalColumns) {
                         if (col !in fridgeColumns) {
-                            try { db.execSQL("ALTER TABLE fridge_items ADD COLUMN `$col` $def") } catch (_: Exception) {}
+                            try { db.execSQL("ALTER TABLE fridge_items ADD COLUMN `$col` $def") } catch (e: Exception) { Log.e("AppDatabase", "legacy add $col", e) }
                         }
                     }
                     if ("lastModified" in columnNames(db, "fridge_items")) {
-                        try { db.execSQL("UPDATE fridge_items SET lastModified = purchaseDate WHERE lastModified = 0") } catch (_: Exception) {}
+                        try { db.execSQL("UPDATE fridge_items SET lastModified = purchaseDate WHERE lastModified = 0") } catch (e: Exception) { Log.e("AppDatabase", "legacy update lastModified", e) }
                     }
                     if ("isOpened" in columnNames(db, "fridge_items")) {
-                        try { db.execSQL("UPDATE fridge_items SET isOpened = 1 WHERE openedDate IS NOT NULL AND isOpened = 0") } catch (_: Exception) {}
+                        try { db.execSQL("UPDATE fridge_items SET isOpened = 1 WHERE openedDate IS NOT NULL AND isOpened = 0") } catch (e: Exception) { Log.e("AppDatabase", "legacy update isOpened", e) }
                     }
 
                     if ("isFavorite" !in columnNames(db, "shopping_list")) {
-                        try { db.execSQL("ALTER TABLE shopping_list ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0") } catch (_: Exception) {}
-                    }
-                    val correctionColumns = columnNames(db, "UserLearnedCorrections")
-                    if ("image_url" !in correctionColumns) {
-                        try { db.execSQL("ALTER TABLE UserLearnedCorrections ADD COLUMN image_url TEXT") } catch (_: Exception) {}
-                    }
-                    if ("eanCode" !in correctionColumns) {
-                        try { db.execSQL("ALTER TABLE UserLearnedCorrections ADD COLUMN eanCode TEXT") } catch (_: Exception) {}
+                        try { db.execSQL("ALTER TABLE shopping_list ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0") } catch (e: Exception) { Log.e("AppDatabase", "legacy shopping_list isFavorite", e) }
                     }
 
                     db.execSQL("CREATE INDEX IF NOT EXISTS `idx_clean_name` ON `market_dictionary` (`cleanName`)")
@@ -180,10 +207,10 @@ abstract class AppDatabase : RoomDatabase() {
                         CREATE TABLE IF NOT EXISTS product_recalls (
                             id TEXT NOT NULL PRIMARY KEY,
                             title TEXT NOT NULL,
-                            manufacturer TEXT NOT NULL,
-                            reason TEXT NOT NULL,
-                            link TEXT NOT NULL,
-                            publishDate INTEGER NOT NULL
+                            manufacturer TEXT NOT NULL DEFAULT '',
+                            reason TEXT NOT NULL DEFAULT '',
+                            link TEXT NOT NULL DEFAULT '',
+                            publishDate INTEGER NOT NULL DEFAULT 0
                         )
                     """.trimIndent())
                     db.execSQL("""
@@ -202,13 +229,11 @@ abstract class AppDatabase : RoomDatabase() {
                     db.execSQL("""
                         CREATE TABLE IF NOT EXISTS purchase_history (
                             id TEXT NOT NULL PRIMARY KEY,
-                            name TEXT NOT NULL,
+                            productName TEXT NOT NULL,
+                            purchaseDate TEXT NOT NULL DEFAULT '',
+                            storeName TEXT NOT NULL DEFAULT '',
                             price REAL NOT NULL,
-                            purchaseDate INTEGER NOT NULL,
-                            quantity REAL NOT NULL,
-                            unit TEXT NOT NULL,
-                            supermarket TEXT,
-                            category TEXT
+                            timestamp INTEGER NOT NULL DEFAULT 0
                         )
                     """.trimIndent())
                 } catch (e: Exception) {
@@ -217,13 +242,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        private fun columnNames(db: androidx.sqlite.db.SupportSQLiteDatabase, table: String): Set<String> =
-            db.query("PRAGMA table_info(`$table`)").use { cursor ->
-                val nameIndex = cursor.getColumnIndexOrThrow("name")
-                val names = mutableSetOf<String>()
-                while (cursor.moveToNext()) names.add(cursor.getString(nameIndex))
-                names
+        private fun columnNames(db: SupportSQLiteDatabase, table: String): Set<String> {
+            val names = mutableSetOf<String>()
+            try {
+                db.query("PRAGMA table_info(`$table`)").use { cursor ->
+                    val nameIndex = cursor.getColumnIndex("name")
+                    if (nameIndex >= 0) {
+                        while (cursor.moveToNext()) {
+                            names.add(cursor.getString(nameIndex))
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("AppDatabase", "Failed to read columns for table $table", e)
             }
+            return names
+        }
 
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -232,9 +266,14 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "fridge_database"
                 )
-                .addMigrations(MIGRATION_33_34, MIGRATION_35_36, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41)
-                .addMigrations(legacyMigrationTo41(33), legacyMigrationTo41(34), legacyMigrationTo41(35), legacyMigrationTo41(36))
-                // Kein destruktiver Fallback: Nicht unterstützte Pfade löschen keine Nutzerdaten.
+                .addMigrations(
+                    MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37,
+                    MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41
+                )
+                .addMigrations(
+                    legacyMigrationTo41(30), legacyMigrationTo41(31), legacyMigrationTo41(32),
+                    legacyMigrationTo41(33), legacyMigrationTo41(34), legacyMigrationTo41(35), legacyMigrationTo41(36)
+                )
                 .build()
                 INSTANCE = instance
                 instance

@@ -318,7 +318,7 @@ fun FridgeItemCard(
                                     shape = RoundedCornerShape(6.dp),
                                     color = MaterialTheme.colorScheme.tertiaryContainer
                                 ) {
-                                    Text("ANGEBROCHEN", fontSize = 10.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onTertiaryContainer)
+                                    Text(stringResource(R.string.status_opened), fontSize = 10.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onTertiaryContainer)
                                 }
                             }
                             if (isLowConfidence) {
@@ -326,7 +326,7 @@ fun FridgeItemCard(
                                     shape = RoundedCornerShape(6.dp),
                                     color = Color(0xFFFFECB3)
                                 ) {
-                                    Text("PRÜFEN", fontSize = 10.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = Color(0xFF795548))
+                                    Text(stringResource(R.string.status_check), fontSize = 10.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = Color(0xFF795548))
                                 }
                             }
                         }

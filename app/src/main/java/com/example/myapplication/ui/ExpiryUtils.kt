@@ -7,7 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.R
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
@@ -47,23 +49,18 @@ fun ExpiryLabel(expiryDateMs: Long, householdSize: Int = 1) {
     val warningThreshold = if (householdSize >= 4) 2 else if (householdSize >= 2) 3 else 5
 
     // 1. Text und Farbe je nach Dringlichkeit bestimmen
-    val (labelText, labelColor) = when {
-        daysRemaining < 0 -> {
-            val absoluteDays = Math.abs(daysRemaining)
-            "Seit $absoluteDays " + (if (absoluteDays == 1) "Tag" else "Tagen") + " abgelaufen!" to Color(0xFFD32F2F) // Dunkelrot
-        }
-        daysRemaining == 0 -> {
-            "Läuft HEUTE ab!" to Color(0xFFC62828) // Helles Warn-Rot
-        }
-        daysRemaining == 1 -> {
-            "Noch 1 Tag haltbar" to Color(0xFFE65100) // Dunkelorange
-        }
-        daysRemaining <= warningThreshold -> {
-            "Noch $daysRemaining Tage" to Color(0xFFF57C00) // Orange
-        }
-        else -> {
-            "MHD: Noch $daysRemaining Tage" to Color(0xFF388E3C) // Angenehmes Grün
-        }
+    val absoluteDays = Math.abs(daysRemaining)
+    val labelText = when {
+        daysRemaining < 0 -> stringResource(R.string.mhd_expired_ago, absoluteDays)
+        daysRemaining == 0 -> stringResource(R.string.mhd_expired_today)
+        daysRemaining == 1 -> stringResource(R.string.mhd_tomorrow)
+        else -> stringResource(R.string.mhd_days_left, daysRemaining)
+    }
+
+    val labelColor = when {
+        daysRemaining < 0 -> Color(0xFFD32F2F) // Dunkelrot
+        daysRemaining <= warningThreshold -> Color(0xFFF57C00) // Orange
+        else -> Color(0xFF388E3C) // Grün
     }
 
     // 2. Die Textzeile in der Produktkarte anzeigen
@@ -71,6 +68,8 @@ fun ExpiryLabel(expiryDateMs: Long, householdSize: Int = 1) {
         text = labelText,
         color = labelColor,
         style = MaterialTheme.typography.bodySmall,
+        maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         modifier = Modifier.padding(vertical = 2.dp)
     )
 }

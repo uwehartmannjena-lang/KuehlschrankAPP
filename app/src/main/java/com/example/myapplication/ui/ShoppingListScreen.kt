@@ -812,13 +812,14 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                 modifier = Modifier.padding(16.dp)
             ) {
                 Text(
-                    text = "Dein Einkaufszettel",
+                    text = stringResource(R.string.shop_zettel_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
                 Spacer(modifier = Modifier.height(4.dp))
+                val remainingCount = items.count { !it.isChecked }
                 Text(
-                    text = if (items.isEmpty()) "Alles besorgt!" else "${items.count { !it.isChecked }} Artikel fehlen noch.",
+                    text = if (items.isEmpty()) stringResource(R.string.shop_all_done) else stringResource(R.string.shop_items_left_fmt, remainingCount),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
                 )
@@ -915,7 +916,7 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    "Im Einkaufswagen (${checkedItems.size})",
+                                    stringResource(R.string.shop_in_cart_fmt_count, checkedItems.size),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -923,7 +924,7 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = { viewModel.clearCheckedShoppingItems() }) {
-                                    Text("Aufräumen", style = MaterialTheme.typography.labelSmall)
+                                    Text(stringResource(R.string.shop_cleanup_btn), style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -1251,7 +1252,19 @@ fun ModernShoppingItemCard(
                     )
                 }
 
-                if (!isSupermarketMode && !item.isChecked) {
+                if (item.isChecked) {
+                    IconButton(
+                        onClick = { viewModel.removeFromShoppingList(item) },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Artikel löschen",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                } else {
                     IconButton(
                         onClick = { viewModel.toggleShoppingItemFavorite(item) },
                         modifier = Modifier.size(32.dp)

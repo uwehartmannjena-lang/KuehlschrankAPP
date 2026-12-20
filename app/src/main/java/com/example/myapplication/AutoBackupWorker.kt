@@ -50,7 +50,11 @@ class AutoBackupWorker(
                 Gson().toJson(backupPayload, writer)
             }
             if (tempFile.exists()) {
-                tempFile.renameTo(targetFile)
+                val success = tempFile.renameTo(targetFile)
+                if (!success) {
+                    tempFile.delete()
+                    return@withContext Result.failure()
+                }
             }
 
             val existingFiles = backupDir.listFiles()?.filter { it.isFile && it.name.startsWith("foodradar_backup_") && it.name.endsWith(".json") }

@@ -178,6 +178,22 @@ class SettingsViewModel(val applicationContext: Context) : ViewModel() {
     private val prefs = applicationContext.getSharedPreferences("receipt_folder_prefs", Context.MODE_PRIVATE)
     private val settingsPrefs = applicationContext.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
 
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val currentMonthYear = SimpleDateFormat("MM.yyyy", Locale.GERMANY).format(Date())
+                val budgetConfig = db.fridgeItemDao().getBudgetConfig(currentMonthYear)
+                if (budgetConfig != null && budgetConfig.limit > 0) {
+                    val limitInt = budgetConfig.limit.toInt()
+                    withContext(Dispatchers.Main) {
+                        _budgetLimit.value = limitInt
+                        settingsPrefs.edit().putInt(PREF_BUDGET_LIMIT, limitInt).apply()
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
     private val _learnedCorrections = MutableStateFlow<List<UserLearnedCorrection>>(emptyList())
     val learnedCorrections: StateFlow<List<UserLearnedCorrection>> = _learnedCorrections.asStateFlow()
 

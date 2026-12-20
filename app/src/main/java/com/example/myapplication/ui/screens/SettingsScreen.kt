@@ -460,22 +460,28 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(Modifier.height(6.dp))
-                    Row(
+                    val freshProfileStr = stringResource(R.string.profile_hell_frisch)
+                    val darkModernStr = stringResource(R.string.profile_dunkel_modern)
+                    val oledStr = stringResource(R.string.profile_oled_kontrast)
+                    val kompaktStr = stringResource(R.string.profile_kompakt_hell)
+                    LazyRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        listOf(
-                            Triple("Hell & Frisch", Color(0xFF426B4A), BackgroundPreset.FRESH_MINT),
-                            Triple("Dunkel Modern", Color(0xFFB4D5AF), BackgroundPreset.SLATE_DARK),
-                            Triple("OLED Kontrast", Color(0xFF00E676), BackgroundPreset.SLATE_DARK),
-                            Triple("Kompakt Hell", Color(0xFF9A5528), BackgroundPreset.WARM_LINEN)
-                        ).forEach { (profileName, tileColor, preset) ->
+                        items(
+                            listOf(
+                                Triple(freshProfileStr, Color(0xFF426B4A), BackgroundPreset.FRESH_MINT),
+                                Triple(darkModernStr, Color(0xFFB4D5AF), BackgroundPreset.SLATE_DARK),
+                                Triple(oledStr, Color(0xFF00E676), BackgroundPreset.SLATE_DARK),
+                                Triple(kompaktStr, Color(0xFF9A5528), BackgroundPreset.WARM_LINEN)
+                            )
+                        ) { (profileName, tileColor, preset) ->
                             ElevatedCard(
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .width(130.dp)
                                     .clickable {
                                         when (profileName) {
-                                            "Hell & Frisch" -> {
+                                            freshProfileStr -> {
                                                 settingsViewModel.updateUiAppearance {
                                                     it.copy(
                                                         themeMode = AppThemeMode.LIGHT,
@@ -485,7 +491,7 @@ fun SettingsScreen(
                                                     )
                                                 }
                                             }
-                                            "Dunkel Modern" -> {
+                                            darkModernStr -> {
                                                 settingsViewModel.updateUiAppearance {
                                                     it.copy(
                                                         themeMode = AppThemeMode.DARK,
@@ -495,7 +501,7 @@ fun SettingsScreen(
                                                     )
                                                 }
                                             }
-                                            "OLED Kontrast" -> {
+                                            oledStr -> {
                                                 settingsViewModel.updateUiAppearance {
                                                     it.copy(
                                                         themeMode = AppThemeMode.OLED_BLACK,
@@ -505,7 +511,7 @@ fun SettingsScreen(
                                                     )
                                                 }
                                             }
-                                            "Kompakt Hell" -> {
+                                            kompaktStr -> {
                                                 settingsViewModel.updateUiAppearance {
                                                     it.copy(
                                                         themeMode = AppThemeMode.LIGHT,
@@ -521,7 +527,7 @@ fun SettingsScreen(
                                 colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(8.dp),
+                                    modifier = Modifier.padding(8.dp).fillMaxWidth(),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Box(

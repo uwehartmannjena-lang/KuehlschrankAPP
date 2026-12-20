@@ -644,20 +644,20 @@ fun AppNavHost(
                 AlertDialog(
                     onDismissRequest = { showSettingsHelp = false },
                     icon = { Icon(Icons.Outlined.HelpOutline, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                    title = { Text("Einstellungs-Hilfe & Kurzübersicht", fontWeight = FontWeight.Bold) },
+                    title = { Text(stringResource(R.string.settings_help_title), fontWeight = FontWeight.Bold) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Willkommen in den FoodRadar-Einstellungen 🍏")
-                            Text("• Design & Darstellung: Passe Farb-Themes, Hintergründe, 3D-Kartenstile und Live-Vorschau an.")
-                            Text("• Vorrat, MHD & Einheiten: Verwalte Haushaltsgröße, Frische-Grenzwerte und eigene Mengeneinheiten.")
-                            Text("• Scan, KI & Automatisierung: Konfiguriere Barcode-Scanner, Offline-KI und automatische Bereinigungen.")
-                            Text("• Backup, Sync & E-Mail: Exportiere Backups, verbinde den Web-Companion oder IMAP E-Mail-Empfang.")
-                            Text("• Waage, Rechtliches & Feedback: Steuere Bluetooth-Waagen, Protokolle und Feedback.")
+                            Text(stringResource(R.string.settings_help_welcome))
+                            Text(stringResource(R.string.settings_help_bullet_1))
+                            Text(stringResource(R.string.settings_help_bullet_2))
+                            Text(stringResource(R.string.settings_help_bullet_3))
+                            Text(stringResource(R.string.settings_help_bullet_4))
+                            Text(stringResource(R.string.settings_help_bullet_5))
                         }
                     },
                     confirmButton = {
                         Button(onClick = { showSettingsHelp = false }) {
-                            Text("Verstanden")
+                            Text(stringResource(R.string.settings_help_dismiss))
                         }
                     }
                 )

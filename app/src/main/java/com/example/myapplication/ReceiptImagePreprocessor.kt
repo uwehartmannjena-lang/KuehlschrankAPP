@@ -33,6 +33,10 @@ object ReceiptImagePreprocessor {
             inputStream.close()
             inputStream = null
 
+            if (options.outWidth <= 0 || options.outHeight <= 0) {
+                return null
+            }
+
             options.inSampleSize = calculateInSampleSize(options, MAX_WIDTH, MAX_HEIGHT)
             options.inJustDecodeBounds = false
 
@@ -95,7 +99,7 @@ object ReceiptImagePreprocessor {
         if (height > reqHeight || width > reqWidth) {
             val halfHeight: Int = height / 2
             val halfWidth: Int = width / 2
-            while ((halfHeight / inSampleSize) >= reqHeight && (halfWidth / inSampleSize) >= reqWidth) {
+            while ((halfHeight / inSampleSize) >= reqHeight || (halfWidth / inSampleSize) >= reqWidth) {
                 inSampleSize *= 2
             }
         }

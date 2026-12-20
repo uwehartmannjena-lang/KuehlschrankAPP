@@ -97,10 +97,10 @@ class FoodRadarWidgetProvider : AppWidgetProvider() {
 
                         val days = item.expiryDate?.let { calculateDaysRemaining(it) } ?: 0
                         val (infoStr, colorRes) = when {
-                            days < 0 -> Pair("Abgelaufen (${-days}d)", android.graphics.Color.parseColor("#E53935"))
-                            days == 0 -> Pair("Heute fällig!", android.graphics.Color.parseColor("#E53935"))
-                            days == 1 -> Pair("Noch 1 Tag", android.graphics.Color.parseColor("#FBC02D"))
-                            else -> Pair("Noch $days Tage", android.graphics.Color.parseColor("#4CAF50"))
+                            days < 0 -> Pair(context.getString(R.string.widget_info_expired, -days), android.graphics.Color.parseColor("#E53935"))
+                            days == 0 -> Pair(context.getString(R.string.widget_info_today), android.graphics.Color.parseColor("#E53935"))
+                            days == 1 -> Pair(context.getString(R.string.widget_info_tomorrow), android.graphics.Color.parseColor("#FBC02D"))
+                            else -> Pair(context.getString(R.string.widget_info_days, days), android.graphics.Color.parseColor("#4CAF50"))
                         }
                         views.setTextViewText(infoId, infoStr)
                         views.setInt(dotId, "setColorFilter", colorRes)
