@@ -43,6 +43,9 @@ import android.widget.Toast
 // FIX: Alle verbliebenen deutschen UI-Texte entfernt und in allen 9 Sprachen (de, en, es, pt, fr, it, nl, pl, tr) inklusive Live-Audit auf dem Smartphone umgesetzt.
 import android.content.res.Configuration
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.window.Dialog
+import com.example.myapplication.data.StartupAnimationStyle
+import com.example.myapplication.ui.components.StartupAnimationOverlay
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import com.example.myapplication.ui.getLocalizedLayoutDensity
@@ -284,6 +287,17 @@ fun SettingsScreen(
     }
     val customUnits by settingsViewModel.customUnits.collectAsState()
     var newUnitInput by remember { mutableStateOf("") }
+    var testPreviewAnimation by remember { mutableStateOf<StartupAnimationStyle?>(null) }
+    if (testPreviewAnimation != null) {
+        Dialog(onDismissRequest = { testPreviewAnimation = null }) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                StartupAnimationOverlay(
+                    style = testPreviewAnimation!!,
+                    onFinished = { testPreviewAnimation = null }
+                )
+            }
+        }
+    }
 
     val autoCategorization by settingsViewModel.autoCategorization.collectAsState()
     val autoCleanShoppingList by settingsViewModel.autoCleanShoppingList.collectAsState()
@@ -449,6 +463,54 @@ fun SettingsScreen(
                                 },
                                 label = { Text(mode.displayName) }
                             )
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.setting_startup_animation),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        var animDropdownExpanded by remember { mutableStateOf(false) }
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlinedButton(
+                                onClick = { animDropdownExpanded = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(getLocalizedAnimStyleName(uiConfig.startupAnimationStyle))
+                                Spacer(Modifier.width(4.dp))
+                                Icon(Icons.Default.ArrowDropDown, null)
+                            }
+                            DropdownMenu(
+                                expanded = animDropdownExpanded,
+                                onDismissRequest = { animDropdownExpanded = false }
+                            ) {
+                                StartupAnimationStyle.entries.forEach { style ->
+                                    DropdownMenuItem(
+                                        text = { Text(getLocalizedAnimStyleName(style)) },
+                                        onClick = {
+                                            animDropdownExpanded = false
+                                            settingsViewModel.updateUiAppearance { it.copy(startupAnimationStyle = style) }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        Button(
+                            onClick = {
+                                testPreviewAnimation = uiConfig.startupAnimationStyle
+                            }
+                        ) {
+                            Text(stringResource(R.string.setting_preview_animation))
                         }
                     }
 
@@ -2447,6 +2509,23 @@ fun LegalComplianceSection(modifier: Modifier = Modifier) {
                 }
             }
         )
+    }
+}
+
+@Composable
+fun getLocalizedAnimStyleName(style: StartupAnimationStyle): String {
+    return when (style) {
+        StartupAnimationStyle.NONE -> stringResource(R.string.anim_style_none)
+        StartupAnimationStyle.RADAR_SWEEP -> stringResource(R.string.anim_style_radar)
+        StartupAnimationStyle.OPENING_FRIDGE -> stringResource(R.string.anim_style_fridge)
+        StartupAnimationStyle.RECEIPT_LASER_SCAN -> stringResource(R.string.anim_style_receipt)
+        StartupAnimationStyle.FRESHNESS_GAUGE -> stringResource(R.string.anim_style_gauge)
+        StartupAnimationStyle.ISOMETRIC_FRIDGE -> stringResource(R.string.anim_style_isometric)
+        StartupAnimationStyle.BARCODE_SONAR -> stringResource(R.string.anim_style_sonar)
+        StartupAnimationStyle.ORGANIC_SPROUT -> stringResource(R.string.anim_style_sprout)
+        StartupAnimationStyle.GLASS_CARD -> stringResource(R.string.anim_style_glass)
+        StartupAnimationStyle.APPLE_CLOCK -> stringResource(R.string.anim_style_clock)
+        StartupAnimationStyle.DATA_STREAMS -> stringResource(R.string.anim_style_streams)
     }
 }
 

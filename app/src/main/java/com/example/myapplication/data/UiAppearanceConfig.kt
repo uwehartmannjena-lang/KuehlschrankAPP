@@ -84,6 +84,21 @@ enum class InventoryGroupingMode(val displayName: String) {
     HERO_URGENT("Dringend / Hero oben")
 }
 
+// FIX: 10 leichtgewichtige Compose-Start-Animationen (StartupAnimationStyle) definiert.
+enum class StartupAnimationStyle(val displayName: String) {
+    NONE("Aus"),
+    RADAR_SWEEP("Radar-Sweep"),
+    OPENING_FRIDGE("Kühlschranktür"),
+    RECEIPT_LASER_SCAN("Bon-Scanner"),
+    FRESHNESS_GAUGE("Frische-Tacho"),
+    ISOMETRIC_FRIDGE("Kühlschrank-Orbit"),
+    BARCODE_SONAR("Barcode-Sonar"),
+    ORGANIC_SPROUT("Blatt-Radar"),
+    GLASS_CARD("Glaskarte"),
+    APPLE_CLOCK("Apfel-Uhr"),
+    DATA_STREAMS("Datenströme")
+}
+
 data class UiAppearanceConfig(
     val backgroundPreset: BackgroundPreset = BackgroundPreset.WARM_LINEN,
     val customBackgroundUri: String? = null,
@@ -120,6 +135,7 @@ data class UiAppearanceConfig(
 
     val navBarStyle: NavBarStyle = NavBarStyle.FLOATING_3D_PILL,
     val appDesignStyle: String = "FRIDGE_3D",
+    val startupAnimationStyle: StartupAnimationStyle = StartupAnimationStyle.RADAR_SWEEP,
     val enableAnimations: Boolean = true,
     val enableHaptics: Boolean = true
 )

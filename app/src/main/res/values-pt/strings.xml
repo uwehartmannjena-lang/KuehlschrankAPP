@@ -488,4 +488,25 @@
     <string name="settings_help_bullet_4">• Backup, sincronização &amp; e-mail: Exporte backups, ligue o web companion.</string>
     <string name="settings_help_bullet_5">• Balança, termos legais &amp; feedback: Controle balanças Bluetooth e registos.</string>
     <string name="settings_help_dismiss">Entendido</string>
+    <string name="quick_menu_title">Menu rápido</string>
+    <string name="quick_menu_consume">Consumido</string>
+    <string name="quick_menu_extend">+7 dias validade</string>
+    <string name="quick_menu_shop">Adicionar à lista</string>
+    <string name="quick_menu_freeze">Congelar</string>
+    <string name="rescue_banner_title">Salvar hoje!</string>
+    <string name="rescue_banner_subtitle">Consumir itens a expirar em breve: %1$s</string>
+    <string name="shop_last_price_fmt">Último: %1$s · %2$s</string>
+    <string name="setting_startup_animation">Animação de início</string>
+    <string name="setting_preview_animation">Reproduzir pré-visualização</string>
+    <string name="anim_style_none">Desligado</string>
+    <string name="anim_style_radar">Varredura de radar</string>
+    <string name="anim_style_fridge">Porta do frigorífico</string>
+    <string name="anim_style_receipt">Scanner de recibos</string>
+    <string name="anim_style_gauge">Medidor de frescura</string>
+    <string name="anim_style_isometric">Órbita de frigorífico</string>
+    <string name="anim_style_sonar">Sonar de código de barras</string>
+    <string name="anim_style_sprout">Radar de folha</string>
+    <string name="anim_style_glass">Cartão de vidro</string>
+    <string name="anim_style_clock">Relógio Apple</string>
+    <string name="anim_style_streams">Fluxos de dados</string>
 </resources>

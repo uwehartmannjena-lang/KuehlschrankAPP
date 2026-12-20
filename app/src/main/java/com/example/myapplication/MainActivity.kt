@@ -194,6 +194,14 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
                             fridgeViewModel = fridgeViewModel
                         )
 
+                        var showStartupAnim by remember { mutableStateOf(uiConfig.startupAnimationStyle != com.example.myapplication.data.StartupAnimationStyle.NONE) }
+                        if (showStartupAnim) {
+                            com.example.myapplication.ui.components.StartupAnimationOverlay(
+                                style = uiConfig.startupAnimationStyle,
+                                onFinished = { showStartupAnim = false }
+                            )
+                        }
+
                         val isSyncing = fridgeViewModel.isSyncing.value
                         val importProgress by fridgeViewModel.importProgress.collectAsState()
                         val importStatusText by fridgeViewModel.importStatusText.collectAsState()

@@ -7,8 +7,10 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -23,24 +25,75 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.FridgeViewModel
+import com.example.myapplication.R
 import com.example.myapplication.data.FridgeItem
+import com.example.myapplication.ui.ItemQuickMenuBottomSheet
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun FridgeItemRow(
     item: FridgeItem,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit = {}
+    onClick: () -> Unit = {},
+    onConsume: () -> Unit = {},
+    onExtendExpiry: () -> Unit = {},
+    onAddToShoppingList: () -> Unit = {},
+    onFreeze: (Int) -> Unit = {}
 ) {
+    var showQuickMenu by remember { mutableStateOf(false) }
+    var showDrawerDialog by remember { mutableStateOf(false) }
+
+    if (showDrawerDialog) {
+        AlertDialog(
+            onDismissRequest = { showDrawerDialog = false },
+            title = { Text(stringResource(R.string.freeze_drawer_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (1..4).forEach { drawerNum ->
+                        OutlinedButton(
+                            onClick = {
+                                showDrawerDialog = false
+                                onFreeze(drawerNum)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.freeze_drawer_num, drawerNum))
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showDrawerDialog = false }) { Text(stringResource(R.string.abbrechen)) }
+            }
+        )
+    }
+
+    if (showQuickMenu) {
+        ItemQuickMenuBottomSheet(
+            item = item,
+            onDismiss = { showQuickMenu = false },
+            onConsume = onConsume,
+            onExtendExpiry = onExtendExpiry,
+            onAddToShoppingList = onAddToShoppingList,
+            onFreeze = { showDrawerDialog = true }
+        )
+    }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .combinedClickable(
+                onClick = { onClick() },
+                onLongClick = { showQuickMenu = true }
+            )
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

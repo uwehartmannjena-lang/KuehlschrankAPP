@@ -1527,6 +1527,16 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         }
     }
 
+    suspend fun getLatestPurchaseHistory(productName: String): PurchaseHistoryEntry? {
+        return withContext(Dispatchers.IO) {
+            try {
+                dao.getLatestPurchaseHistoryForProduct(productName)
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
+
     fun updateItem(item: FridgeItem) {
         if (currentUserRole.value == "Kind") return
         viewModelScope.launch {

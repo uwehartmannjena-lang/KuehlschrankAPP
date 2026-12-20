@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import com.example.myapplication.data.CurrencyFormatter
+import com.example.myapplication.data.PurchaseHistoryEntry
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -686,7 +689,14 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                         onClick = {
                             viewModel.addToShoppingList(ShoppingItem(name = suggestName, quantity = 1, unit = suggestUnit))
                         },
-                        label = { Text("+ $suggestName", fontSize = 12.sp) },
+                        label = {
+                            Text(
+                                suggestName,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         icon = { Icon(Icons.Default.Add, null, modifier = Modifier.size(14.dp)) },
                         colors = SuggestionChipDefaults.suggestionChipColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -754,45 +764,6 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                     contentPadding = PaddingValues(12.dp)
                 ) {
                     Icon(Icons.Default.Add, "Hinzufügen")
-                }
-            }
-        }
-
-        // --- 4. REFILL SUGGESTIONS (CHIP ROW) ---
-        if (refillSuggestions.isNotEmpty() && !isSupermarketMode) {
-            Spacer(Modifier.height(8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            ) {
-                Icon(
-                    Icons.Default.Autorenew,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = viewModel.themeColor.value
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    stringResource(R.string.shop_refill_section),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp)
-            ) {
-                items(refillSuggestions, key = { it.first }) { (name, unit) ->
-                    SuggestionChip(
-                        onClick = {
-                            viewModel.addToShoppingList(ShoppingItem(name = name, unit = unit))
-                        },
-                        label = { Text(name, style = MaterialTheme.typography.bodySmall) },
-                        icon = { Icon(Icons.Default.Add, null, modifier = Modifier.size(14.dp)) },
-                        shape = RoundedCornerShape(12.dp)
-                    )
                 }
             }
         }
@@ -1194,6 +1165,13 @@ fun ModernShoppingItemCard(
         else -> Color.Transparent
     }
 
+    var latestHistory by remember(item.name) { mutableStateOf<PurchaseHistoryEntry?>(null) }
+    LaunchedEffect(item.name) {
+        try {
+            latestHistory = viewModel.getLatestPurchaseHistory(item.name)
+        } catch (_: Exception) {}
+    }
+
     ElevatedCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -1280,6 +1258,19 @@ fun ModernShoppingItemCard(
             }
 
             Spacer(Modifier.height(4.dp))
+
+            latestHistory?.let { history ->
+                if (history.price > 0 && !history.storeName.isBlank()) {
+                    Text(
+                        text = stringResource(R.string.shop_last_price_fmt, CurrencyFormatter.formatPrice(history.price), history.storeName),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
+            }
 
             // Line 2: Notes & price left, compact quantity stepper & edit icon right
             Row(

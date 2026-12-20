@@ -488,4 +488,25 @@
     <string name="settings_help_bullet_4">• Backup, sync &amp; e-mail: Exporteer backups, verbind web companion of IMAP.</string>
     <string name="settings_help_bullet_5">• Weegschaal, juridisch &amp; feedback: Bestuur bluetooth weegschalen en logboeken.</string>
     <string name="settings_help_dismiss">Begrepen</string>
+    <string name="quick_menu_title">Snelmenu</string>
+    <string name="quick_menu_consume">Verbruikt</string>
+    <string name="quick_menu_extend">+7 dagen houdbaarheid</string>
+    <string name="quick_menu_shop">Op boodschappenlijst</string>
+    <string name="quick_menu_freeze">Invriezen</string>
+    <string name="rescue_banner_title">Vandaag redden!</string>
+    <string name="rescue_banner_subtitle">Verbruik bijna verlopen artikelen: %1$s</string>
+    <string name="shop_last_price_fmt">Laatst: %1$s · %2$s</string>
+    <string name="setting_startup_animation">Opstartanimatie</string>
+    <string name="setting_preview_animation">Voorvertoning afspelen</string>
+    <string name="anim_style_none">Uit</string>
+    <string name="anim_style_radar">Radar Sweep</string>
+    <string name="anim_style_fridge">Koelkastdeur</string>
+    <string name="anim_style_receipt">Bonscanner</string>
+    <string name="anim_style_gauge">Versheidsmeter</string>
+    <string name="anim_style_isometric">Koelkast Orbit</string>
+    <string name="anim_style_sonar">Barcode Sonar</string>
+    <string name="anim_style_sprout">Bladradar</string>
+    <string name="anim_style_glass">Glaskaart</string>
+    <string name="anim_style_clock">Apple Klok</string>
+    <string name="anim_style_streams">Datastromen</string>
 </resources>

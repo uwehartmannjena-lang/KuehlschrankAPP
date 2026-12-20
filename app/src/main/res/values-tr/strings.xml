@@ -488,4 +488,25 @@
     <string name="settings_help_bullet_4">• Yedekleme, Eşitleme &amp; E-posta: Yedekleme dışa aktarın, web companion bağlayın.</string>
     <string name="settings_help_bullet_5">• Terazi, Yasal &amp; Geri Bildirim: Bluetooth terazileri ve günlükleri kontrol edin.</string>
     <string name="settings_help_dismiss">Anladım</string>
+    <string name="quick_menu_title">Hızlı Menü</string>
+    <string name="quick_menu_consume">Tüketildi</string>
+    <string name="quick_menu_extend">+7 Gün SKT</string>
+    <string name="quick_menu_shop">Alışveriş Listesine Ekle</string>
+    <string name="quick_menu_freeze">Dondur</string>
+    <string name="rescue_banner_title">Bugün Kurtar!</string>
+    <string name="rescue_banner_subtitle">Son kullanma tarihi yaklaşılan ürünler: %1$s</string>
+    <string name="shop_last_price_fmt">Son: %1$s · %2$s</string>
+    <string name="setting_startup_animation">Başlangıç Animasyonu</string>
+    <string name="setting_preview_animation">Önizlemeyi Oynat</string>
+    <string name="anim_style_none">Kapalı</string>
+    <string name="anim_style_radar">Radar Taraması</string>
+    <string name="anim_style_fridge">Buzdolabı Kapısı</string>
+    <string name="anim_style_receipt">Fiş Tarayıci</string>
+    <string name="anim_style_gauge">Tazelik Göstergesi</string>
+    <string name="anim_style_isometric">Buzdolabı Yörüngesi</string>
+    <string name="anim_style_sonar">Barkod Sonarı</string>
+    <string name="anim_style_sprout">Yaprak Radarı</string>
+    <string name="anim_style_glass">Cam Kart</string>
+    <string name="anim_style_clock">Apple Saat</string>
+    <string name="anim_style_streams">Veri Akışları</string>
 </resources>

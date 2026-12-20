@@ -85,8 +85,8 @@ interface FridgeItemDao {
     @Query("SELECT * FROM purchase_history WHERE LOWER(productName) = LOWER(:productName) ORDER BY timestamp DESC")
     fun getPurchaseHistoryForProduct(productName: String): Flow<List<PurchaseHistoryEntry>>
 
-    @Query("SELECT * FROM purchase_history WHERE LOWER(productName) = LOWER(:productName) ORDER BY timestamp DESC")
-    suspend fun getPurchaseHistoryForProductSync(productName: String): List<PurchaseHistoryEntry>
+    @Query("SELECT * FROM purchase_history WHERE LOWER(TRIM(productName)) = LOWER(TRIM(:productName)) AND price > 0 ORDER BY timestamp DESC LIMIT 1")
+    suspend fun getLatestPurchaseHistoryForProduct(productName: String): PurchaseHistoryEntry?
 
     @Query("SELECT * FROM price_history WHERE LOWER(itemName) LIKE '%' || LOWER(:name) || '%' ORDER BY date DESC")
     suspend fun getHistoryByName(name: String): List<PriceRecord>

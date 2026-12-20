@@ -55,7 +55,9 @@ fun FridgeItemCard(
     onOpen: () -> Unit = {},
     hasRecall: Boolean = item.hasRecall,
     onRecallClick: () -> Unit = {},
-    isFetchingImages: Boolean = false
+    isFetchingImages: Boolean = false,
+    onExtendExpiry: () -> Unit = {},
+    onAddToShoppingList: () -> Unit = {}
 ) {
     val days = item.expiryDate?.let { TimeUnit.MILLISECONDS.toDays(it - System.currentTimeMillis()).toInt() }
     val totalDays = item.expiryDate?.let { expiry ->
@@ -81,6 +83,7 @@ fun FridgeItemCard(
     }
 
     var showDrawerDialog by remember { mutableStateOf(false) }
+    var showQuickMenu by remember { mutableStateOf(false) }
 
     if (showDrawerDialog) {
         AlertDialog(
@@ -105,6 +108,17 @@ fun FridgeItemCard(
             dismissButton = {
                 TextButton(onClick = { showDrawerDialog = false }) { Text(stringResource(R.string.abbrechen)) }
             }
+        )
+    }
+
+    if (showQuickMenu) {
+        com.example.myapplication.ui.ItemQuickMenuBottomSheet(
+            item = item,
+            onDismiss = { showQuickMenu = false },
+            onConsume = onConsume,
+            onExtendExpiry = onExtendExpiry,
+            onAddToShoppingList = onAddToShoppingList,
+            onFreeze = { showDrawerDialog = true }
         )
     }
 
@@ -172,7 +186,13 @@ fun FridgeItemCard(
                     else -> Modifier
                 }
             )
-            .combinedClickable(onClick = { onEdit() }, onLongClick = { onLongClick() }),
+            .combinedClickable(
+                onClick = { onEdit() },
+                onLongClick = {
+                    showQuickMenu = true
+                    try { onLongClick() } catch (_: Exception) {}
+                }
+            ),
         colors = CardDefaults.elevatedCardColors(containerColor = cardBg),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = if (config.inventoryCardStyle == InventoryCardStyle.GLASSMORPHISM) 8.dp else 4.dp),
         shape = shape

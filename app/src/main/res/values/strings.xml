@@ -488,4 +488,25 @@
     <string name="settings_help_bullet_4">• Backup, Sync &amp; E-Mail: Exportiere Backups, verbinde den Web-Companion oder IMAP E-Mail-Empfang.</string>
     <string name="settings_help_bullet_5">• Waage, Rechtliches &amp; Feedback: Steuere Bluetooth-Waagen, Protokolle und Feedback.</string>
     <string name="settings_help_dismiss">Verstanden</string>
+    <string name="quick_menu_title">Schnellmenü</string>
+    <string name="quick_menu_consume">Verbraucht</string>
+    <string name="quick_menu_extend">+7 Tage MHD</string>
+    <string name="quick_menu_shop">Auf Einkaufsliste</string>
+    <string name="quick_menu_freeze">Einfrieren</string>
+    <string name="rescue_banner_title">Heute retten!</string>
+    <string name="rescue_banner_subtitle">Verbrauche bald fällige Artikel: %1$s</string>
+    <string name="shop_last_price_fmt">Zuletzt: %1$s · %2$s</string>
+    <string name="setting_startup_animation">Start-Animation</string>
+    <string name="setting_preview_animation">Vorschau abspielen</string>
+    <string name="anim_style_none">Aus</string>
+    <string name="anim_style_radar">Radar-Sweep</string>
+    <string name="anim_style_fridge">Kühlschranktür</string>
+    <string name="anim_style_receipt">Bon-Scanner</string>
+    <string name="anim_style_gauge">Frische-Tacho</string>
+    <string name="anim_style_isometric">Kühlschrank-Orbit</string>
+    <string name="anim_style_sonar">Barcode-Sonar</string>
+    <string name="anim_style_sprout">Blatt-Radar</string>
+    <string name="anim_style_glass">Glaskarte</string>
+    <string name="anim_style_clock">Apfel-Uhr</string>
+    <string name="anim_style_streams">Datenströme</string>
 </resources>
