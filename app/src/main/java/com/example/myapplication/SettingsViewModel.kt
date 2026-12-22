@@ -307,23 +307,23 @@ class SettingsViewModel(val applicationContext: Context) : ViewModel() {
     val emailAddressFlow: Flow<String> = applicationContext.settingsDataStore.data
         .map { prefs -> 
             val raw = prefs[KEY_EMAIL_ADDRESS] ?: settingsPrefs.getString(PREF_EMAIL_ADDRESS, "") ?: ""
-            EmailFetchWorker.decryptData(raw)
+            EmailFetchWorker.decryptData(raw).first
         }
 
     val emailPasswordFlow: Flow<String> = applicationContext.settingsDataStore.data
         .map { prefs -> 
             val raw = prefs[KEY_EMAIL_APP_PASSWORD] ?: settingsPrefs.getString(PREF_EMAIL_APP_PASSWORD, "") ?: ""
-            EmailFetchWorker.decryptData(raw)
+            EmailFetchWorker.decryptData(raw).first
         }
 
     val imapServerFlow: Flow<String> = applicationContext.settingsDataStore.data
         .map { prefs -> prefs[KEY_IMAP_SERVER] ?: settingsPrefs.getString(PREF_IMAP_SERVER, "imap.gmail.com") ?: "imap.gmail.com" }
 
     val emailAddress: StateFlow<String> = emailAddressFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, EmailFetchWorker.decryptData(settingsPrefs.getString(PREF_EMAIL_ADDRESS, "") ?: ""))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, EmailFetchWorker.decryptData(settingsPrefs.getString(PREF_EMAIL_ADDRESS, "") ?: "").first)
 
     val emailAppPassword: StateFlow<String> = emailPasswordFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, EmailFetchWorker.decryptData(settingsPrefs.getString(PREF_EMAIL_APP_PASSWORD, "") ?: ""))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, EmailFetchWorker.decryptData(settingsPrefs.getString(PREF_EMAIL_APP_PASSWORD, "") ?: "").first)
 
     val imapServer: StateFlow<String> = imapServerFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, settingsPrefs.getString(PREF_IMAP_SERVER, "imap.gmail.com") ?: "imap.gmail.com")

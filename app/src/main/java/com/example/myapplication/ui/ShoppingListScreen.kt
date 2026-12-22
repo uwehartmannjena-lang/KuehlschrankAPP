@@ -895,7 +895,8 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = { viewModel.clearCheckedShoppingItems() }) {
-                                    Text(stringResource(R.string.shop_cleanup_btn), style = MaterialTheme.typography.labelSmall)
+                                    // FIX: Zeilenumbruch-Schutz ergänzt
+                                    Text(stringResource(R.string.shop_cleanup_btn), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -1434,7 +1435,8 @@ fun TransferToInventoryDialog(
             ) {
                 Icon(Icons.Default.Archive, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("In Bestand einräumen")
+                // FIX: Zeilenumbruch-Schutz ergänzt
+                Text("In Bestand einräumen", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
         },
         dismissButton = {
@@ -1442,7 +1444,8 @@ fun TransferToInventoryDialog(
                 onClick = onJustCheckOff,
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Nur abhaken")
+                // FIX: Zeilenumbruch-Schutz ergänzt
+                Text("Nur abhaken", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
         }
     )
@@ -1519,12 +1522,14 @@ fun EditShoppingItemDialog(
                     onDismiss()
                 }
             ) {
-                Text("Speichern")
+                // FIX: Zeilenumbruch-Schutz ergänzt
+                Text("Speichern", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Abbrechen")
+                // FIX: Zeilenumbruch-Schutz ergänzt
+                Text("Abbrechen", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
         }
     )

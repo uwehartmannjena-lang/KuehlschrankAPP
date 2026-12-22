@@ -292,34 +292,41 @@ class EmailFetchWorker(
                 System.arraycopy(encryptedBytes, 0, combined, iv.size, encryptedBytes.size)
                 Base64.encodeToString(combined, Base64.NO_WRAP)
             } catch (e: Exception) {
-                Base64.encodeToString(plainText.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+                // FIX: Unverschlüsselten Base64-Fallback im catch-Block entfernt, Fehler loggen und Exception werfen
+                Log.e(TAG, "Verschlüsselungsfehler: ${e.message}", e)
+                throw IllegalStateException("Verschlüsselung fehlgeschlagen", e)
             }
         }
 
-        fun decryptData(cipherText: String): String {
-            if (cipherText.isBlank()) return cipherText
+        fun decryptData(cipherText: String): Pair<String, Boolean> {
+            if (cipherText.isBlank()) return Pair(cipherText, false)
             return try {
                 val combined = Base64.decode(cipherText, Base64.DEFAULT)
                 if (combined.size < 12) {
-                    val decoded = Base64.decode(cipherText, Base64.DEFAULT)
-                    return String(decoded, Charsets.UTF_8)
-                }
-                val iv = ByteArray(12)
-                System.arraycopy(combined, 0, iv, 0, 12)
-                val encryptedBytes = ByteArray(combined.size - 12)
-                System.arraycopy(combined, 12, encryptedBytes, 0, encryptedBytes.size)
+                    try {
+                        val decoded = String(Base64.decode(cipherText, Base64.DEFAULT), Charsets.UTF_8)
+                        Pair(decoded, true)
+                    } catch (_: Exception) {
+                        Pair(cipherText, true)
+                    }
+                } else {
+                    val iv = ByteArray(12)
+                    System.arraycopy(combined, 0, iv, 0, 12)
+                    val encryptedBytes = ByteArray(combined.size - 12)
+                    System.arraycopy(combined, 12, encryptedBytes, 0, encryptedBytes.size)
 
-                val cipher = javax.crypto.Cipher.getInstance(TRANSFORMATION)
-                val spec = javax.crypto.spec.GCMParameterSpec(128, iv)
-                cipher.init(javax.crypto.Cipher.DECRYPT_MODE, getOrCreateSecretKey(), spec)
-                val decryptedBytes = cipher.doFinal(encryptedBytes)
-                String(decryptedBytes, Charsets.UTF_8)
+                    val cipher = javax.crypto.Cipher.getInstance(TRANSFORMATION)
+                    val spec = javax.crypto.spec.GCMParameterSpec(128, iv)
+                    cipher.init(javax.crypto.Cipher.DECRYPT_MODE, getOrCreateSecretKey(), spec)
+                    val decryptedBytes = cipher.doFinal(encryptedBytes)
+                    Pair(String(decryptedBytes, Charsets.UTF_8), false)
+                }
             } catch (e: Exception) {
                 try {
-                    val decoded = Base64.decode(cipherText, Base64.DEFAULT)
-                    String(decoded, Charsets.UTF_8)
+                    val decoded = String(Base64.decode(cipherText, Base64.DEFAULT), Charsets.UTF_8)
+                    Pair(decoded, true)
                 } catch (_: Exception) {
-                    cipherText
+                    Pair(cipherText, true)
                 }
             }
         }
@@ -357,7 +364,12 @@ class EmailFetchWorker(
 
         fun getSavedPassword(prefs: SharedPreferences): String? {
             val raw = prefs.getString(KEY_IMAP_PASSWORD, null) ?: return null
-            return decryptData(raw)
+            val (decrypted, needsMigration) = decryptData(raw)
+            if (needsMigration && decrypted.isNotBlank()) {
+                val encrypted = encryptData(decrypted)
+                prefs.edit().putString(KEY_IMAP_PASSWORD, encrypted).apply()
+            }
+            return decrypted
         }
 
         private suspend fun resolveCredentials(
@@ -380,14 +392,28 @@ class EmailFetchWorker(
                 ?: settingsPrefs.getString(PREF_EMAIL_ADDRESS, null)?.trim()?.takeIf { it.isNotBlank() }
                 ?: emailPrefs.getString(KEY_IMAP_USER, null)?.trim()?.takeIf { it.isNotBlank() }
 
-            val finalUser = rawUser?.let { decryptData(it) }
+            val (finalUser, userNeedsMigration) = if (!rawUser.isNullOrBlank()) {
+                decryptData(rawUser)
+            } else Pair("", false)
 
             val rawPass = pass?.trim()?.takeIf { it.isNotBlank() }
                 ?: dataStorePrefs?.get(KEY_EMAIL_APP_PASSWORD)?.trim()?.takeIf { it.isNotBlank() }
                 ?: settingsPrefs.getString(PREF_EMAIL_APP_PASSWORD, null)?.trim()?.takeIf { it.isNotBlank() }
-                ?: getSavedPassword(emailPrefs)
+                ?: emailPrefs.getString(KEY_IMAP_PASSWORD, null)
 
-            val finalPass = rawPass?.let { decryptData(it) }
+            // FIX: Verhindern, dass decryptData doppelt aufgerufen wird, wenn rawPass bereits über getSavedPassword(emailPrefs) verarbeitet wurde
+            val (finalPass, passNeedsMigration) = if (!rawPass.isNullOrBlank()) {
+                if (pass == null && dataStorePrefs?.get(KEY_EMAIL_APP_PASSWORD) == null && settingsPrefs.getString(PREF_EMAIL_APP_PASSWORD, null) == null) {
+                    val (dec, needMig) = decryptData(rawPass)
+                    Pair(dec, needMig)
+                } else {
+                    decryptData(rawPass)
+                }
+            } else Pair("", false)
+
+            if ((userNeedsMigration || passNeedsMigration) && finalUser.isNotBlank() && finalPass.isNotBlank()) {
+                saveEmailCredentials(context, host ?: "imap.gmail.com", 993, finalUser, finalPass)
+            }
 
             val finalHost = host?.trim()?.takeIf { it.isNotBlank() }
                 ?: dataStorePrefs?.get(KEY_IMAP_SERVER)?.trim()?.takeIf { it.isNotBlank() }
@@ -395,7 +421,7 @@ class EmailFetchWorker(
                 ?: emailPrefs.getString(KEY_IMAP_HOST, null)?.trim()?.takeIf { it.isNotBlank() }
                 ?: "imap.gmail.com"
 
-            return if (!finalUser.isNullOrBlank() && !finalPass.isNullOrBlank() && !finalHost.isNullOrBlank()) {
+            return if (finalUser.isNotBlank() && finalPass.isNotBlank() && finalHost.isNotBlank()) {
                 Triple(finalHost, finalUser, finalPass)
             } else {
                 null
