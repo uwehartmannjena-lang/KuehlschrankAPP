@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.myapplication.AppLogger
 import com.example.myapplication.EmailFetchWorker
+import com.example.myapplication.EmailProviderConfig
 import com.example.myapplication.FridgeViewModel
 import com.example.myapplication.R
 import com.example.myapplication.SettingsViewModel
@@ -2148,15 +2149,32 @@ fun EmailSettingsSection(
         iconColor = MaterialTheme.colorScheme.primary
     ) {
         Column(modifier = modifier.fillMaxWidth()) {
+            val providerHint = remember(emailInput) { EmailProviderConfig.getHintForEmail(emailInput) }
             OutlinedTextField(
                 value = emailInput,
-                onValueChange = { emailInput = it },
+                onValueChange = { 
+                    emailInput = it
+                    EmailProviderConfig.getImapServerForEmail(it)?.let { suggested ->
+                        if (imapServerInput.isBlank() || imapServerInput == "imap.gmail.com" || EmailProviderConfig.getImapServerForEmail(emailInput) != null) {
+                            imapServerInput = suggested
+                        }
+                    }
+                },
                 label = { Text(stringResource(R.string.set_email_label)) },
                 placeholder = { Text("beispiel@gmail.com") },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             )
+            if (!providerHint.isNullOrBlank()) {
+                Spacer(Modifier.height(4.dp))
+                // FIX: Automatischer Provider-Hinweis für IMAP-Konfiguration in den Einstellungen
+                Text(
+                    text = "ℹ️ $providerHint",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
 
             Spacer(Modifier.height(10.dp))
 

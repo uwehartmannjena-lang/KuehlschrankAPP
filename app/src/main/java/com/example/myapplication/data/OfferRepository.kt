@@ -17,7 +17,12 @@ data class StoreOffer(
     val imageUrl: String = "",
     val localCroppedBitmapPath: String = "",
     val zip: String = "",
-    val validUntilTimestamp: Long = 0L
+    val validUntilTimestamp: Long = 0L,
+    val offerUrl: String? = null,
+    val brochurePage: Int? = null,
+    val validUntilMillis: Long? = null,
+    val basePriceText: String? = null,
+    val discountPercent: Int? = null
 ) {
     fun isCurrentlyValid(nowMillis: Long = System.currentTimeMillis()): Boolean {
         if (validUntilTimestamp > 0L) {

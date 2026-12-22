@@ -67,6 +67,47 @@ data class EmailReceiptInfo(
     var importedAtDate: String? = null
 )
 
+// FIX: Automatische Provider-Erkennung (Gmail, T-Online, GMX, WEB.DE, Outlook, iCloud, Yahoo, IONOS) mit IMAP-Server und Hinweisen
+object EmailProviderConfig {
+    data class ProviderInfo(
+        val domain: String,
+        val imapServer: String,
+        val port: Int = 993,
+        val hint: String
+    )
+
+    private val providers = listOf(
+        ProviderInfo("gmail.com", "imap.gmail.com", 993, "16-stelliges Google-App-Passwort erforderlich"),
+        ProviderInfo("googlemail.com", "imap.gmail.com", 993, "16-stelliges Google-App-Passwort erforderlich"),
+        ProviderInfo("t-online.de", "secureimap.t-online.de", 993, "Passwort für E-Mail-Programme erforderlich"),
+        ProviderInfo("gmx.de", "imap.gmx.net", 993, "IMAP in GMX-Einstellungen aktivieren"),
+        ProviderInfo("gmx.net", "imap.gmx.net", 993, "IMAP in GMX-Einstellungen aktivieren"),
+        ProviderInfo("web.de", "imap.web.de", 993, "IMAP in WEB.DE-Einstellungen aktivieren"),
+        ProviderInfo("icloud.com", "imap.mail.me.com", 993, "Anwendungsspezifisches Passwort erforderlich"),
+        ProviderInfo("me.com", "imap.mail.me.com", 993, "Anwendungsspezifisches Passwort erforderlich"),
+        ProviderInfo("yahoo.de", "imap.mail.yahoo.com", 993, "App-Passwort erforderlich"),
+        ProviderInfo("yahoo.com", "imap.mail.yahoo.com", 993, "App-Passwort erforderlich"),
+        ProviderInfo("ionos.de", "imap.ionos.de", 993, ""),
+        ProviderInfo("1und1.de", "imap.ionos.de", 993, ""),
+        ProviderInfo("outlook.de", "outlook.office365.com", 993, "Microsoft erfordert für Privatkonten oft OAuth2 / App-Passwort"),
+        ProviderInfo("outlook.com", "outlook.office365.com", 993, "Microsoft erfordert für Privatkonten oft OAuth2 / App-Passwort"),
+        ProviderInfo("hotmail.com", "outlook.office365.com", 993, "Microsoft erfordert für Privatkonten oft OAuth2 / App-Passwort"),
+        ProviderInfo("live.de", "outlook.office365.com", 993, "Microsoft erfordert für Privatkonten oft OAuth2 / App-Passwort")
+    )
+
+    fun getImapServerForEmail(email: String): String? {
+        val clean = email.trim().lowercase()
+        val domain = clean.substringAfterLast('@')
+        return providers.find { it.domain == domain }?.imapServer
+    }
+
+    fun getHintForEmail(email: String): String? {
+        val clean = email.trim().lowercase()
+        val domain = clean.substringAfterLast('@')
+        return providers.find { it.domain == domain }?.hint
+    }
+}
+
 class EmailFetchWorker(
     private val appContext: Context,
     workerParams: WorkerParameters
@@ -568,34 +609,12 @@ class EmailFetchWorker(
                     return@withContext emptyList()
                 }
 
-                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Lade E-Mail-Header (20 Mails)...", "", 0.45f)
-                // 1. Gezielte IMAP-Suchen nach Absendern & Betreff (REWE, PENNY, METRO & Netto)
-                val searchIds = mutableSetOf<String>()
-                searchIds.addAll(executeImapSearch("S1", "FROM \"rewe\"", w, r))
-                searchIds.addAll(executeImapSearch("S2", "FROM \"netto\"", w, r))
-                searchIds.addAll(executeImapSearch("S3", "FROM \"penny\"", w, r))
-                searchIds.addAll(executeImapSearch("S4", "FROM \"metro\"", w, r))
-                searchIds.addAll(executeImapSearch("S5", "SUBJECT \"rewe\"", w, r))
-                searchIds.addAll(executeImapSearch("S6", "SUBJECT \"netto\"", w, r))
-                searchIds.addAll(executeImapSearch("S7", "SUBJECT \"penny\"", w, r))
-                searchIds.addAll(executeImapSearch("S8", "SUBJECT \"metro\"", w, r))
-                searchIds.addAll(executeImapSearch("S9", "SUBJECT \"ebon\"", w, r))
-                searchIds.addAll(executeImapSearch("S10", "SUBJECT \"kassenbon\"", w, r))
-                searchIds.addAll(executeImapSearch("S11", "SUBJECT \"marken-discount\"", w, r))
+                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Lade E-Mail-Header (letzte 30 Mails)...", "", 0.45f)
+                // FIX: Schneller, direkter Index-Abruf der letzten 25–30 Mails aus dem INBOX-Ordner per ENVELOPE (ohne langsame Server-SEARCH-Befehle)
+                val startIdx = maxOf(1, totalMessages - 30 + 1)
+                val candidateIds = (startIdx..totalMessages).map { it.toString() }
 
-                // 2. Zusätzlich die letzten 60 Mails als Fallback-Bereich erfassen
-                val fallbackStart = maxOf(1, totalMessages - 60 + 1)
-                val fallbackRange = (fallbackStart..totalMessages).map { it.toString() }
-
-                val candidateIds = (searchIds + fallbackRange)
-                    .mapNotNull { it.toIntOrNull() }
-                    .filter { it in 1..totalMessages }
-                    .distinct()
-                    .sorted()
-                    .takeLast(70)
-                    .map { it.toString() }
-
-                AppLogger.log("Prüfe ${candidateIds.size} relevante E-Mails auf REWE, PENNY, METRO & Netto Kassenbons...")
+                AppLogger.log("Prüfe die letzten ${candidateIds.size} E-Mails direkt per Index-Abruf auf Kassenbons...")
 
                 // WICHTIG: FetchProfile vorab initialisieren (lädt nur ENVELOPE / Kopfdaten)
                 val fp = FetchProfile().apply { add(FetchProfile.Item.ENVELOPE) }
@@ -634,12 +653,15 @@ class EmailFetchWorker(
                             continue
                         }
 
-                        // LOKALE Filterung: Absender & Betreff gezielt für REWE, PENNY, METRO & Netto
+                        // LOKALE Filterung: Absender & Betreff unabhängig vom Gelesen/Ungelesen-Status
                         val isTargetMarket = mailSender.contains("penny", ignoreCase = true) ||
                             mailSender.contains("rewe", ignoreCase = true) ||
                             mailSender.contains("metro", ignoreCase = true) ||
                             mailSender.contains("netto", ignoreCase = true) ||
                             mailSender.contains("kundenkonto", ignoreCase = true) ||
+                            mailSender.contains("rewe.de", ignoreCase = true) ||
+                            mailSender.contains("netto-online.de", ignoreCase = true) ||
+                            mailSender.contains("penny.de", ignoreCase = true) ||
                             mailSubject.contains("penny", ignoreCase = true) ||
                             mailSubject.contains("rewe", ignoreCase = true) ||
                             mailSubject.contains("metro", ignoreCase = true) ||
@@ -659,7 +681,7 @@ class EmailFetchWorker(
                             date = mailDate
                         )
                         results.add(info)
-                        AppLogger.log("Gefundener Bon: [${info.supermarket}] $mailSubject ($id)")
+                        AppLogger.log("Gefundener Bon: [${info.supermarket}] $mailSubject ($id) von ${maskSensitiveData(mailSender)}")
                     } catch (itemErr: Exception) {
                         Log.w(TAG, "Fehler beim Lesen der Header für ID $id: ${maskSensitiveData(itemErr.message)}")
                     }

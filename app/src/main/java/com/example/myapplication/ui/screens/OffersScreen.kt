@@ -63,6 +63,10 @@ import com.example.myapplication.data.ShoppingItem
 import com.example.myapplication.data.StoreOffer
 import com.example.myapplication.data.buildProspektUrl
 import com.example.myapplication.data.cleanProspektProductName
+import com.example.myapplication.ui.offers.OfferLinkResolver
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.filled.Share
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -478,6 +482,28 @@ fun OffersScreen(
         ) {
             Spacer(Modifier.height(8.dp))
 
+            val recentOffers = remember { OfferLinkResolver.getRecentOffers(context) }
+            if (recentOffers.isNotEmpty()) {
+                Text(
+                    text = "Zuletzt angesehen",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(recentOffers) { recent ->
+                        AssistChip(
+                            onClick = { OfferLinkResolver.openOffer(context, recent, zipCode) },
+                            label = { Text("${recent.retailer}: ${recent.title}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+
             // Filter-Chips für Supermärkte
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -579,6 +605,7 @@ fun OffersScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun OfferCard(
     offer: StoreOffer,
@@ -586,7 +613,10 @@ fun OfferCard(
     onOpenBrochure: () -> Unit,
     onAddToShoppingList: () -> Unit
 ) {
+    val context = LocalContext.current
     var isAdded by remember { mutableStateOf(false) }
+    var showLongPressMenu by remember { mutableStateOf(false) }
+
     val retailerColor = when (offer.retailer.lowercase().trim()) {
         "kaufland" -> Color(0xFFD32F2F)
         "rewe" -> Color(0xFFCC0000)
@@ -598,7 +628,12 @@ fun OfferCard(
     }
 
     ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = { OfferLinkResolver.openOffer(context, offer, zipCode) },
+                onLongClick = { showLongPressMenu = true }
+            ),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
@@ -608,60 +643,67 @@ fun OfferCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = retailerColor.copy(alpha = 0.15f)
-                ) {
-                    Text(
-                        text = offer.retailer.uppercase(),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        color = retailerColor,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = retailerColor.copy(alpha = 0.15f)
+                    ) {
+                        Text(
+                            text = offer.retailer.uppercase(),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            color = retailerColor,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    if (offer.discountPercent != null && offer.discountPercent > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFFD32F2F)
+                        ) {
+                            Text(
+                                text = "-${offer.discountPercent}%",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text(
-                        text = String.format(Locale.GERMANY, "%.2f €", offer.price),
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                Column(horizontalAlignment = Alignment.End) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = String.format(Locale.GERMANY, "%.2f €", offer.price),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                    if (!offer.basePriceText.isNullOrBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = offer.basePriceText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
                 }
             }
 
             Spacer(Modifier.height(8.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = offer.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(
-                    onClick = {
-                        isAdded = true
-                        onAddToShoppingList()
-                    },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isAdded) Icons.Default.Check else Icons.Default.AddShoppingCart,
-                        contentDescription = stringResource(R.string.offers_btn_add_list),
-                        tint = if (isAdded) Color(0xFF4CAF50) else MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
+            Text(
+                text = offer.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
 
             Spacer(Modifier.height(4.dp))
 
@@ -670,8 +712,9 @@ fun OfferCard(
             } else {
                 stringResource(R.string.offers_valid_this_week)
             }
+            val pageStr = offer.brochurePage?.let { " • S. $it im Prospekt" } ?: ""
             Text(
-                text = "📅 $validityStr",
+                text = "📅 $validityStr$pageStr",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -680,16 +723,18 @@ fun OfferCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedButton(
-                    onClick = onOpenBrochure,
+                    onClick = { OfferLinkResolver.openOffer(context, offer, zipCode) },
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("${stringResource(R.string.offers_btn_brochure)} ↗", fontSize = 12.sp)
+                    Text("Zum Angebot ↗", fontSize = 11.sp, maxLines = 1)
                 }
 
                 Button(
@@ -698,13 +743,60 @@ fun OfferCard(
                         onAddToShoppingList()
                     },
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    Icon(if (isAdded) Icons.Default.Check else Icons.Default.AddShoppingCart, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(if (isAdded) Icons.Default.Check else Icons.Default.AddShoppingCart, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(if (isAdded) "Gemerkt ✓" else stringResource(R.string.offers_btn_add_list), fontSize = 12.sp)
+                    Text(if (isAdded) "Gemerkt ✓" else "Einkaufsliste", fontSize = 11.sp, maxLines = 1)
+                }
+
+                IconButton(
+                    onClick = {
+                        val sendIntent = Intent().apply {
+                            action = Intent.ACTION_SEND
+                            putExtra(Intent.EXTRA_TEXT, "Top Angebot bei ${offer.retailer}: ${offer.title} für ${String.format(Locale.GERMANY, "%.2f €", offer.price)}! ${OfferLinkResolver.resolveOfferUrl(context, offer, zipCode)}")
+                            type = "text/plain"
+                        }
+                        context.startActivity(Intent.createChooser(sendIntent, "Angebot teilen"))
+                    },
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(Icons.Default.Share, contentDescription = "Teilen", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                 }
             }
         }
+    }
+
+    if (showLongPressMenu) {
+        AlertDialog(
+            onDismissRequest = { showLongPressMenu = false },
+            title = { Text(offer.title) },
+            text = { Text("Aktion für dieses Angebot auswählen:") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showLongPressMenu = false
+                    OfferLinkResolver.openOffer(context, offer, zipCode)
+                }) {
+                    Text("Im externen Browser öffnen")
+                }
+            },
+            dismissButton = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = {
+                        showLongPressMenu = false
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        val clip = android.content.ClipData.newPlainText("Angebots-Link", OfferLinkResolver.resolveOfferUrl(context, offer, zipCode))
+                        clipboard.setPrimaryClip(clip)
+                        Toast.makeText(context, "Link in die Zwischenablage kopiert", Toast.LENGTH_SHORT).show()
+                    }) {
+                        Text("Link kopieren")
+                    }
+                    TextButton(onClick = { showLongPressMenu = false }) {
+                        Text("Abbrechen")
+                    }
+                }
+            }
+        )
     }
 }
