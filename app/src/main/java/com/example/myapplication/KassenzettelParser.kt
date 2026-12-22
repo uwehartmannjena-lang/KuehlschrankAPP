@@ -413,7 +413,7 @@ object KassenzettelParser {
         detectedReceiptTotal: Double,
         depositSum: Double = 0.0,
         discountSum: Double = 0.0,
-        toleranceEur: Double = 0.15
+        toleranceEur: Double = 0.05
     ): TotalComparisonSummary {
         val roundedItems = Math.round(itemsSum * 100.0) / 100.0
         val roundedDeposit = Math.round(depositSum * 100.0) / 100.0
@@ -1737,8 +1737,8 @@ object KassenzettelParser {
      */
     fun isHardFooterCutLine(upper: String): Boolean {
         val trimmed = upper.trim()
-        return Regex("""^(?:SUMME|GESAMT|GESAMTBETRAG|ENDSUMME|ZU\s+ZAHLEN|ZAHLBETRAG|KARTENZAHLUNG|GESPART|SIE\s+HABEN\s+GESPART|GESAMTERSPARNIS)\b""").containsMatchIn(trimmed) ||
-            Regex("""\b(?:ZU\s+ZAHLEN|KARTENZAHLUNG|ENDSUMME|GESAMTSUMME|ZAHLBETRAG|SIE\s+HABEN\s+GESPART|GESAMTERSPARNIS)\b""").containsMatchIn(trimmed) ||
+        return Regex("""^(?:SUMME|GESAMT|GESAMTBETRAG|ENDSUMME|ZU\s*ZA[H]?\s*[L]?\s*EN|ZU\s*ZA.{0,3}EN|ZU\s*Z.{0,4}EN|SU.{0,2}ME|GES.{0,2}MT|ZAHLBETRAG|KARTENZAHLUNG|GIROCARD|TERMINAL|KUNDENBELEG|K[-\s]*U[-\s]*N[-\s]*D[-\s]*E|BEZAHLT|GESPART|SIE\s+HABEN\s+GESPART|GESAMTERSPARNIS)\b""").containsMatchIn(trimmed) ||
+            Regex("""\b(?:ZU\s*ZA[H]?\s*EN|ZU\s*ZA.{0,3}EN|ZU\s*Z.{0,4}EN|SU.{0,2}ME|GES.{0,2}MT|ZAHLBETRAG|KARTENZAHLUNG|GIROCARD|TERMINAL|KUNDENBELEG|K[-\s]*U[-\s]*N[-\s]*D[-\s]*E|BEZAHLT|ENDSUMME|GESAMTSUMME|GESPART|GESAMTERSPARNIS)\b""").containsMatchIn(trimmed) ||
             (trimmed.startsWith("GESPART") && !trimmed.contains("BANANE"))
     }
 

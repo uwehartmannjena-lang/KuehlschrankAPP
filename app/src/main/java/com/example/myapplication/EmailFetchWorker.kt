@@ -674,6 +674,17 @@ class EmailFetchWorker(
                             continue
                         }
 
+                        // FIX: Filterung von Werbe- und Newslettermails (z.B. "Türchen geöffnet") ohne PDF-Anhang oder echten Beleg-Betreff
+                        val lowerSubject = mailSubject.lowercase()
+                        val hasReceiptTerm = listOf("ebon", "e-bon", "kassenbon", "beleg", "rechnung", "einkauf", "quittung").any { lowerSubject.contains(it) }
+                        val isNewsletterOrPromo = listOf("türchen", "adventskalender", "newsletter", "prospekt", "angebote").any { lowerSubject.contains(it) }
+                        val hasPdfHint = headerText.contains("application/pdf", ignoreCase = true) || headerText.contains(".pdf", ignoreCase = true)
+
+                        val isTrueReceipt = hasPdfHint || (hasReceiptTerm && !isNewsletterOrPromo)
+                        if (!isTrueReceipt) {
+                            continue
+                        }
+
                         val info = EmailReceiptInfo(
                             id = id,
                             subject = mailSubject,

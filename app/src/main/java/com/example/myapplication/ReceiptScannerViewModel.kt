@@ -10,6 +10,10 @@ import com.example.myapplication.data.FridgeItem
 import com.example.myapplication.data.UnconfirmedReceiptItem
 import com.example.myapplication.data.UnconfirmedReceiptsRepository
 import com.example.myapplication.data.UserLearnedCorrection
+import com.example.myapplication.EmailReceiptInfo
+import com.example.myapplication.AppLogger
+import com.example.myapplication.EmailFetchWorker
+import com.example.myapplication.ReceiptImportSanitizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -92,5 +96,163 @@ class ReceiptScannerViewModel(
                 _isFetchingEmails.value = false
             }
         }
+    }
+
+    // FIX: E-Mail-Bon-Abruf nach Button-Entfernung wieder vollständig verdrahtet (Shared ViewModel, Host-AlertDialog „Gefundene Kassenbons“)
+    val foundEmailReceipts = MutableStateFlow<List<EmailReceiptInfo>>(emptyList())
+    val showEmailReceiptSelectionDialog = MutableStateFlow(false)
+    val isImportingSelectedEmails = MutableStateFlow(false)
+
+    fun searchEmailReceipts(context: Context, onError: ((String) -> Unit)? = null, onFound: ((List<EmailReceiptInfo>) -> Unit)? = null) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _isFetchingEmails.value = true
+            try {
+                AppLogger.log("ReceiptScannerViewModel: Suche E-Mail-Kassenbons...")
+                val receipts = EmailFetchWorker.discoverEmailReceipts(context)
+                withContext(Dispatchers.Main) {
+                    foundEmailReceipts.value = receipts
+                    if (receipts.isNotEmpty()) {
+                        showEmailReceiptSelectionDialog.value = true
+                        onFound?.invoke(receipts)
+                    } else {
+                        android.widget.Toast.makeText(context, "Keine neuen E-Mail-Kassenbons von REWE oder Netto gefunden", android.widget.Toast.LENGTH_SHORT).show()
+                        onFound?.invoke(emptyList())
+                    }
+                }
+            } catch (e: Exception) {
+                val errorMsg = e.message ?: "E-Mail-Login fehlgeschlagen. Bitte Zugangsdaten prüfen."
+                AppLogger.log("ReceiptScannerViewModel Fehler: $errorMsg")
+                withContext(Dispatchers.Main) {
+                    onError?.invoke(errorMsg)
+                    android.widget.Toast.makeText(context, errorMsg, android.widget.Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    _isFetchingEmails.value = false
+                }
+            }
+        }
+    }
+
+    fun importSelectedReceipts(context: Context, selectedReceipts: List<EmailReceiptInfo>, onComplete: ((Int) -> Unit)? = null) {
+        if (selectedReceipts.isEmpty()) {
+            dismissEmailSelectionDialog()
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            isImportingSelectedEmails.value = true
+            try {
+                AppLogger.log("ReceiptScannerViewModel: Importiere ${selectedReceipts.size} ausgewählte Bons...")
+                val products = EmailFetchWorker.fetchAndProcessSelectedReceipts(context, selectedReceipts)
+                if (products.isNotEmpty()) {
+                    val sanitized = ReceiptImportSanitizer.runFourStageCascade(context, products)
+                    val unconfirmedItems = sanitized.map { prod ->
+                        UnconfirmedReceiptItem(
+                            rawText = prod.rawText?.ifBlank { prod.name } ?: prod.name,
+                            suggestedName = prod.name,
+                            price = prod.price,
+                            quantity = prod.quantity,
+                            category = prod.category,
+                            unit = prod.unit,
+                            sourceFile = prod.supermarket ?: "E-Mail-Bon",
+                            purchaseDate = prod.purchaseDate ?: System.currentTimeMillis(),
+                            supermarket = prod.supermarket
+                        )
+                    }
+                    UnconfirmedReceiptsRepository.addItems(unconfirmedItems)
+                    withContext(Dispatchers.Main) {
+                        dismissEmailSelectionDialog()
+                        android.widget.Toast.makeText(context, "${sanitized.size} Artikel erfolgreich importiert", android.widget.Toast.LENGTH_SHORT).show()
+                        onComplete?.invoke(sanitized.size)
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        dismissEmailSelectionDialog()
+                        android.widget.Toast.makeText(context, "Keine Artikel in den ausgewählten Bons gefunden", android.widget.Toast.LENGTH_SHORT).show()
+                        onComplete?.invoke(0)
+                    }
+                }
+            } catch (e: Exception) {
+                val errorMsg = e.message ?: "Fehler beim Importieren der ausgewählten Bons."
+                AppLogger.log("ReceiptScannerViewModel Import-Fehler: $errorMsg")
+                withContext(Dispatchers.Main) {
+                    android.widget.Toast.makeText(context, errorMsg, android.widget.Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isImportingSelectedEmails.value = false
+                }
+            }
+        }
+    }
+
+    fun importAllEmailReceiptItems(
+        context: Context,
+        receipts: List<EmailReceiptInfo>,
+        fridgeViewModel: FridgeViewModel? = null,
+        onComplete: ((Int) -> Unit)? = null
+    ) {
+        if (receipts.isEmpty()) {
+            dismissEmailSelectionDialog()
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            isImportingSelectedEmails.value = true
+            try {
+                AppLogger.log("ReceiptScannerViewModel: Direkt-Import von ${receipts.size} E-Mail-Bons...")
+                val products = EmailFetchWorker.fetchAndProcessSelectedReceipts(context, receipts)
+                if (products.isNotEmpty()) {
+                    val sanitized = ReceiptImportSanitizer.runFourStageCascade(context, products)
+                    val dao = AppDatabase.getDatabase(context).fridgeItemDao()
+                    sanitized.forEach { p ->
+                        val purchaseDateMillis = p.purchaseDate ?: System.currentTimeMillis()
+                        val item = FridgeItem(
+                            name = p.name,
+                            price = p.price,
+                            quantity = p.quantity,
+                            barcode = p.barcode,
+                            imageUrl = p.imageUrl,
+                            allergens = p.allergens,
+                            kcal = p.kcal,
+                            purchaseDate = purchaseDateMillis,
+                            storageLocation = "Kühlschrank",
+                            supermarket = p.supermarket,
+                            expiryDate = purchaseDateMillis + (7L * 24 * 60 * 60 * 1000L)
+                        )
+                        dao.insertItem(item)
+                    }
+                    withContext(Dispatchers.Main) {
+                        dismissEmailSelectionDialog()
+                        android.widget.Toast.makeText(
+                            context,
+                            "${sanitized.size} Artikel aus E-Mail-Bon komplett in den Vorrat übernommen!",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                        onComplete?.invoke(sanitized.size)
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        dismissEmailSelectionDialog()
+                        android.widget.Toast.makeText(context, "Keine Artikel in den ausgewählten Bons gefunden", android.widget.Toast.LENGTH_SHORT).show()
+                        onComplete?.invoke(0)
+                    }
+                }
+            } catch (e: Exception) {
+                val errorMsg = e.message ?: "Fehler beim Direkt-Import der E-Mail-Bons."
+                AppLogger.log("ReceiptScannerViewModel Direkt-Import Fehler: $errorMsg")
+                withContext(Dispatchers.Main) {
+                    android.widget.Toast.makeText(context, errorMsg, android.widget.Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isImportingSelectedEmails.value = false
+                }
+            }
+        }
+    }
+
+    fun dismissEmailSelectionDialog() {
+        showEmailReceiptSelectionDialog.value = false
+        foundEmailReceipts.value = emptyList()
     }
 }

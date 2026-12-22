@@ -47,6 +47,7 @@ import com.example.myapplication.KassenzettelParser
 import com.example.myapplication.PdfReceiptHelper
 import com.example.myapplication.ReceiptImportSanitizer
 import com.example.myapplication.ReceiptScannerViewModel
+import com.example.myapplication.EmailReceiptSelectionDialog
 import androidx.activity.result.IntentSenderRequest
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
@@ -84,94 +85,33 @@ fun ReceiptScannerScreen(
     var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
     var showImportBottomSheet by remember { mutableStateOf(false) }
 
-    var foundEmailReceipts by remember { mutableStateOf<List<com.example.myapplication.EmailReceiptInfo>>(emptyList()) }
-    var showEmailDialog by remember { mutableStateOf(false) }
-    var isImportingEmails by remember { mutableStateOf(false) }
-    var isFetchingEmailReceipts by remember { mutableStateOf(false) }
     var sharpnessHint by remember { mutableStateOf<String?>(null) }
     var sharpnessConfidence by remember { mutableStateOf<Float?>(null) }
-    var showLiveCamera by remember { mutableStateOf(false) }
+    var isFetchingEmailReceipts by remember { mutableStateOf(false) }
+    var isImportingEmails by remember { mutableStateOf(false) }
 
-    if (showEmailDialog && foundEmailReceipts.isNotEmpty()) {
-        com.example.myapplication.EmailReceiptSelectionDialog(
-            receipts = foundEmailReceipts,
-            isImporting = isImportingEmails,
+    val showEmailDialog by viewModel.showEmailReceiptSelectionDialog.collectAsState()
+    val foundReceipts by viewModel.foundEmailReceipts.collectAsState()
+    val isImportingSelected by viewModel.isImportingSelectedEmails.collectAsState()
+
+    if (showEmailDialog && foundReceipts.isNotEmpty()) {
+        EmailReceiptSelectionDialog(
+            receipts = foundReceipts,
+            isImporting = isImportingSelected,
             onDismiss = {
-                showEmailDialog = false
-                foundEmailReceipts = emptyList()
+                viewModel.dismissEmailSelectionDialog()
             },
-            onImportSelected = { selected ->
-                isImportingEmails = true
-                isProcessing = true
-                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Importiere ${selected.size} E-Mail-Bons...", "", 0.5f)
-                scope.launch {
-                    try {
-                        val products = withContext(Dispatchers.IO) {
-                            com.example.myapplication.EmailFetchWorker.fetchAndProcessSelectedReceipts(context, selected)
-                        }
-                        showEmailDialog = false
-                        foundEmailReceipts = emptyList()
-                        if (products.isNotEmpty()) {
-                            onScanFinished(products)
-                        } else {
-                            Toast.makeText(context, "Keine Artikel in den ausgewählten Bons gefunden", Toast.LENGTH_SHORT).show()
-                        }
-                    } catch (e: Exception) {
-                        Toast.makeText(context, "Fehler beim Import: ${e.message}", Toast.LENGTH_LONG).show()
-                    } finally {
-                        isImportingEmails = false
-                        isProcessing = false
-                        com.example.myapplication.data.BackgroundTaskMonitor.finishTask("E-Mail-Bons importiert")
+            onImportSelected = { selected: List<com.example.myapplication.EmailReceiptInfo> ->
+                viewModel.importSelectedReceipts(context, selected) { count ->
+                    if (count > 0) {
+                        onScanFinished(emptyList())
                     }
                 }
             },
-            onImportAllDirectly = { selected ->
-                isImportingEmails = true
-                isProcessing = true
-                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Übernehme ${selected.size} E-Mail-Bons komplett...", "", 0.5f)
-                scope.launch {
-                    try {
-                        val products = withContext(Dispatchers.IO) {
-                            com.example.myapplication.EmailFetchWorker.fetchAndProcessSelectedReceipts(context, selected)
-                        }
-                        showEmailDialog = false
-                        foundEmailReceipts = emptyList()
-                        if (products.isNotEmpty()) {
-                            onScanFinished(products)
-                        } else {
-                            Toast.makeText(context, "Keine Artikel in den Bons gefunden", Toast.LENGTH_SHORT).show()
-                        }
-                    } catch (e: Exception) {
-                        Toast.makeText(context, "Fehler: ${e.message}", Toast.LENGTH_LONG).show()
-                    } finally {
-                        isImportingEmails = false
-                        isProcessing = false
-                        com.example.myapplication.data.BackgroundTaskMonitor.finishTask("E-Mail-Bons komplett übernommen")
-                    }
-                }
-            },
-            onImportSingleDirectly = { single ->
-                isImportingEmails = true
-                isProcessing = true
-                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Übernehme ${single.supermarket} Bon komplett...", "", 0.5f)
-                scope.launch {
-                    try {
-                        val products = withContext(Dispatchers.IO) {
-                            com.example.myapplication.EmailFetchWorker.fetchAndProcessSelectedReceipts(context, listOf(single))
-                        }
-                        showEmailDialog = false
-                        foundEmailReceipts = emptyList()
-                        if (products.isNotEmpty()) {
-                            onScanFinished(products)
-                        } else {
-                            Toast.makeText(context, "Keine Artikel im Bon gefunden", Toast.LENGTH_SHORT).show()
-                        }
-                    } catch (e: Exception) {
-                        Toast.makeText(context, "Fehler: ${e.message}", Toast.LENGTH_LONG).show()
-                    } finally {
-                        isImportingEmails = false
-                        isProcessing = false
-                        com.example.myapplication.data.BackgroundTaskMonitor.finishTask("E-Mail-Bon komplett übernommen")
+            onImportAllDirectly = { selected: List<com.example.myapplication.EmailReceiptInfo> ->
+                viewModel.importAllEmailReceiptItems(context, selected, fridgeViewModel = null) { count ->
+                    if (count > 0) {
+                        onScanFinished(emptyList())
                     }
                 }
             }
@@ -482,34 +422,7 @@ fun ReceiptScannerScreen(
                 Surface(
                     onClick = {
                         showImportBottomSheet = false
-                        if (!isFetchingEmailReceipts && !isProcessing) {
-                            isFetchingEmailReceipts = true
-                            isProcessing = true
-                            com.example.myapplication.data.BackgroundTaskMonitor.updateTask(
-                                "Verbinde mit E-Mail-Postfach & suche Kassenbons...", "", 0.2f
-                            )
-                            scope.launch {
-                                try {
-                                    val receipts = withContext(Dispatchers.IO) {
-                                        com.example.myapplication.EmailFetchWorker.discoverEmailReceipts(context)
-                                    }
-                                    if (receipts.isNotEmpty()) {
-                                        foundEmailReceipts = receipts
-                                        showEmailDialog = true
-                                        com.example.myapplication.data.BackgroundTaskMonitor.finishTask("E-Mail-Bons gefunden (${receipts.size})")
-                                    } else {
-                                        Toast.makeText(context, "Keine neuen E-Mail-Bons gefunden", Toast.LENGTH_SHORT).show()
-                                        com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Keine E-Mail-Bons gefunden")
-                                    }
-                                } catch (e: Exception) {
-                                    Toast.makeText(context, "Fehler: ${e.message}", Toast.LENGTH_LONG).show()
-                                    com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Fehler beim E-Mail-Abruf")
-                                } finally {
-                                    isFetchingEmailReceipts = false
-                                    isProcessing = false
-                                }
-                            }
-                        }
+                        viewModel.searchEmailReceipts(context)
                     },
                     modifier = Modifier
                         .fillMaxWidth()

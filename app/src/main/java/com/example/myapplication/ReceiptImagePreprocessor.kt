@@ -178,8 +178,9 @@ object ReceiptImagePreprocessor {
         val colorMatrix = ColorMatrix().apply {
             setSaturation(0f)
         }
-        val scale = 1.35f
-        val translate = 25f
+        // FIX: Kontraschonende Vorverarbeitung ohne aggressive Aufhellung oder Binarisierung, um Ziffern (z.B. 2,95 oder 1,66) nicht zu verfälschen
+        val scale = 1.12f
+        val translate = 4f
         val contrastMatrix = ColorMatrix(floatArrayOf(
             scale, 0f, 0f, 0f, translate,
             0f, scale, 0f, 0f, translate,
