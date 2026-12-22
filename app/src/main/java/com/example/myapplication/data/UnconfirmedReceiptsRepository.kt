@@ -19,7 +19,9 @@ data class UnconfirmedReceiptItem(
     val quantity: Int = 1,
     val unit: String = "Stk.",
     val category: String = "Sonstiges",
-    val sourceFile: String? = null
+    val sourceFile: String? = null,
+    val purchaseDate: Long = System.currentTimeMillis(), // FIX: Kaufdatum und Supermarkt in UnconfirmedReceiptItem aufgenommen
+    val supermarket: String? = null
 )
 
 object UnconfirmedReceiptsRepository {

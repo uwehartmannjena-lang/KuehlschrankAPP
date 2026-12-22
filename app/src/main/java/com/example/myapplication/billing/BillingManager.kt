@@ -251,6 +251,8 @@ class BillingManager(
                 .putString(KEY_STATUS, SubscriptionStatus.ACTIVE.name)
                 .apply()
         } else {
+            // FIX: Bei negativer Kaufabfrage den Abo-Cache löschen, BEVOR initLocalStatus() den Zustand berechnet
+            prefs.edit().remove(KEY_IS_SUBSCRIBED).apply()
             initLocalStatus()
             prefs.edit()
                 .putBoolean(KEY_IS_SUBSCRIBED, false)

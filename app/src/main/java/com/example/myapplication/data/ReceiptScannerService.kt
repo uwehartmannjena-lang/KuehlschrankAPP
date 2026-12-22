@@ -303,7 +303,9 @@ class ReceiptScannerService(
                     quantity = prod.quantity,
                     category = prod.category,
                     unit = prod.unit,
-                    sourceFile = pdfFile.name
+                    sourceFile = pdfFile.name,
+                    purchaseDate = prod.purchaseDate ?: System.currentTimeMillis(), // FIX: Kaufdatum durchreichen
+                    supermarket = prod.supermarket // FIX: Supermarkt durchreichen
                 )
             }
             UnconfirmedReceiptsRepository.addItems(unconfirmedItems)

@@ -51,7 +51,8 @@ class ReceiptScannerViewModel(
                 storageLocation = "Kühlschrank",
                 price = item.price,
                 expiryDate = System.currentTimeMillis() + (7L * 24 * 60 * 60 * 1000L),
-                purchaseDate = System.currentTimeMillis()
+                purchaseDate = item.purchaseDate, // FIX: Kaufdatum durchreichen
+                supermarket = item.supermarket // FIX: Supermarkt durchreichen
             )
             fridgeItemDao.insertItem(fridgeItem)
 

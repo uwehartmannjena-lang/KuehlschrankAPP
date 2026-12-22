@@ -46,15 +46,42 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 
-class EditItemBottomSheetDialogFragment(
-    private var item: FridgeItem? = null,
-    private var viewModel: FridgeViewModel? = null,
-    private var onDismissCallback: (() -> Unit)? = null,
+class EditItemBottomSheetDialogFragment() : BottomSheetDialogFragment() {
+    constructor(
+        item: FridgeItem? = null,
+        viewModel: FridgeViewModel? = null,
+        onDismissCallback: (() -> Unit)? = null,
+        onConfirmCallback: ((FridgeItem) -> Unit)? = null
+    ) : this() {
+        if (item != null) {
+            arguments = Bundle().apply {
+                putString(ARG_ITEM_ID, item.id)
+            }
+        }
+        this.onDismissCallback = onDismissCallback
+        this.onConfirmCallback = onConfirmCallback
+        this.legacyItem = item
+        this.legacyViewModel = viewModel
+    }
+
+    private var legacyItem: FridgeItem? = null
+    private var legacyViewModel: FridgeViewModel? = null
+    private var onDismissCallback: (() -> Unit)? = null
     private var onConfirmCallback: ((FridgeItem) -> Unit)? = null
-) : BottomSheetDialogFragment() {
 
     companion object {
         const val TAG = "EditItemBottomSheetDialogFragment"
+        private const val ARG_ITEM_ID = "arg_item_id"
+
+        fun newInstance(itemId: String? = null): EditItemBottomSheetDialogFragment {
+            return EditItemBottomSheetDialogFragment().apply {
+                itemId?.let {
+                    arguments = Bundle().apply {
+                        putString(ARG_ITEM_ID, it)
+                    }
+                }
+            }
+        }
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
@@ -94,9 +121,17 @@ class EditItemBottomSheetDialogFragment(
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
+        val itemId = arguments?.getString(ARG_ITEM_ID)
         return ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
+                val viewModel: FridgeViewModel = legacyViewModel ?: androidx.lifecycle.viewmodel.compose.viewModel()
+                val allItems by viewModel.allFridgeItems.collectAsState(initial = emptyList())
+                // FIX: Artikel-ID über Fragment-Arguments übergeben und ViewModel / Item lifecycle-fest neu beziehen
+                val item = remember(itemId, allItems) {
+                    if (itemId != null) allItems.find { it.id == itemId } else legacyItem
+                }
+
                 com.example.myapplication.ui.theme.KuehlschrankProfiTheme {
                     ItemEditSheetContent(
                         item = item,

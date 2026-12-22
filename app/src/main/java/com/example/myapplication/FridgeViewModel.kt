@@ -153,23 +153,27 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     val allFridgeItems: Flow<List<FridgeItem>> = dao.getAllFridgeItems().combine(recallDao.getAllRecallsFlow()) { items, recalls ->
         android.util.Log.d("RecallDebug", "Flow combine: items=${items.size}, recalls=${recalls.size}")
         val map = mutableMapOf<String, com.example.myapplication.data.ProductRecall>()
+        val genericFoodWords = setOf("gerieben", "frisch", "mild", "scharf", "natur", "light", "bio", "gut", "fein", "extra", "classic", "original", "stk", "kg", "g", "ml", "l")
         if (recalls.isNotEmpty()) {
             items.forEach { item ->
                 val cleanItemName = item.name.trim().lowercase()
+                val significantWords = cleanItemName.split(Regex("""\s+"""))
+                    .map { it.trim() }
+                    .filter { it.length >= 4 && it !in genericFoodWords }
+
                 val matchingRecall = recalls.firstOrNull { recall ->
                     val recallTitle = recall.title.lowercase()
                     val recallManuf = recall.manufacturer.lowercase()
-                    val matches = cleanItemName.isNotBlank() && (
+                    val brandMatch = item.brand?.trim()?.lowercase()?.takeIf { it.isNotBlank() }?.let { brand ->
+                        recallManuf.contains(brand) || recallTitle.contains(brand)
+                    } == true
+
+                    cleanItemName.isNotBlank() && (
                         recallTitle.contains(cleanItemName) ||
                         (recallManuf.isNotBlank() && recallManuf.contains(cleanItemName)) ||
-                        cleanItemName.split(Regex("""\s+""")).filter { it.length >= 4 }.any { word ->
-                            recallTitle.contains(word)
-                        }
+                        (brandMatch && significantWords.isNotEmpty()) ||
+                        (significantWords.size >= 2 && significantWords.all { word -> recallTitle.contains(word) })
                     )
-                    if (matches) {
-                        android.util.Log.d("RecallDebug", "Matched: item=${item.name} with recall=${recall.title}")
-                    }
-                    matches
                 }
                 if (matchingRecall != null) {
                     item.hasRecall = true
@@ -197,17 +201,25 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 items
             } else {
                 val map = mutableMapOf<String, com.example.myapplication.data.ProductRecall>()
+                val genericFoodWords = setOf("gerieben", "frisch", "mild", "scharf", "natur", "light", "bio", "gut", "fein", "extra", "classic", "original", "stk", "kg", "g", "ml", "l")
                 val result = items.map { item ->
                     val cleanItemName = item.name.trim().lowercase()
+                    val significantWords = cleanItemName.split(Regex("""\s+"""))
+                        .map { it.trim() }
+                        .filter { it.length >= 4 && it !in genericFoodWords }
+
                     val matchingRecall = recalls.firstOrNull { recall ->
                         val recallTitle = recall.title.lowercase()
                         val recallManuf = recall.manufacturer.lowercase()
+                        val brandMatch = item.brand?.trim()?.lowercase()?.takeIf { it.isNotBlank() }?.let { brand ->
+                            recallManuf.contains(brand) || recallTitle.contains(brand)
+                        } == true
+
                         cleanItemName.isNotBlank() && (
                             recallTitle.contains(cleanItemName) ||
                             (recallManuf.isNotBlank() && recallManuf.contains(cleanItemName)) ||
-                            cleanItemName.split(Regex("""\s+""")).filter { it.length >= 4 }.any { word ->
-                                recallTitle.contains(word)
-                            }
+                            (brandMatch && significantWords.isNotEmpty()) ||
+                            (significantWords.size >= 2 && significantWords.all { word -> recallTitle.contains(word) })
                         )
                     }
                     if (matchingRecall != null) {

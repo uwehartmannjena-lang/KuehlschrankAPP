@@ -198,7 +198,7 @@ fun ReceiptPreviewScreen(
             TopAppBar(
                 title = { Text("Kassenbon Vorschau", fontWeight = FontWeight.Bold) },
                 actions = {
-                    IconButton(onClick = handleConfirmClick, enabled = scannedProducts.isNotEmpty()) {
+                    IconButton(onClick = handleConfirmClick, enabled = !isScanning && !isProcessing && scannedProducts.isNotEmpty()) {
                         Icon(Icons.Default.Check, contentDescription = "Übernehmen")
                     }
                 }
@@ -352,7 +352,7 @@ fun ReceiptPreviewScreen(
 
                 Button(
                     onClick = handleConfirmClick,
-                    enabled = !isProcessing,
+                    enabled = !isScanning && !isProcessing && scannedProducts.isNotEmpty(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp),
