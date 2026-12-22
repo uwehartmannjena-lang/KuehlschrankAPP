@@ -518,4 +518,5 @@
     <string name="delete_item">Eliminar item</string>
     <string name="set_theme_mode_title">Modo claro / escuro</string>
     <string name="set_design_profiles">Perfis de design predefinidos</string>
+    <string name="password_visibility_toggle">Mostrar / ocultar palavra-passe</string>
 </resources>

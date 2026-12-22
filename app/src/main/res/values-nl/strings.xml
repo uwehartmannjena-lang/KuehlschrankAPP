@@ -518,4 +518,5 @@
     <string name="delete_item">Artikel verwijderen</string>
     <string name="set_theme_mode_title">Licht / Donker modus</string>
     <string name="set_design_profiles">Voorgedefinieerde designprofielen</string>
+    <string name="password_visibility_toggle">Wachtwoord tonen / verbergen</string>
 </resources>

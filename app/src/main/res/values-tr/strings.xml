@@ -518,4 +518,5 @@
     <string name="delete_item">Öğeyi sil</string>
     <string name="set_theme_mode_title">Açık / Koyu mod</string>
     <string name="set_design_profiles">Hazır tasarım profilleri</string>
+    <string name="password_visibility_toggle">Şifreyi göster / gizle</string>
 </resources>

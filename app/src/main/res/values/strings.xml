@@ -518,4 +518,5 @@
     <string name="delete_item">Artikel löschen</string>
     <string name="set_theme_mode_title">Hell- / Dunkel-Modus</string>
     <string name="set_design_profiles">Vorgefertigte Design-Profile</string>
+    <string name="password_visibility_toggle">Passwort anzeigen / ausblenden</string>
 </resources>

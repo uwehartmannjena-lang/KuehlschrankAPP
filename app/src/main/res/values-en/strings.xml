@@ -518,4 +518,5 @@
     <string name="delete_item">Delete item</string>
     <string name="set_theme_mode_title">Light / Dark Mode</string>
     <string name="set_design_profiles">Preset Design Profiles</string>
+    <string name="password_visibility_toggle">Show / hide password</string>
 </resources>

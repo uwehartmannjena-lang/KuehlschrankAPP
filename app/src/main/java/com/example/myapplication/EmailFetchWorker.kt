@@ -339,6 +339,16 @@ class EmailFetchWorker(
         }
 
         private fun connectImap(host: String, port: Int, user: String, pass: String): Triple<Socket, BufferedReader, PrintWriter> {
+            val cleanHost = host.trim()
+            val cleanUser = user.trim()
+            val isGmailHost = cleanHost.contains("gmail", ignoreCase = true) || cleanHost.contains("googlemail", ignoreCase = true)
+            // FIX: Leerzeichen und Zeilenumbrüche bei Gmail App-Passwörtern automatisch entfernen
+            val cleanPass = if (isGmailHost) {
+                pass.filter { !it.isWhitespace() }
+            } else {
+                pass.trim()
+            }
+
             val props = Properties()
             props.put("mail.store.protocol", "imaps")
             props.put("mail.imaps.ssl.enable", "true")
@@ -354,12 +364,12 @@ class EmailFetchWorker(
                 System.setProperty(k.toString(), v.toString())
             }
 
-            AppLogger.log("IMAPS-Login gestartet für ${maskSensitiveData(user)} auf $host:$port...")
+            AppLogger.log("IMAPS-Login gestartet für ${maskSensitiveData(cleanUser)} auf $cleanHost:$port...")
             val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
             val rawSocket = Socket()
-            rawSocket.connect(InetSocketAddress(host, port), 30000)
+            rawSocket.connect(InetSocketAddress(cleanHost, port), 30000)
             rawSocket.soTimeout = 60000
-            val socket = factory.createSocket(rawSocket, host, port, true) as SSLSocket
+            val socket = factory.createSocket(rawSocket, cleanHost, port, true) as SSLSocket
             socket.soTimeout = 60000
             socket.startHandshake()
             AppLogger.log("IMAPS-Verbindung aufgebaut (SSL/TLS Handshake erfolgreich)")
@@ -370,13 +380,9 @@ class EmailFetchWorker(
             val banner = reader.readLine()
             Log.d(TAG, "IMAP Server Banner: $banner")
 
-            val cleanPass = if (host.contains("gmail", ignoreCase = true) && pass.replace(" ", "").length == 16) {
-                pass.replace(" ", "")
-            } else {
-                pass
-            }
-            val escapedUser = user.replace("\\", "\\\\").replace("\"", "\\\"")
+            val escapedUser = cleanUser.replace("\\", "\\\\").replace("\"", "\\\"")
             val escapedPass = cleanPass.replace("\\", "\\\\").replace("\"", "\\\"")
+            // FIX: RFC-konformes Quoting für IMAP LOGIN Befehl
             sendImapCommand(writer, "A01 LOGIN \"$escapedUser\" \"$escapedPass\"")
             var loginResponse = reader.readLine()
             Log.d(TAG, "IMAP Login Response: ${maskSensitiveData(loginResponse)}")
@@ -388,11 +394,10 @@ class EmailFetchWorker(
                 val failMsg = maskSensitiveData("IMAP Login fehlgeschlagen: $loginResponse")
                 AppLogger.log(failMsg)
                 Log.w(TAG, failMsg)
-                // FIX: Bei Gmail-IMAP-Auth-Fehler klare Fehlermeldung mit Hinweis auf das 16-stellige Google-App-Passwort zurückgeben.
-                val isGmail = host.contains("gmail", ignoreCase = true)
                 val isAuthFail = loginResponse?.contains("AUTHENTICATIONFAILED", ignoreCase = true) == true || loginResponse?.contains("NO", ignoreCase = true) == true
-                if (isGmail && isAuthFail) {
-                    throw IllegalStateException("Gmail-Anmeldung fehlgeschlagen (AUTHENTICATIONFAILED). Bitte verwenden Sie ein 16-stelligenes Google-App-Passwort (kein normales Google-Passwort).")
+                // FIX: Detaillierte Gmail-App-Passwort Fehlermeldung bei AUTHENTICATIONFAILED
+                if (isGmailHost && isAuthFail) {
+                    throw IllegalStateException("Gmail-Anmeldung fehlgeschlagen (AUTHENTICATIONFAILED). Bitte prüfen Sie:\n1. Verwenden Sie ein 16-stelliges Google-App-Passwort (ohne Leerzeichen, kein normales Google-Konto-Passwort)?\n2. Ist die 2-Faktor-Authentifizierung in Ihrem Google-Konto aktiv?\n3. Ist IMAP in den Gmail-Kontoeinstellungen aktiviert?")
                 } else {
                     throw IllegalStateException("E-Mail-Login fehlgeschlagen. Bitte Zugangsdaten prüfen.")
                 }
