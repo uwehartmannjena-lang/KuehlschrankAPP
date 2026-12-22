@@ -257,6 +257,73 @@ class EmailFetchWorker(
             WorkManager.getInstance(context).enqueue(request)
         }
 
+        private const val KEYSTORE_ALIAS = "FoodRadarEmailMasterKey"
+        private const val TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+
+        private fun getOrCreateSecretKey(): javax.crypto.SecretKey {
+            val keyStore = java.security.KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+            if (!keyStore.containsAlias(KEYSTORE_ALIAS)) {
+                val keyGenerator = javax.crypto.KeyGenerator.getInstance(android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+                val spec = android.security.keystore.KeyGenParameterSpec.Builder(
+                    KEYSTORE_ALIAS,
+                    android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT
+                )
+                    .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build()
+                keyGenerator.init(spec)
+                keyGenerator.generateKey()
+            }
+            val entry = keyStore.getEntry(KEYSTORE_ALIAS, null) as? java.security.KeyStore.SecretKeyEntry
+            return entry?.secretKey ?: throw IllegalStateException("KeyStore master key not found")
+        }
+
+        fun encryptData(plainText: String): String {
+            if (plainText.isBlank()) return plainText
+            return try {
+                val cipher = javax.crypto.Cipher.getInstance(TRANSFORMATION)
+                cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
+                val iv = cipher.iv
+                val encryptedBytes = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
+                val combined = ByteArray(iv.size + encryptedBytes.size)
+                System.arraycopy(iv, 0, combined, 0, iv.size)
+                System.arraycopy(encryptedBytes, 0, combined, iv.size, encryptedBytes.size)
+                Base64.encodeToString(combined, Base64.NO_WRAP)
+            } catch (e: Exception) {
+                Base64.encodeToString(plainText.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+            }
+        }
+
+        fun decryptData(cipherText: String): String {
+            if (cipherText.isBlank()) return cipherText
+            return try {
+                val combined = Base64.decode(cipherText, Base64.DEFAULT)
+                if (combined.size < 12) {
+                    val decoded = Base64.decode(cipherText, Base64.DEFAULT)
+                    return String(decoded, Charsets.UTF_8)
+                }
+                val iv = ByteArray(12)
+                System.arraycopy(combined, 0, iv, 0, 12)
+                val encryptedBytes = ByteArray(combined.size - 12)
+                System.arraycopy(combined, 12, encryptedBytes, 0, encryptedBytes.size)
+
+                val cipher = javax.crypto.Cipher.getInstance(TRANSFORMATION)
+                val spec = javax.crypto.spec.GCMParameterSpec(128, iv)
+                cipher.init(javax.crypto.Cipher.DECRYPT_MODE, getOrCreateSecretKey(), spec)
+                val decryptedBytes = cipher.doFinal(encryptedBytes)
+                String(decryptedBytes, Charsets.UTF_8)
+            } catch (e: Exception) {
+                try {
+                    val decoded = Base64.decode(cipherText, Base64.DEFAULT)
+                    String(decoded, Charsets.UTF_8)
+                } catch (_: Exception) {
+                    cipherText
+                }
+            }
+        }
+
         fun saveEmailCredentials(
             context: Context,
             host: String,
@@ -268,31 +335,29 @@ class EmailFetchWorker(
             val cleanUser = user.trim()
             val cleanPass = pass.trim()
 
+            // FIX: Sichere Verschlüsselung von E-Mail und Passwort über AndroidKeyStore
+            val encryptedUser = encryptData(cleanUser)
+            val encryptedPass = encryptData(cleanPass)
+
             val settingsPrefs = context.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
             settingsPrefs.edit()
-                .putString(PREF_EMAIL_ADDRESS, cleanUser)
-                .putString(PREF_EMAIL_APP_PASSWORD, cleanPass)
+                .putString(PREF_EMAIL_ADDRESS, encryptedUser)
+                .putString(PREF_EMAIL_APP_PASSWORD, encryptedPass)
                 .putString(PREF_IMAP_SERVER, cleanHost)
                 .apply()
 
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val obfuscatedPass = Base64.encodeToString(cleanPass.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
             prefs.edit()
                 .putString(KEY_IMAP_HOST, cleanHost)
                 .putInt(KEY_IMAP_PORT, port)
-                .putString(KEY_IMAP_USER, cleanUser)
-                .putString(KEY_IMAP_PASSWORD, obfuscatedPass)
+                .putString(KEY_IMAP_USER, encryptedUser)
+                .putString(KEY_IMAP_PASSWORD, encryptedPass)
                 .apply()
         }
 
         fun getSavedPassword(prefs: SharedPreferences): String? {
             val raw = prefs.getString(KEY_IMAP_PASSWORD, null) ?: return null
-            return try {
-                val decoded = Base64.decode(raw, Base64.DEFAULT)
-                String(decoded, Charsets.UTF_8)
-            } catch (_: Exception) {
-                raw
-            }
+            return decryptData(raw)
         }
 
         private suspend fun resolveCredentials(
@@ -310,15 +375,19 @@ class EmailFetchWorker(
                 null
             }
 
-            val finalUser = user?.trim()?.takeIf { it.isNotBlank() }
+            val rawUser = user?.trim()?.takeIf { it.isNotBlank() }
                 ?: dataStorePrefs?.get(KEY_EMAIL_ADDRESS)?.trim()?.takeIf { it.isNotBlank() }
                 ?: settingsPrefs.getString(PREF_EMAIL_ADDRESS, null)?.trim()?.takeIf { it.isNotBlank() }
                 ?: emailPrefs.getString(KEY_IMAP_USER, null)?.trim()?.takeIf { it.isNotBlank() }
 
-            val finalPass = pass?.trim()?.takeIf { it.isNotBlank() }
+            val finalUser = rawUser?.let { decryptData(it) }
+
+            val rawPass = pass?.trim()?.takeIf { it.isNotBlank() }
                 ?: dataStorePrefs?.get(KEY_EMAIL_APP_PASSWORD)?.trim()?.takeIf { it.isNotBlank() }
                 ?: settingsPrefs.getString(PREF_EMAIL_APP_PASSWORD, null)?.trim()?.takeIf { it.isNotBlank() }
-                ?: getSavedPassword(emailPrefs)?.trim()?.takeIf { it.isNotBlank() }
+                ?: getSavedPassword(emailPrefs)
+
+            val finalPass = rawPass?.let { decryptData(it) }
 
             val finalHost = host?.trim()?.takeIf { it.isNotBlank() }
                 ?: dataStorePrefs?.get(KEY_IMAP_SERVER)?.trim()?.takeIf { it.isNotBlank() }

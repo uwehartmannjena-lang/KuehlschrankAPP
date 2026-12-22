@@ -305,19 +305,25 @@ class SettingsViewModel(val applicationContext: Context) : ViewModel() {
     }
 
     val emailAddressFlow: Flow<String> = applicationContext.settingsDataStore.data
-        .map { prefs -> prefs[KEY_EMAIL_ADDRESS] ?: settingsPrefs.getString(PREF_EMAIL_ADDRESS, "") ?: "" }
+        .map { prefs -> 
+            val raw = prefs[KEY_EMAIL_ADDRESS] ?: settingsPrefs.getString(PREF_EMAIL_ADDRESS, "") ?: ""
+            EmailFetchWorker.decryptData(raw)
+        }
 
     val emailPasswordFlow: Flow<String> = applicationContext.settingsDataStore.data
-        .map { prefs -> prefs[KEY_EMAIL_APP_PASSWORD] ?: settingsPrefs.getString(PREF_EMAIL_APP_PASSWORD, "") ?: "" }
+        .map { prefs -> 
+            val raw = prefs[KEY_EMAIL_APP_PASSWORD] ?: settingsPrefs.getString(PREF_EMAIL_APP_PASSWORD, "") ?: ""
+            EmailFetchWorker.decryptData(raw)
+        }
 
     val imapServerFlow: Flow<String> = applicationContext.settingsDataStore.data
         .map { prefs -> prefs[KEY_IMAP_SERVER] ?: settingsPrefs.getString(PREF_IMAP_SERVER, "imap.gmail.com") ?: "imap.gmail.com" }
 
     val emailAddress: StateFlow<String> = emailAddressFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, settingsPrefs.getString(PREF_EMAIL_ADDRESS, "") ?: "")
+        .stateIn(viewModelScope, SharingStarted.Eagerly, EmailFetchWorker.decryptData(settingsPrefs.getString(PREF_EMAIL_ADDRESS, "") ?: ""))
 
     val emailAppPassword: StateFlow<String> = emailPasswordFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, settingsPrefs.getString(PREF_EMAIL_APP_PASSWORD, "") ?: "")
+        .stateIn(viewModelScope, SharingStarted.Eagerly, EmailFetchWorker.decryptData(settingsPrefs.getString(PREF_EMAIL_APP_PASSWORD, "") ?: ""))
 
     val imapServer: StateFlow<String> = imapServerFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, settingsPrefs.getString(PREF_IMAP_SERVER, "imap.gmail.com") ?: "imap.gmail.com")
@@ -327,17 +333,21 @@ class SettingsViewModel(val applicationContext: Context) : ViewModel() {
         val cleanPass = appPassword.trim()
         val cleanHost = imapServer.trim().ifBlank { "imap.gmail.com" }
 
+        // FIX: Verschlüsselung von E-Mail und App-Passwort über AndroidKeyStore
+        val encryptedEmail = EmailFetchWorker.encryptData(cleanEmail)
+        val encryptedPass = EmailFetchWorker.encryptData(cleanPass)
+
         viewModelScope.launch(Dispatchers.IO) {
             applicationContext.settingsDataStore.edit { prefs ->
-                prefs[KEY_EMAIL_ADDRESS] = cleanEmail
-                prefs[KEY_EMAIL_APP_PASSWORD] = cleanPass
+                prefs[KEY_EMAIL_ADDRESS] = encryptedEmail
+                prefs[KEY_EMAIL_APP_PASSWORD] = encryptedPass
                 prefs[KEY_IMAP_SERVER] = cleanHost
             }
         }
 
         settingsPrefs.edit()
-            .putString(PREF_EMAIL_ADDRESS, cleanEmail)
-            .putString(PREF_EMAIL_APP_PASSWORD, cleanPass)
+            .putString(PREF_EMAIL_ADDRESS, encryptedEmail)
+            .putString(PREF_EMAIL_APP_PASSWORD, encryptedPass)
             .putString(PREF_IMAP_SERVER, cleanHost)
             .apply()
 
