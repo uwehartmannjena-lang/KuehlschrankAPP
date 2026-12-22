@@ -13,8 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
-import java.util.Calendar
-import java.util.concurrent.TimeUnit
+import com.example.myapplication.data.ExpiryCalendar
 
 class FoodRadarWidgetProvider : AppWidgetProvider() {
 
@@ -115,26 +114,7 @@ class FoodRadarWidgetProvider : AppWidgetProvider() {
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
 
-        private fun calculateDaysRemaining(expiryDateMs: Long): Int {
-            return try {
-                val today = Calendar.getInstance().apply {
-                    set(Calendar.HOUR_OF_DAY, 0)
-                    set(Calendar.MINUTE, 0)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }
-                val expiry = Calendar.getInstance().apply {
-                    timeInMillis = expiryDateMs
-                    set(Calendar.HOUR_OF_DAY, 0)
-                    set(Calendar.MINUTE, 0)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }
-                val diffMs = expiry.timeInMillis - today.timeInMillis
-                TimeUnit.MILLISECONDS.toDays(diffMs).toInt()
-            } catch (e: Exception) {
-                0
-            }
-        }
+        private fun calculateDaysRemaining(expiryDateMs: Long): Int =
+            ExpiryCalendar.daysRemaining(expiryDateMs)
     }
 }

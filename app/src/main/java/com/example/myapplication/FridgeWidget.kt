@@ -34,11 +34,9 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 import com.example.myapplication.data.AppDatabase
 import com.example.myapplication.data.FridgeItem
-import java.util.Calendar
-import java.util.concurrent.TimeUnit
+import com.example.myapplication.data.ExpiryCalendar
 
 /**
  * Interaktives Homescreen-Widget mit Jetpack Glance (Version 1.2).
@@ -65,7 +63,7 @@ class FridgeWidget : GlanceAppWidget() {
         val WarningAmber = Color(0xFFF59E0B)
         val FreshGreen = Color(0xFF10B981)
 
-        fun glassColor(color: Color): ColorProvider = ColorProvider(day = color, night = color)
+        fun glassColor(color: Color): androidx.glance.unit.ColorProvider = ColorProvider(color, color)
     }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -243,25 +241,6 @@ class FridgeWidget : GlanceAppWidget() {
         }
     }
 
-    private fun calculateDaysRemaining(expiryDateMs: Long): Int {
-        return try {
-            val today = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
-            val expiry = Calendar.getInstance().apply {
-                timeInMillis = expiryDateMs
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
-            val diffMs = expiry.timeInMillis - today.timeInMillis
-            TimeUnit.MILLISECONDS.toDays(diffMs).toInt()
-        } catch (e: Exception) {
-            0
-        }
-    }
+    private fun calculateDaysRemaining(expiryDateMs: Long): Int =
+        ExpiryCalendar.daysRemaining(expiryDateMs)
 }

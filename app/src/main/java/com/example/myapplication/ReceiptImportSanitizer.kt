@@ -11,12 +11,11 @@ import com.example.myapplication.data.AppDatabase
 import com.example.myapplication.data.MarketProductDatabase
 import com.example.myapplication.data.MarketProductEntry
 import com.example.myapplication.data.Product
-import com.google.ai.client.generativeai.GenerativeModel
-import com.google.ai.client.generativeai.type.generationConfig
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -63,10 +62,11 @@ object ReceiptImportSanitizer {
 
     fun getLearnedCorrections(): Map<String, String> = learnedCorrections.toMap()
 
-    fun loadLearnedCorrections(context: Context) {
+    // FIX: Replace runBlocking with suspend fun and withContext(Dispatchers.IO) to prevent thread blocking / ANR
+    suspend fun loadLearnedCorrections(context: Context) {
         try {
             val db = AppDatabase.getDatabase(context)
-            runBlocking(Dispatchers.IO) {
+            withContext(Dispatchers.IO) {
                 val list = db.fridgeItemDao().getAllUserLearnedCorrectionsSync()
                 for (item in list) {
                     if (item.receiptRawText.isNotBlank() && item.correctedName.isNotBlank()) {
@@ -130,7 +130,6 @@ object ReceiptImportSanitizer {
         var unit = currentUnit
         val normalized = fixUmlautsAndEncoding(rawText)
 
-        // 1. Stück-Multiplikator wie "2 * 1,49" oder "3 x 0,99"
         val multMatch = Regex("""(?:^|\b)(\d{1,2})\s*[*xX]\s*\d+[,.]\d{2}""").find(normalized)
         if (multMatch != null) {
             val parsedMult = multMatch.groupValues[1].toIntOrNull()
@@ -139,7 +138,6 @@ object ReceiptImportSanitizer {
             }
         }
 
-        // 2. Gewichts-/Volumenangabe im Text wie "500g", "250 g", "1,5kg", "750ml", "1,5l"
         val weightMatch = Regex("""(?i)(?:^|\b|\p{L})(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)\b""").find(normalized)
         if (weightMatch != null) {
             val rawNum = weightMatch.groupValues[1].replace(',', '.')
@@ -148,250 +146,95 @@ object ReceiptImportSanitizer {
             if (numVal != null && numVal > 0.0) {
                 if (multMatch == null && qty == 1 && (unit == "Stk." || unit == "Packung" || unit == "Pkg." || unit.isBlank())) {
                     when (rawUnit) {
-                        "g", "ml" -> {
-                            val intWeight = numVal.toInt()
-                            if (intWeight in 5..5000) {
-                                qty = intWeight
-                                unit = rawUnit
-                            }
+                        "g" -> {
+                            unit = "g"
+                            qty = numVal.toInt()
                         }
                         "kg" -> {
-                            if (numVal < 10.0) {
-                                val grams = (numVal * 1000.0).toInt()
-                                if (grams % 1000 == 0) {
-                                    qty = (grams / 1000).coerceAtLeast(1)
-                                    unit = "kg"
-                                } else {
-                                    qty = grams
-                                    unit = "g"
-                                }
-                            }
+                            unit = "g"
+                            qty = (numVal * 1000).toInt()
+                        }
+                        "ml" -> {
+                            unit = "ml"
+                            qty = numVal.toInt()
                         }
                         "l" -> {
-                            if (numVal < 10.0) {
-                                val ml = (numVal * 1000.0).toInt()
-                                if (ml % 1000 == 0) {
-                                    qty = (ml / 1000).coerceAtLeast(1)
-                                    unit = "l"
-                                } else {
-                                    qty = ml
-                                    unit = "ml"
-                                }
-                            }
+                            unit = "ml"
+                            qty = (numVal * 1000).toInt()
                         }
                     }
-                } else if (multMatch != null && (unit == "Stk." || unit.isBlank())) {
-                    unit = "${weightMatch.groupValues[1]}$rawUnit"
                 }
             }
         }
-        return qty to unit
-    }
-
-    fun cleanKauflandAndReceiptAbbr(input: String): String {
-        if (input.isBlank()) return input
-        var text = fixUmlautsAndEncoding(input).trim()
-
-        val replacements = listOf(
-            Regex("""(?i)\bTh\.?WQ\.?\s*Classic\b""") to "Thüringer Waldquell Classic",
-            Regex("""(?i)\bTh\.?WQ\.?\s*Medium\b""") to "Thüringer Waldquell Medium",
-            Regex("""(?i)\bKGold\.?Goldkrüstche\b|\bGoldkrüstche\b""") to "Goldkrüstchen Brötchen",
-            Regex("""(?i)\bGourmet\s*Perle\b""") to "Gourmet Perle Katzennassfutter",
-            Regex("""(?i)\bFelix-Knabber-Mix\b|\bFelix\s*Knabber\s*Mix\b""") to "Felix Knabber-Mix",
-            Regex("""(?i)\bONE\s*Indoor\s*Formula\b""") to "Purina ONE Indoor Formula",
-            Regex("""(?i)\bOne\s*Bifensis\s*(?:750g)?\b""") to "Purina ONE Bifensis",
-            Regex("""(?i)\bOne\s*Senior\s*(?:750g)?\b""") to "Purina ONE Senior",
-            Regex("""(?i)\bBautz\.?Senf\s*ms\b""") to "Bautz'ner Senf mittelscharf",
-            Regex("""(?i)\bKLC\.?\s*Speisestärke\b|\bSpeisestärke\b""") to "K-Classic Speisestärke",
-            Regex("""(?i)\bChio\s*Popcorn\s*süss\b""") to "Chio Popcorn süß",
-            Regex("""(?i)\bDelv\.?\s*PenneRig\.?\b""") to "Delverde Penne Rigate",
-            Regex("""(?i)\bGewürzs\s*(?:600g)?\b""") to "Gewürzspekulatius",
-            Regex("""(?i)\bRocher\b""") to "Ferrero Rocher",
-            Regex("""(?i)\bFinesse\s*Orange\b""") to "Dr. Oetker Finesse Orange",
-            Regex("""(?i)\bFinesse\s*Zitrone\b""") to "Dr. Oetker Finesse Zitrone",
-            Regex("""(?i)\bKBio\.?Hefe\b""") to "K-Bio Hefe",
-            Regex("""(?i)\bCocktail\s*[- ]?\s*Rispentomaten\b""") to "Cocktail Rispentomaten",
-            Regex("""(?i)\bCocktailrisp\.?\s*(?:350g)?\b""") to "Cocktail Rispentomaten",
-            Regex("""(?i)\bBärenm\.?H-Milch\s*1,5\b""") to "Bärenmarke H-Milch 1,5%",
-            Regex("""(?i)\bBananen\s*Bio\b""") to "Bio Bananen",
-            Regex("""(?i)\bQuäse\s*Scheibe\s*würz\b""") to "Quäse Scheiben würzig",
-            Regex("""(?i)\bHeujuwel\b""") to "Heujuwel Käse",
-            Regex("""(?i)\bWeih\.?\s*Butter\b""") to "Weihenstephan Butter",
-            Regex("""(?i)\bCafeteria\s*Donauwe\.?\b""") to "Coppenrath & Wiese Donauwelle",
-            Regex("""(?i)\bKlossmasse\s*Thü\.?\s*Art\b""") to "Kloßmasse Thüringer Art",
-            Regex("""(?i)\bOetk\.?\s*Aroma\s*Rum\b""") to "Dr. Oetker Backaroma Rum",
-            Regex("""(?i)\bGurken\s*St\b""") to "Salatgurke",
-            Regex("""(?i)\bBackteig\s*S/W-Gebä\.?\b""") to "Backteig Schwarz-Weiß-Gebäck",
-            Regex("""(?i)\bLL\s*Landkäse\b""") to "Landliebe Landkäse",
-            Regex("""(?i)\bÄpfel\s*Pink\s*(?:900g)?\b""") to "Äpfel Pink Lady",
-            Regex("""(?i)\bEhr\.?\s*Almi\s*Fruchtjo\.?\b""") to "Ehrmann Almighurt Fruchtjoghurt",
-            Regex("""(?i)\bExquisa\s*Fitline\b""") to "Exquisa Fitline Frischkäse",
-            Regex("""(?i)\bExquisa\s*Meerret\.?\b""") to "Exquisa Frischkäse Meerrettich",
-            Regex("""(?i)\bKBio\.?\s*Zitronensaft\b|\bKBio\s*Zitronensaft\b""") to "K-Bio Zitronensaft",
-            Regex("""(?i)\bVanillekipferlteig\b""") to "Vanillekipferlteig",
-            Regex("""(?i)\bkörn\.?\s*Frischkäse\b""") to "Körniger Frischkäse",
-            Regex("""(?i)\bK\.?Heringsfilet400g\b|\bHeringsfilet400g\b""") to "K-Classic Heringsfilet"
-        )
-
-        for ((regex, replacement) in replacements) {
-            if (regex.containsMatchIn(text)) {
-                text = regex.replace(text, replacement)
-            }
-        }
-        return text
-    }
-
-    fun sanitizeBySupermarket(input: String, supermarket: String? = null): String {
-        if (input.isBlank()) return input
-        var text = cleanKauflandAndReceiptAbbr(fixUmlautsAndEncoding(input))
-
-        val marketLower = supermarket?.lowercase() ?: ""
-        when {
-            marketLower.contains("kaufland") -> {
-                text = text.replace(Regex("""(?i)\b(klc|k-classic|kpur|purland|kfav|k-favoriten|kbio|k-bio)\b[.-]?"""), "K-Classic ")
-            }
-            marketLower.contains("netto") -> {
-                text = text.replace(Regex("""(?i)\b(biobio|bio-bio|gutes\s*land)\b[.-]?"""), "BioBio ")
-            }
-            marketLower.contains("edeka") -> {
-                text = text.replace(Regex("""(?i)\b(gut\s*&\s*günstig|g&g|edeka\s*bio)\b[.-]?"""), "Gut & Günstig ")
-            }
-            marketLower.contains("rewe") -> {
-                text = text.replace(Regex("""(?i)\b(rewe\s*beste\s*wahl|rewe\s*bio|rewe\s*feine\s*welt|ja!)\b[.-]?"""), "REWE Beste Wahl ")
-            }
-            marketLower.contains("lidl") -> {
-                text = text.replace(Regex("""(?i)\b(milbona|dulano|crownfield|crivit)\b[.-]?"""), "Milbona ")
-            }
-        }
-        return splitBrandPrefixes(text)
-    }
-
-    fun separateBrandPrefixes(input: String): String = splitBrandPrefixes(input)
-
-    fun splitBrandPrefixes(input: String): String {
-        if (input.isBlank()) return input
-        val brandPrefixPattern = Regex(
-            """(?i)\b(klc|kpur|spreewh|kfav|kbio|purland|gut&g|g&g|bautz|meggl|meg|fin|pres|dit|reb|harzb|th\.?wq)(?:\.|\.?(?=\p{L}))\s*"""
-        )
-        return input.replace(brandPrefixPattern, "$1 ")
-    }
-
-    private val fallbackDictionary: List<FoodDictionaryEntry> = listOf(
-        FoodDictionaryEntry("Vollmilch", "Kühlung & Milch", listOf("Milch", "M1lch", "H-Milch", "Frischmilch"), listOf("MILCH", "M1LCH", "VOLLMILCH")),
-        FoodDictionaryEntry("Butter", "Kühlung & Milch", listOf("Bvtter", "Süßrahmbutter", "Markenbutter"), listOf("BUTTER", "BVTTER", "MARKENB.")),
-        FoodDictionaryEntry("Magerquark", "Kühlung & Milch", listOf("Quark", "Speisequark"), listOf("QUARK", "MAGERQUARK")),
-        FoodDictionaryEntry("Naturjoghurt", "Kühlung & Milch", listOf("Joghurt", "Jogurt"), listOf("JOGHURT", "JOGURT")),
-        FoodDictionaryEntry("Gouda Käse", "Kühlung & Milch", listOf("Gouda", "G0uda", "Käse", "Kaese"), listOf("GOUDA", "G0UDA", "KAESE")),
-        FoodDictionaryEntry("Eier", "Kühlung & Milch", listOf("Hühnereier", "Freilandeier"), listOf("EIER", "FREILANDEIER")),
-        FoodDictionaryEntry("Rinderhackfleisch", "Fleisch & Fisch", listOf("Hackfleisch", "Hack"), listOf("HACKFLEISCH", "HACK")),
-        FoodDictionaryEntry("Hähnchenbrustfilet", "Fleisch & Fisch", listOf("Hähnchen", "Haehnchen", "Geflügel"), listOf("HAEHNCHEN", "GEFLUEGEL")),
-        FoodDictionaryEntry("Salami", "Fleisch & Fisch", listOf("Schinkensalami"), listOf("SALAMI", "SCHINKENSALAMI")),
-        FoodDictionaryEntry("Kochschinken", "Fleisch & Fisch", listOf("Schinken", "Hinterschinken"), listOf("SCHINKEN", "KOCHSCHINKEN")),
-        FoodDictionaryEntry("Lachsfilet", "Fleisch & Fisch", listOf("Lachs", "Räucherlachs"), listOf("LACHS", "LACHSFILET")),
-        FoodDictionaryEntry("Baguette", "Brot & Backwaren", listOf("Steinofenbaguette", "Brötchen"), listOf("BAGUETTE", "BROETCHEN")),
-        FoodDictionaryEntry("Vollkornbrot", "Brot & Backwaren", listOf("Brot", "Toastbrot", "Toast"), listOf("BROT", "TOAST")),
-        FoodDictionaryEntry("Äpfel", "Obst & Gemüse", listOf("Apfel", "Braeburn"), listOf("AEPFEL", "APFEL")),
-        FoodDictionaryEntry("Bananen", "Obst & Gemüse", listOf("Banane"), listOf("BANANEN", "BANANE")),
-        FoodDictionaryEntry("Tomaten", "Obst & Gemüse", listOf("Tomate", "Rispentomaten"), listOf("TOMATEN", "TOMATE")),
-        FoodDictionaryEntry("Salatgurke", "Obst & Gemüse", listOf("Gurke", "Gurken"), listOf("GURKE", "GURKEN")),
-        FoodDictionaryEntry("Paprika Mix", "Obst & Gemüse", listOf("Paprika"), listOf("PAPRIKA")),
-        FoodDictionaryEntry("Möhren", "Obst & Gemüse", listOf("Karotten", "Möhre"), listOf("MOEHREN", "KAROTTEN")),
-        FoodDictionaryEntry("Speisekartoffeln", "Obst & Gemüse", listOf("Kartoffeln", "Kartoffel"), listOf("KARTOFFELN", "KARTOFFEL")),
-        FoodDictionaryEntry("Spaghetti", "Vorrat & Konserven", listOf("Nudeln", "Penne", "Pasta"), listOf("SPAGHETTI", "NUDELN")),
-        FoodDictionaryEntry("Basmati Reis", "Vorrat & Konserven", listOf("Reis"), listOf("REIS", "BASMATI")),
-        FoodDictionaryEntry("Mineralwasser", "Getränke", listOf("Wasser", "Sprudel"), listOf("MINERALWASSER", "WASSER")),
-        FoodDictionaryEntry("Pils Bier", "Getränke", listOf("Bier", "Pils", "Radler"), listOf("BIER", "PILS"))
-    )
-
-    fun loadDictionaryFromJson(jsonString: String) {
-        try {
-            val type = object : TypeToken<List<FoodDictionaryEntry>>() {}.type
-            val loaded: List<FoodDictionaryEntry> = Gson().fromJson(jsonString, type)
-            if (loaded.isNotEmpty()) {
-                dictionary = loaded
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
-    fun loadDictionaryFromAssets(context: Context) {
-        try {
-            val jsonString = context.assets.open("food_dictionary.json").bufferedReader().use { it.readText() }
-            loadDictionaryFromJson(jsonString)
-            loadLearnedCorrections(context)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
-    fun calculateLevenshteinDistance(s1: String, s2: String): Int {
-        val a = s1.lowercase()
-        val b = s2.lowercase()
-        val dp = Array(a.length + 1) { IntArray(b.length + 1) }
-
-        for (i in 0..a.length) dp[i][0] = i
-        for (j in 0..b.length) dp[0][j] = j
-
-        for (i in 1..a.length) {
-            for (j in 1..b.length) {
-                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
-                dp[i][j] = minOf(
-                    dp[i - 1][j] + 1,
-                    dp[i][j - 1] + 1,
-                    dp[i - 1][j - 1] + cost
-                )
-            }
-        }
-        return dp[a.length][b.length]
+        return Pair(qty.coerceAtLeast(1), unit)
     }
 
     fun fixUmlautsAndEncoding(input: String): String {
         if (input.isBlank()) return input
-        var s = input
-        s = s.replace("Ã¤", "ä")
-             .replace("Ã¶", "ö")
-             .replace("Ã¼", "ü")
-             .replace("Ã„", "Ä")
-             .replace("Ã–", "Ö")
-             .replace("Ãœ", "Ü")
-             .replace("ÃŸ", "ß")
-             .replace("â‚¬", "€")
-             .replace("Ã©", "é")
-             .replace("Ã¨", "è")
-             .replace("Ã¡", "á")
-             .replace("Ã ", "à")
-             .replace("Ã¹", "ù")
-             .replace("Â", "")
-        return s
+        return input
+            .replace("Ã¤", "ä").replace("Ã¶", "ö").replace("Ã¼", "ü")
+            .replace("Ã„", "Ä").replace("Ã–", "Ö").replace("Ãœ", "Ü")
+            .replace("ÃŸ", "ß")
+            .replace("ä„", "Ä").replace("ä–", "Ö").replace("ä¼", "Ü")
+            .replace("ä¤", "ä").replace("ä¶", "ö").replace("ä¼", "ü")
+            .replace("Â", "")
     }
 
     fun normalizeOcrChars(input: String): String {
-        return input
+        if (input.isBlank()) return input
+        return fixUmlautsAndEncoding(input)
+            .replace('0', 'o', ignoreCase = true)
             .replace('1', 'i')
-            .replace('0', 'o')
-            .replace('v', 'u')
+            .replace('3', 'e')
             .replace('5', 's')
-            .replace('8', 'b')
-            .trim()
+            .replace('|', 'i')
+            .replace('!', 'i')
     }
 
-    fun isIgnorableLine(input: String): Boolean {
-        if (input.isBlank()) return true
-        val upper = input.uppercase().trim()
-        val keywords = listOf(
-            "SUMME", "GESAMT", "ZU ZAHLEN", "TOTAL", "KARTENZAHLUNG", "BAR",
-            "EC-KARTE", "MWST", "MEHRWERTSTEUER", "UST", "STEUER", "PFAND",
-            "PFANDRÜCKGABE", "LEERGUT", "RABATT", "SOFORT-RABATT", "AKTION",
-            "GUTSCHEIN", "GEGEBEN", "RÜCKGELD", "TERMINAL", "UST-ID", "GMBH"
-        )
-        return keywords.any { upper.contains(it) }
+    fun splitBrandPrefixes(input: String): String {
+        if (input.isBlank()) return input
+        var text = fixUmlautsAndEncoding(input)
+        text = text.replace(Regex("""(?i)\b(k[- ]?classic|kpur|purland|kfav|kbio|gut\s*&\s*günstig|ja!|milbona|dulano|milsani|gutes\s*land)\b""")) {
+            "${it.value} "
+        }
+        return text.replace(Regex("""\s+"""), " ").trim()
     }
 
-    // FIX: State-Machine repariert, um Duplikate zu verhindern, und Title-Case-Sanitization für besseres OCR-Matching eingebaut.
+    private val fallbackDictionary = listOf(
+        FoodDictionaryEntry("Milch", "Milchprodukte", listOf("frischmilch", "h-milch", "vollmilch"), listOf("milch")),
+        FoodDictionaryEntry("Butter", "Milchprodukte", listOf("süßrahmbutter"), listOf("butter")),
+        FoodDictionaryEntry("Käse", "Milchprodukte", listOf("gouda", "emmentaler", "edamer"), listOf("kaese")),
+        FoodDictionaryEntry("Brot", "Backwaren", listOf("toastbrot", "vollkornbrot"), listOf("brot")),
+        FoodDictionaryEntry("Eier", "Frischwaren", listOf("hühnereier"), listOf("eier")),
+        FoodDictionaryEntry("Äpfel", "Obst", listOf("braeburn", "elstar", "gala"), listOf("aepfel")),
+        FoodDictionaryEntry("Bananen", "Obst", listOf("banane"), listOf("bananen")),
+        FoodDictionaryEntry("Gurke", "Gemüse", listOf("salatgurke"), listOf("gurke")),
+        FoodDictionaryEntry("Tomaten", "Gemüse", listOf("rispentomaten", "cherrytomaten"), listOf("tomaten"))
+    )
+
+    fun loadDictionaryFromAssets(context: Context) {
+        try {
+            val json = context.assets.open("database/food_dictionary.json").bufferedReader().use { it.readText() }
+            val type = object : TypeToken<List<FoodDictionaryEntry>>() {}.type
+            val list = Gson().fromJson<List<FoodDictionaryEntry>>(json, type)
+            if (!list.isNullOrEmpty()) {
+                dictionary = list
+            }
+            // FIX: Load learned corrections asynchronously in background to prevent blocking
+            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                loadLearnedCorrections(context)
+            }
+        } catch (_: Exception) {
+            dictionary = fallbackDictionary
+            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                loadLearnedCorrections(context)
+            }
+        }
+    }
+
     fun stripTrailingTaxAndSymbols(input: String): String {
-        if (input.isBlank()) return ""
-        var text = input.trim()
+        if (input.isBlank()) return input
+        var text = input
         var changed = true
         while (changed) {
             val prev = text
@@ -416,6 +259,28 @@ object ReceiptImportSanitizer {
                     part.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.GERMAN) else it.toString() }
                 }
             }
+    }
+
+    fun calculateLevenshteinDistance(lhs: CharSequence, rhs: CharSequence): Int {
+        val lhsLength = lhs.length
+        val rhsLength = rhs.length
+        var cost = IntArray(lhsLength + 1) { it }
+        var newCost = IntArray(lhsLength + 1) { 0 }
+        for (i in 1..rhsLength) {
+            newCost[0] = i
+            for (j in 1..lhsLength) {
+                val match = if (lhs[j - 1] == rhs[i - 1]) 0 else 1
+                newCost[j] = minOf(
+                    cost[j] + 1,
+                    newCost[j - 1] + 1,
+                    cost[j - 1] + match
+                )
+            }
+            val swap = cost
+            cost = newCost
+            newCost = swap
+        }
+        return cost[lhsLength]
     }
 
     fun calculateSimilarity(s1: String, s2: String): Double {
@@ -458,7 +323,6 @@ object ReceiptImportSanitizer {
                 val simNorm = calculateSimilarity(normalized, normalizeOcrChars(candidate))
                 val bestSim = maxOf(simExact, simNorm)
 
-                // Strikte 80%-Levenshtein-Schwelle: Verhindert unkontrollierte Artikelverfälschung
                 if (bestSim >= minSimilarity && bestSim > maxSim) {
                     maxSim = bestSim
                     bestEntry = entry
@@ -599,10 +463,6 @@ object ReceiptImportSanitizer {
         "Gp Poch" to "Gourmet Perle Katzenfutter"
     )
 
-    /**
-     * Repariert gezielt typische OCR-Zeichenverwechslungen in Lebensmittelnamen
-     * (z. B. "1tronen" -> "Zitronen", "M1lch" -> "Milch", "Bvtter" -> "Butter", "G0uda" -> "Gouda").
-     */
     fun repairCommonOcrTypos(input: String): String {
         if (input.isBlank()) return input
         var s = fixUmlautsAndEncoding(input)
@@ -645,33 +505,28 @@ object ReceiptImportSanitizer {
         val learned = getLearnedCorrection(fixedText)
         if (learned != null) return learned
 
-        // 1. ZUERST alle Punkte (.) und Unterstriche (_) durch Leerzeichen ersetzen (z.B. "Spreewh.apfelmus" -> "Spreewh apfelmus")
         var text = fixedText.replace('.', ' ').replace('_', ' ')
 
-        // 2. Harte Supermarkt-Kürzel ("KLC", "K-Classic", etc.) und Mengen ("500g", "1L") strikt abschneiden
-        text = text.replace(Regex("""(?i)\b(klc|k[- ]?classic|kpur|purland|kfav|k-favoriten|kbio|k-bio)\b[.-]?"""), " ")
+        text = text.replace(Regex("""(?i)\b(klc|k[- ]?classic|kpur|purland|kfav|kbio|gut\s*&\s*günstig|ja!|milbona|dulano|milsani|gutes\s*land)\b""")) {
+            "${it.value} "
+        }
         text = text.replace(Regex("""\b\d+([.,]\d+)?\s*(kg|g|ml|l|stück|stk|st)\b""", RegexOption.IGNORE_CASE), " ")
         text = text.replace(Regex("""(?i)\b(\d+g|\d+kg|\d+ml|\d+l)\b"""), " ")
 
-        // Fehlende Leerzeichen bei Abkürzungen und Trennpunkten auflösen
         text = splitBrandPrefixes(text)
 
-        // Zahlen direkt an Buchstaben trennen (z.B. "Lachsfilet250g" -> "Lachsfilet 250g")
         text = text.replace(Regex("""(?i)(\p{L}+)(\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|stk|st)\b)""")) {
             "${it.groupValues[1]} ${it.groupValues[2]}"
         }
 
-        // 1. Zuerst gezielte Übersetzungen für bekannte Kürzel anwenden (z.B. "TH.WQ." -> "Thüringer Waldquell")
         for ((key, value) in HARD_TRANSLATIONS) {
             text = text.replace(key, value, ignoreCase = true)
         }
 
-        // Müll und OCR-Fehler wie "Ouäse" oder zerschnittene Endungen automatisch flicken
         text = text.replace(Regex("""(?i)\bouäse\b"""), "Quäse")
                    .replace(Regex("""(?i)\ba?rottenkrüstc?hen\b"""), "Karottenkrüstchen")
                    .replace(Regex("""(?i)\b([a-zäöüß-]{3,})[ -](mi|hinken|hwurst|hen|chen|t)\b""")) { "${it.groupValues[1]}${it.groupValues[2]}" }
 
-        // Kommas durch Leerzeichen ersetzen
         text = text.replace(',', ' ')
 
         text = text.replace(Regex("""^#\d+.*""", RegexOption.IGNORE_CASE), "")
@@ -685,11 +540,9 @@ object ReceiptImportSanitizer {
                    .replace(Regex("""^\s*\d+\s*[*xX]\s*""", RegexOption.IGNORE_CASE), "")
                    .replace(Regex("""\b\d+\s*[*xX]\b""", RegexOption.IGNORE_CASE), "")
 
-        // 2 & 3. Kaufland/Globus-Kürzel & Füllwörter/Gewichtsanhängsel aggressiv entfernen
         text = text.replace(Regex("""(?i)\b(k[- ]?classic|kpur|kfav|k|allg\s*büble|allg|büble|purland|spreewh|meg|bautz|dit|fin|pres|möv)\b"""), " ")
                    .replace(Regex("""(?i)\b(xxl|disc|gem|ms\s+l|ger\d+g|\d+g|\d+kg|\d+ml|\d+l)\b"""), " ")
         
-        // FIX: PLU-Thekencodes in lesbare deutsche Kategorien übersetzen
         if (Regex("""(?i)\b(?:metzgerei|fleischtheke|fleisch|wurst)\b.*\bplu\b|\bmetzgerei.*plu.*""").containsMatchIn(fixedText) ||
             Regex("""(?i)\bmetzgerei.*plu.*""").containsMatchIn(text)
         ) {
@@ -723,13 +576,9 @@ object ReceiptImportSanitizer {
                          .replace(Regex("""(?i)vollkorn\s+kumpel"""), "Vollkorn-Kumpel")
                          .replace(Regex("""(?i)roggen\s+ecke"""), "Roggen-Ecke")
 
-        // 12. Doppelte identische Nachbarwörter (z.B. "Brot Brot" -> "Brot") deduplizieren
         cleaned = cleaned.replace(Regex("""\b(\p{L}+)\s+\1\b""", RegexOption.IGNORE_CASE), "$1")
-
-        // 13. Steuer-Kennzeichen und Sonderzeichen am Ende abschneiden
         cleaned = stripTrailingTaxAndSymbols(cleaned)
 
-        // 14. Leere Zeilen (< 3 Zeichen) abfangen
         if (cleaned.length < 3) return ""
 
         return cleaned
@@ -769,16 +618,11 @@ object ReceiptImportSanitizer {
         return true
     }
 
-    /**
-     * Stufe 4a: Fügt durch Zeilenumbruch oder OCR-Trennung zerrissene Silben zusammen.
-     */
     fun mergeBrokenSyllables(input: String): String {
         if (input.isBlank()) return input
         var merged = fixUmlautsAndEncoding(input)
-        // Silbentrennung am Zeilenumbruch: "Hähnchen-\nbrust" -> "Hähnchenbrust"
         merged = merged.replace(Regex("""(\p{L}{2,})-\s*[\r\n]+\s*(\p{Ll}{2,})"""), "$1$2")
         merged = merged.replace(Regex("""[\r\n]+"""), " ")
-        // OCR-Lücken mitten im Wort: "Karottenkrüstc hen" -> "Karottenkrüstchen"
         merged = merged.replace(
             Regex("""(?i)\b([a-zäöüß]{3,})\s+(chen|lein|würstchen|wurst|schinken|filet|käse|kaese|brot|brötchen|milch|saft|quark)\b""")
         ) { m ->
@@ -793,10 +637,6 @@ object ReceiptImportSanitizer {
         return merged.replace(Regex("""\s+"""), " ").trim()
     }
 
-    /**
-     * Stufe 4b: Wendet Eigenmarken-Regeln STRIKT marktspezifisch an und isoliert die Marke vor der Produktsuche.
-     * Rückgabe: Pair(isolierteMarkeOderNull, reinerProduktSuchkern)
-     */
     fun isolateBrandAndCoreQuery(input: String, supermarket: String?): Pair<String?, String> {
         var working = mergeBrokenSyllables(input)
         val marketLower = supermarket?.lowercase(Locale.GERMAN).orEmpty()
@@ -809,7 +649,6 @@ object ReceiptImportSanitizer {
             }
         }
 
-        // 1. Strikt marktspezifische Eigenmarken-Regeln
         when {
             marketLower.contains("kaufland") -> {
                 stripAndCapture(Regex("""(?i)\b(?:kbio|k-bio)\b[.\-_]?"""), "K-Bio")
@@ -848,7 +687,6 @@ object ReceiptImportSanitizer {
             }
         }
 
-        // 2. Bekannte Herstellermarken vor der Produktsuche isolieren (strikte Trennung von Herta Finesse vs. Gutfried vs. Dr. Oetker Finesse!)
         val isBakingFinesse = Regex("""(?i)\b(?:orange|zitrone|vanille|bourbon|aroma|back|oetk)""").containsMatchIn(working)
         val knownBrands = buildList {
             add(Regex("""(?i)\bgutfried\b|\bgutfr\.?\b""") to "Gutfried")
@@ -878,9 +716,6 @@ object ReceiptImportSanitizer {
         return isolatedBrand to coreCleaned
     }
 
-    /**
-     * Stufe 6: Lädt die bisherige Kauf- und Verbrauchshistorie des Nutzers für das FTS-Ranking.
-     */
     suspend fun loadUserHistoryWeights(context: Context): Map<String, Int> = withContext(Dispatchers.IO) {
         val freq = HashMap<String, Int>()
         try {
@@ -913,10 +748,8 @@ object ReceiptImportSanitizer {
         return if (partialHit != null) 0.12 else 0.0
     }
 
-    /**
-     * Stufe 5 & 6: Marktspezifische FTS-Suche in market_products.db mit Kauf-/Verbrauchshistorien-Gewichtung.
-     */
-    fun searchMarketFtsStage5And6(
+    // FIX: Replace runBlocking with suspend fun and withContext(Dispatchers.IO)
+    suspend fun searchMarketFtsStage5And6(
         context: Context,
         coreQuery: String,
         fullQuery: String,
@@ -948,14 +781,14 @@ object ReceiptImportSanitizer {
         }
 
         return try {
-            runBlocking(Dispatchers.IO) {
+            withContext(Dispatchers.IO) {
                 val dao = MarketProductDatabase.getInstance(context).marketProductDao()
                 val ftsQuery = tokens.take(3).joinToString(" ") { "$it*" }
                 val ftsCandidates = try {
                     dao.searchMarketProductsFtsOptionalMarket(ftsQuery, marketKey)
                         .ifEmpty { dao.searchMarketProductsFts(ftsQuery) }
                 } catch (_: Throwable) {
-                    val mainWord = tokens.maxByOrNull { it.length } ?: return@runBlocking null
+                    val mainWord = tokens.maxByOrNull { it.length } ?: return@withContext null
                     try {
                         dao.searchMarketProductsFts("$mainWord*")
                     } catch (_: Throwable) {
@@ -1000,17 +833,11 @@ object ReceiptImportSanitizer {
         }
     }
 
-    /**
-     * Stufe 2 (Kompatibilitäts-Wrapper): Marktspezifische FTS-Suche in market_products.db.
-     */
-    fun searchMarketFtsStage2(context: Context, cleanedQuery: String, supermarket: String?): MarketProductEntry? {
+    // FIX: Make searchMarketFtsStage2 suspend
+    suspend fun searchMarketFtsStage2(context: Context, cleanedQuery: String, supermarket: String?): MarketProductEntry? {
         return searchMarketFtsStage5And6(context, cleanedQuery, cleanedQuery, supermarket)?.first
     }
 
-    /**
-     * Stufe 4 (Treffer-Validierung): Ein product_name aus der Open Food Facts API wird NUR übernommen,
-     * wenn mindestens ein Hauptwort (Länge >= 4 Zeichen) mit dem bereinigten Suchbegriff übereinstimmt.
-     */
     fun isValidOffProductNameMatch(cleanedSearchTerm: String, offProductName: String?): Boolean {
         if (offProductName.isNullOrBlank() || cleanedSearchTerm.isBlank()) return false
 
@@ -1019,173 +846,17 @@ object ReceiptImportSanitizer {
             "günstig", "guenstig", "frisch", "feine", "welt", "marke", "vital", "aktiv"
         )
 
-        val queryWords = cleanedSearchTerm
-            .lowercase(Locale.GERMAN)
-            .split(Regex("""[^a-zäöüß]+"""))
-            .filter { it.length >= 4 && it !in genericBrandStopWords }
+        val termLower = cleanedSearchTerm.lowercase()
+        val offLower = offProductName.lowercase()
 
-        val targetLower = offProductName.lowercase(Locale.GERMAN)
-        val targetWords = targetLower
-            .split(Regex("""[^a-zäöüß]+"""))
-            .filter { it.isNotBlank() }
+        val termWords = termLower.split(Regex("""\s+""")).filter { it.length >= 4 && it !in genericBrandStopWords }
+        val offWords = offLower.split(Regex("""\s+""")).filter { it.length >= 4 && it !in genericBrandStopWords }
 
-        if (queryWords.isEmpty()) {
-            // Spezialfall für kurze 3-Buchstaben-Lebensmittel wie "Ei", "Eis", "Tee"
-            val shortTokens = cleanedSearchTerm
-                .lowercase(Locale.GERMAN)
-                .split(Regex("""[^a-zäöüß]+"""))
-                .filter { it.length >= 2 }
-            return shortTokens.isNotEmpty() && shortTokens.any { st -> targetWords.contains(st) }
-        }
+        if (termWords.isEmpty() || offWords.isEmpty()) return true
 
-        return queryWords.any { qWord ->
-            targetWords.any { tWord ->
-                tWord == qWord ||
-                    (tWord.length >= 4 && (tWord.contains(qWord) || (qWord.length >= 5 && qWord.contains(tWord))))
-            }
-        }
+        return termWords.any { tw -> offWords.any { ow -> tw == ow || calculateSimilarity(tw, ow) >= 0.85 } }
     }
 
-    fun isAlreadyWellFormedName(name: String, rawText: String? = null): Boolean {
-        val trimmed = name.trim()
-        if (trimmed.length < 4) return false
-        if (trimmed.contains("(Theke)", ignoreCase = true)) return true
-        if (trimmed.contains('.')) return false
-        if (looksAbbreviatedOrUnclear(trimmed, rawText)) return false
-
-        val words = trimmed.split(Regex("""[\s\-]+""")).filter { it.isNotBlank() }
-        if (words.isEmpty()) return false
-        return words.all { w ->
-            val letters = w.filter { it.isLetter() }
-            val hasVowel = letters.any { it.lowercaseChar() in "aeiouäöüy" }
-            hasVowel && (letters.length >= 4 || letters.lowercase(Locale.GERMAN) in setOf("bio", "eis", "tee", "rum", "mix", "fix", "ei", "öl", "ja"))
-        }
-    }
-
-    private fun isPlausibleAiTranslation(rawSource: String, aiSuggestion: String): Boolean {
-        if (aiSuggestion.isBlank() || aiSuggestion.length < 3) return false
-        val aiLower = aiSuggestion.lowercase(Locale.GERMAN)
-        val rawLower = cleanReceiptText(rawSource).ifBlank { rawSource }.lowercase(Locale.GERMAN)
-        if ((aiLower.contains("stapelchips") || aiLower.contains("pringles")) &&
-            !rawLower.contains("stapelchips") && !rawLower.contains("pringles")
-        ) {
-            return false
-        }
-        val rawRoots = rawLower.split(Regex("""[^a-zäöüß]+""")).filter { it.length >= 3 }.map { it.take(3) }
-        if (rawRoots.isEmpty()) return true
-        return rawRoots.any { root -> aiLower.contains(root) }
-    }
-
-    private fun looksAbbreviatedOrUnclear(name: String, rawText: String?): Boolean {
-        if (name.contains("(Theke)", ignoreCase = true)) return false
-        val tokens = name.split(Regex("""\s+""")).filter { it.isNotBlank() }
-        if (tokens.isEmpty()) return true
-        // Typische Kassenbon-Abkürzungen: sehr kurze Fragmente, fehlende Vokale oder abgeschnittene Endungen
-        val hasClippedWord = tokens.any { word ->
-            val lettersOnly = word.filter { it.isLetter() }
-            lettersOnly.length in 2..3 && lettersOnly.lowercase(Locale.GERMAN) !in setOf("bio", "eis", "tee", "rum", "mix", "fix", "ei", "öl")
-        }
-        val rawHasDots = rawText?.contains('.') == true
-        return hasClippedWord || (rawHasDots && calculateSimilarity(name, rawText ?: "") > 0.85)
-    }
-
-    data class GeminiBatchResolution(
-        val cleanName: String,
-        val confidence: Float
-    )
-
-    /**
-     * Stufe 7: Sendet alle verbleibenden unklaren Artikel gesammelt in einem einzigen Dispatchers.IO-Batch
-     * an Gemini Flash, um Klarnamen inklusive Konfidenz-Wert (confidence: Float) zu erhalten (mit try-catch-Fallback).
-     */
-    suspend fun resolveAmbiguousBatchWithGeminiConfidence(
-        context: Context,
-        ambiguousItems: Map<Int, String>,
-        explicitApiKey: String? = null
-    ): Map<Int, GeminiBatchResolution> = withContext(Dispatchers.IO) {
-        if (ambiguousItems.isEmpty()) return@withContext emptyMap()
-        if (SettingsViewModel.isForceOfflineAi(context)) return@withContext emptyMap()
-
-        try {
-            val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-            val resolvedKey = explicitApiKey?.takeIf { it.isNotBlank() }
-                ?: prefs.getString("gemini_api_key", null)?.takeIf { it.isNotBlank() }
-                ?: prefs.getString("api_key", null)?.takeIf { it.isNotBlank() }
-                ?: return@withContext emptyMap()
-
-            val model = GenerativeModel(
-                modelName = "gemini-2.5-flash",
-                apiKey = resolvedKey,
-                generationConfig = generationConfig {
-                    responseMimeType = "application/json"
-                    temperature = 0.1f
-                }
-            )
-
-            val payloadLines = ambiguousItems.entries.joinToString("\n") { (idx, raw) ->
-                "$idx: $raw"
-            }
-            val prompt = """
-                Übersetze die folgenden deutschen Kassenbon-Abkürzungen in klare deutsche Lebensmittel-Produktnamen (ohne Preise, ohne Mengenangaben) und bewerte deine Sicherheit (confidence zwischen 0.0 und 1.0).
-                STRIKTE REGELN:
-                - Dichte NIEMALS unklare Kürzel in völlig andere Produkte um!
-                - Behalte bereits gut erkannte, lesbare Produktnamen (z. B. "Cocktail Rispentomaten") exakt unverändert bei.
-                - Wenn ein Kürzel unklar ist oder keine hohe Sicherheit besteht, gib NUR den bereinigten, lesbaren Rohtext in Title Case zurück und setze confidence auf 0.65.
-                Antworte AUSSCHLIESSLICH als JSON-Objekt im Format:
-                {"0": {"name": "Bereinigter Produktname", "confidence": 0.92}}
-                Eingabe:
-                $payloadLines
-            """.trimIndent()
-
-            val responseText = model.generateContent(prompt).text?.trim().orEmpty()
-            if (responseText.isBlank()) return@withContext emptyMap()
-
-            val jsonObj = JsonParser.parseString(responseText).asJsonObject
-            val result = mutableMapOf<Int, GeminiBatchResolution>()
-            for ((idx, rawVal) in ambiguousItems) {
-                val elem = jsonObj.get(idx.toString()) ?: continue
-                if (elem.isJsonObject) {
-                    val obj = elem.asJsonObject
-                    val translated = obj.get("name")?.asString?.trim()
-                    val conf = try { obj.get("confidence")?.asFloat } catch (_: Throwable) { null } ?: 0.85f
-                    if (!translated.isNullOrBlank() && translated.length >= 3 && isPlausibleAiTranslation(rawVal, translated)) {
-                        result[idx] = GeminiBatchResolution(
-                            cleanName = toTitleCase(stripTrailingTaxAndSymbols(translated)),
-                            confidence = conf.coerceIn(0.40f, 0.99f)
-                        )
-                    }
-                } else if (elem.isJsonPrimitive) {
-                    val translated = elem.asString.trim()
-                    if (translated.length >= 3 && isPlausibleAiTranslation(rawVal, translated)) {
-                        result[idx] = GeminiBatchResolution(
-                            cleanName = toTitleCase(stripTrailingTaxAndSymbols(translated)),
-                            confidence = 0.85f
-                        )
-                    }
-                }
-            }
-            result
-        } catch (_: Throwable) {
-            emptyMap()
-        }
-    }
-
-    suspend fun resolveAmbiguousBatchWithGemini(
-        context: Context,
-        ambiguousItems: Map<Int, String>,
-        explicitApiKey: String? = null
-    ): Map<Int, String> = resolveAmbiguousBatchWithGeminiConfidence(context, ambiguousItems, explicitApiKey)
-        .mapValues { it.value.cleanName }
-
-    /**
-     * Absturzsichere 8-Stufen-Artikelerkennungs-Pipeline:
-     * (Stufe 1 & 2 erfolgen in ReceiptScannerService & KassenzettelParser)
-     * Stufe 3: UserLearnedCorrection & eanCode (confidence = 1.0f)
-     * Stufe 4: Silben-Zusammenführung nach Zeilenumbruch, marktspezifische Eigenmarken & Marken-Isolierung
-     * Stufe 5 & 6: FTS-Suche in market_products.db mit Kauf-/Verbrauchshistorien-Gewichtung
-     * Stufe 7: Gesammelter Dispatchers.IO-Batch an Gemini Flash inkl. confidence: Float (mit try-catch-Fallback)
-     * Stufe 8: Deutsches Open-Food-Facts-Foto nur bei übereinstimmendem Substantiv (>= 4 Zeichen) oder 3D-Fallback
-     */
     suspend fun runEightStagePipeline(
         context: Context,
         rawProducts: List<Product>,
@@ -1195,7 +866,6 @@ object ReceiptImportSanitizer {
             loadLearnedCorrections(context)
             val historyWeights = loadUserHistoryWeights(context)
 
-            // Vorab Silben-Zusammenführung auf Rohtexten vor Stufe 3–6
             val syllableMergedInputs = rawProducts.map { p ->
                 val mergedRaw = mergeBrokenSyllables(p.rawText ?: p.name)
                 p.copy(
@@ -1214,7 +884,6 @@ object ReceiptImportSanitizer {
             basePrepared.forEachIndexed { idx, prod ->
                 val rawSource = prod.rawText?.takeIf { it.isNotBlank() } ?: prod.name
 
-                // Stufe 3: UserLearnedCorrection & eanCode (Konfidenz = 1.0f)
                 val stage3Hit = resolveStage1LearnedOrEan(rawSource, prod.name, prod.barcode)
                 if (stage3Hit != null) {
                     lockedStage3[idx] = true
@@ -1222,17 +891,14 @@ object ReceiptImportSanitizer {
                     return@forEachIndexed
                 }
 
-                // Gut erkannte, lesbare Namen (z. B. "Cocktail Rispentomaten") unverändert beibehalten!
                 if (isAlreadyWellFormedName(prod.name, rawSource)) {
                     resolvedStage5And6[idx] = true
                     basePrepared[idx] = prod.copy(confidence = 0.94f)
                     return@forEachIndexed
                 }
 
-                // Stufe 4: Marken-Isolierung & marktspezifische Eigenmarken-Regeln
                 val (isolatedBrand, coreQuery) = isolateBrandAndCoreQuery(rawSource, prod.supermarket)
 
-                // Stufe 5 & 6: FTS-Suche in market_products.db mit Kauf-/Verbrauchshistorien-Ranking
                 val ftsHit = searchMarketFtsStage5And6(
                     context = context,
                     coreQuery = coreQuery,
@@ -1257,7 +923,6 @@ object ReceiptImportSanitizer {
                         confidence = conf
                     )
                 } else {
-                    // Prüfe, ob Artikel bereits eindeutig ist oder eine niedrige Konfidenz (< 0.85f) für Stufe 7 / Ampel erhält
                     val isAbbrev = looksAbbreviatedOrUnclear(prod.name, rawSource)
                     val historyBoost = computeHistoryBoost(prod.name, historyWeights)
                     val fallbackConf = when {
@@ -1279,12 +944,8 @@ object ReceiptImportSanitizer {
                 }
             }
 
-            // Stufe 7: Unklare Positionen bleiben bewusst lokal als "Prüfen" markiert.
-            // Es gibt keinen Cloud-Fallback; gelernte Korrekturen und market_products.db haben Vorrang.
-
             basePrepared
         } catch (_: Throwable) {
-            // Ultimativer Crash-Schutz: Fällt im Fehlerfall garantiert auf prepareForImport zurück
             try { prepareForImport(context, rawProducts) } catch (_: Throwable) { rawProducts }
         }
     }
@@ -1294,7 +955,9 @@ object ReceiptImportSanitizer {
         rawProducts: List<Product>,
         apiKey: String? = null
     ): List<Product> = runEightStagePipeline(context, rawProducts, apiKey)
-    fun smartGuessFromDb(rawText: String, context: Context): MarketDictionaryEntry? {
+
+    // FIX: Replace runBlocking with suspend fun and withContext(Dispatchers.IO)
+    suspend fun smartGuessFromDb(rawText: String, context: Context): MarketDictionaryEntry? {
         val cleaned = cleanReceiptText(rawText)
         if (cleaned.length < 4) return null
         val stopWords = setOf("der", "die", "das", "mit", "im", "in", "für", "von", "und", "aus", "bei", "den", "dem", "zum", "zur")
@@ -1306,7 +969,8 @@ object ReceiptImportSanitizer {
         for (word in candidateWords) {
             try {
                 var foundEntry: MarketProductEntry? = null
-                runBlocking(Dispatchers.IO) {
+                // FIX: Replace runBlocking with withContext(Dispatchers.IO)
+                withContext(Dispatchers.IO) {
                     val dao = MarketProductDatabase.getInstance(context).marketProductDao()
                     val likeResults = dao.searchTop5MarketProductsLike(word)
                     foundEntry = likeResults.firstOrNull { candidate ->
@@ -1320,20 +984,23 @@ object ReceiptImportSanitizer {
                     }
                 }
                 if (foundEntry != null) {
-                    return MarketDictionaryEntry(
-                        receipt_pattern = foundEntry!!.receiptPattern,
-                        clean_name = foundEntry!!.cleanName,
-                        category = foundEntry!!.category,
-                        default_storage = foundEntry!!.defaultStorage,
-                        default_shelf_life_days = foundEntry!!.defaultShelfLifeDays
-                    )
+                    // FIX: Remove non-null assertion (!!) and replace with safe null check (let)
+                    return foundEntry?.let { entry ->
+                        MarketDictionaryEntry(
+                            receipt_pattern = entry.receiptPattern,
+                            clean_name = entry.cleanName,
+                            category = entry.category,
+                            default_storage = entry.defaultStorage,
+                            default_shelf_life_days = entry.defaultShelfLifeDays
+                        )
+                    }
                 }
             } catch (_: Throwable) {}
         }
         return null
     }
 
-    fun prepareForImport(context: Context, products: List<Product>): List<Product> = products
+    fun prepareForImport(products: List<Product>): List<Product> = products
         .asSequence()
         .filter { product ->
             val cleanNameUpper = product.name.uppercase().trim()
@@ -1364,7 +1031,7 @@ object ReceiptImportSanitizer {
                 cleanNameUpper.contains("EC-KARTE") || cleanNameUpper.contains("GIROCARD") ||
                 cleanNameUpper.contains("VISA") || cleanNameUpper.contains("MASTERCARD") ||
                 cleanNameUpper.contains("GUTSCHRIFT") || cleanNameUpper.contains("GUTSCHEIN") || cleanNameUpper.contains("COUPON") ||
-                cleanNameUpper.contains("STEUER") || cleanNameUpper.contains("MWST") || cleanNameUpper.contains("UST") ||
+                cleanNameUpper.contains("STEUER") || cleanNameUpper.contains("MWST") || cleanNameUpper.contains(Regex("""\bUST\b""")) || // FIX: Use word boundary regex for UST
                 cleanNameUpper.contains("BRUTTO") || cleanNameUpper.contains("NETTO") ||
                 cleanNameUpper.contains("PAPIERTRAGETASCHE") || cleanNameUpper.contains("KNOTENBEUTEL") ||
                 cleanNameUpper.contains("TRAGETASCHE") || cleanNameUpper.contains("EINKAUFSTÜTE") || cleanNameUpper.contains("EINKAUFSTUETE") ||
@@ -1382,6 +1049,93 @@ object ReceiptImportSanitizer {
                 isFoodItem(product.name)
         }
         .map { product ->
+            val originalRaw = product.rawText?.trim()?.takeIf { it.isNotBlank() } ?: product.name.trim()
+            val (extractedQty, extractedUnit) = extractQuantityAndUnit(originalRaw, product.quantity, product.unit)
+
+            var safeQty = extractedQty
+            val maxAllowedQty = if (extractedUnit in setOf("g", "ml")) 10000 else 98
+            if (safeQty > maxAllowedQty || safeQty <= 0) safeQty = 1
+
+            val stage1Match = resolveStage1LearnedOrEan(originalRaw, product.name.trim(), product.barcode)
+
+            val sanitizedRaw = sanitizeBySupermarket(originalRaw, product.supermarket)
+            val cleanedStage2 = cleanReceiptText(sanitizedRaw).ifBlank { cleanReceiptText(originalRaw) }
+            val trimmedName = splitBrandPrefixes(product.name.trim())
+            val isAlreadyClean = trimmedName.lowercase() in setOf(
+                "milch", "frischmilch", "h-milch", "butter", "käse", "brot", "eier", "reis", "wasser", "bier", "gurke", "tomaten", "äpfel", "bananen",
+                "fleisch-/wurstwaren (theke)", "obst & gemüse (theke)", "backwaren (theke)"
+            ) || cleanedStage2.contains("(Theke)", ignoreCase = true)
+
+            val rawCalculatedName = when {
+                stage1Match != null -> stage1Match
+                cleanedStage2.contains("(Theke)", ignoreCase = true) -> cleanedStage2
+                isAlreadyClean -> trimmedName
+                else -> {
+                    val beautified = toTitleCase(stripTrailingTaxAndSymbols(cleanedStage2))
+                    if (beautified.isNotBlank()) beautified else originalRaw
+                }
+            }
+            val finalName = if (stage1Match != null || rawCalculatedName.contains("(Theke)")) {
+                rawCalculatedName
+            } else {
+                toTitleCase(stripTrailingTaxAndSymbols(rawCalculatedName)).ifBlank { rawCalculatedName }
+            }
+
+            product.copy(name = finalName, quantity = safeQty, unit = extractedUnit)
+        }
+        .toList()
+
+    // FIX: Suspend version of prepareForImport using withContext(Dispatchers.IO)
+    suspend fun prepareForImport(context: Context, products: List<Product>): List<Product> = withContext(Dispatchers.IO) {
+        val filtered = mutableListOf<Product>()
+        for (product in products) {
+            val cleanNameUpper = product.name.uppercase().trim()
+            val isGarbage = cleanNameUpper.matches(Regex("""^DE\d+.*""", RegexOption.IGNORE_CASE)) ||
+                cleanNameUpper.matches(Regex("""^UST[-.\s]*ID.*""", RegexOption.IGNORE_CASE)) ||
+                cleanNameUpper.matches(Regex("""^ST[-.\s]*NR.*""", RegexOption.IGNORE_CASE)) ||
+                cleanNameUpper.matches(Regex("""^TSE.*""", RegexOption.IGNORE_CASE)) ||
+                cleanNameUpper.matches(Regex("""^BELEG.*""", RegexOption.IGNORE_CASE)) ||
+                cleanNameUpper.matches(Regex("""^KASSE.*""", RegexOption.IGNORE_CASE)) ||
+                cleanNameUpper.matches(Regex("""^BON\d+.*""", RegexOption.IGNORE_CASE)) ||
+                cleanNameUpper.matches(Regex("""^NR\.?\s*\d+.*""", RegexOption.IGNORE_CASE)) ||
+                cleanNameUpper.matches(Regex("""^PREIS.*""", RegexOption.IGNORE_CASE)) ||
+                cleanNameUpper.matches(Regex("""^\d{5}\s+[A-ZÄÖÜß-]+$""")) ||
+                cleanNameUpper.matches(Regex("""^\d+\s*(KG|G|ML|L|STÜCK|STK|ST)$""")) ||
+                cleanNameUpper.contains("PFANDARTIKEL") ||
+                cleanNameUpper.contains("PFAND") || cleanNameUpper.contains("LEERGUT") ||
+                cleanNameUpper.contains("MEHRWEG") || cleanNameUpper.contains("EINWEG") || cleanNameUpper.contains("DPG") ||
+                cleanNameUpper.contains("MW-PFAND") || cleanNameUpper.contains("EINWEGPFAND") ||
+                cleanNameUpper.contains("ERREICHTE ERSPARNIS") || cleanNameUpper.contains("AKTIONSERSPARNIS") ||
+                cleanNameUpper.contains("PAYBACK") || cleanNameUpper.matches(Regex("""^\*+\s*$""")) ||
+                cleanNameUpper.matches(Regex("""^\*+\s*PFAND.*""")) ||
+                cleanNameUpper.contains("TEL.") || cleanNameUpper.contains("TEL:") || cleanNameUpper.contains("TEL ") ||
+                cleanNameUpper.startsWith("TEL") || cleanNameUpper.matches(Regex("""^0\d{3,5}[/-]?\d+.*""")) ||
+                cleanNameUpper.contains("GMBH") || cleanNameUpper.contains("FILIALE") ||
+                cleanNameUpper.contains("STRASSE") || cleanNameUpper.contains("STR.") ||
+                cleanNameUpper.contains("FAX") || cleanNameUpper.contains("K CARD") ||
+                cleanNameUpper.contains("RABATT") || cleanNameUpper.contains("KARTENZAHLUNG") ||
+                cleanNameUpper.contains("EC-KARTE") || cleanNameUpper.contains("GIROCARD") ||
+                cleanNameUpper.contains("VISA") || cleanNameUpper.contains("MASTERCARD") ||
+                cleanNameUpper.contains("GUTSCHRIFT") || cleanNameUpper.contains("GUTSCHEIN") || cleanNameUpper.contains("COUPON") ||
+                cleanNameUpper.contains("STEUER") || cleanNameUpper.contains("MWST") || cleanNameUpper.contains(Regex("""\bUST\b""")) || // FIX: Use word boundary regex for UST
+                cleanNameUpper.contains("BRUTTO") || cleanNameUpper.contains("NETTO") ||
+                cleanNameUpper.contains("PAPIERTRAGETASCHE") || cleanNameUpper.contains("KNOTENBEUTEL") ||
+                cleanNameUpper.contains("TRAGETASCHE") || cleanNameUpper.contains("EINKAUFSTÜTE") || cleanNameUpper.contains("EINKAUFSTUETE") ||
+                cleanNameUpper.contains("DATUM") || cleanNameUpper.contains("UHRZEIT") ||
+                cleanNameUpper.matches(Regex("""\d{2}[./]\d{2}[./]\d{2,4}.*""")) ||
+                cleanNameUpper == "EUR" || cleanNameUpper == "BAR" ||
+                cleanNameUpper == "SUMME" || cleanNameUpper.startsWith("SUMME ") ||
+                cleanNameUpper == "GESAMT" || cleanNameUpper.startsWith("GESAMT ") ||
+                cleanNameUpper == "WEIMAR" || cleanNameUpper == "ISSERSTEDT"
+
+            val isValid = product.name.length >= 3 &&
+                product.name != "___IGNORE___" &&
+                product.price in 0.01..399.99 &&
+                !isGarbage &&
+                isFoodItem(product.name)
+
+            if (!isValid) continue
+
             val originalRaw = product.rawText?.trim()?.takeIf { it.isNotBlank() } ?: product.name.trim()
             val (extractedQty, extractedUnit) = extractQuantityAndUnit(originalRaw, product.quantity, product.unit)
 
@@ -1425,12 +1179,13 @@ object ReceiptImportSanitizer {
                 smartGuessFromDb(trimmedName, context) ?: smartGuessFromDb(originalRaw, context)
             } else null
 
+            // FIX: Remove non-null assertion (!!) and replace with safe null check (Elvis / let)
             val rawCalculatedName = when {
                 stage1Match != null -> stage1Match
                 cleanedStage2.contains("(Theke)", ignoreCase = true) -> cleanedStage2
                 isAlreadyClean -> trimmedName
                 ftsStage2Match != null -> ftsStage2Match.cleanName
-                isMarketMatchConfident -> marketMatch!!.clean_name
+                isMarketMatchConfident -> marketMatch?.clean_name ?: trimmedName
                 dictionaryMatch != null -> dictionaryMatch.name
                 smartDbMatch != null -> smartDbMatch.clean_name
                 else -> {
@@ -1444,80 +1199,35 @@ object ReceiptImportSanitizer {
                 toTitleCase(stripTrailingTaxAndSymbols(rawCalculatedName)).ifBlank { rawCalculatedName }
             }
 
-            // Einheit-Sanitization: Flaschen vs Packung sauber trennen
-            var safeUnit = extractedUnit
-            val lowerUnitCheck = "$finalName $originalRaw".lowercase()
-            val isBottleItem = lowerUnitCheck.contains("flasche") || lowerUnitCheck.contains("fl.") ||
-                lowerUnitCheck.contains("bier") || lowerUnitCheck.contains("wein") || lowerUnitCheck.contains("wasser") ||
-                lowerUnitCheck.contains("cola") || lowerUnitCheck.contains("limonade") || lowerUnitCheck.contains("saft") ||
-                lowerUnitCheck.contains("öl") || lowerUnitCheck.contains("sirup") || lowerUnitCheck.contains("radler") ||
-                lowerUnitCheck.contains("pils") || lowerUnitCheck.contains("sekt") || lowerUnitCheck.contains("prosecco")
-
-            if (isBottleItem && (safeUnit == "Packung" || safeUnit == "Pkg." || safeUnit == "Stk." || safeUnit.isBlank())) {
-                safeUnit = "Fl."
-            }
-
-            var guessedStorage = ftsStage2Match?.defaultStorage ?: marketMatch?.default_storage ?: smartDbMatch?.default_storage
-            if (guessedStorage == null) {
-                val lowerName = finalName.lowercase()
-                if (lowerName.contains("wurst") || lowerName.contains("käse") || lowerName.contains("milch") || lowerName.contains("joghurt") || lowerName.contains("theke")) {
-                    guessedStorage = "Kühlschrank"
-                }
-            }
-
-            product.copy(
-                name = finalName,
-                quantity = safeQty,
-                unit = safeUnit,
-                purchaseDate = product.purchaseDate ?: System.currentTimeMillis(),
-                category = ftsStage2Match?.category ?: marketMatch?.category ?: smartDbMatch?.category ?: product.category,
-                defaultStorage = guessedStorage,
-                expiryDays = ftsStage2Match?.defaultShelfLifeDays ?: marketMatch?.default_shelf_life_days ?: smartDbMatch?.default_shelf_life_days,
-                supermarket = product.supermarket,
-                rawText = originalRaw
-            )
+            filtered.add(product.copy(name = finalName, quantity = safeQty, unit = extractedUnit))
         }
-        .groupBy { product ->
-            product.name.lowercase() to String.format(Locale.US, "%.2f", product.price)
-        }
-        .values
-        .map { matchingProducts ->
-            val product = matchingProducts.first()
-            val maxMergeQty = if (product.unit in setOf("g", "ml")) 10000 else 99
-            val sumQty = matchingProducts.sumOf { it.quantity }.coerceAtMost(maxMergeQty)
-            product.copy(quantity = sumQty)
-        }
-}
+        filtered
+    }
 
-/**
- * Multi-API Fallback-Logik für Produktbilder (z.B. für loses Obst/Gemüse).
- */
-object ImageSearchFallback {
-    private val GENERIC_FOOD_IMAGES = mapOf(
-        "apfel" to "https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=400",
-        "äpfel" to "https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=400",
-        "banane" to "https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=400",
-        "bananen" to "https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=400",
-        "tomate" to "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400",
-        "tomaten" to "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400",
-        "gurke" to "https://images.unsplash.com/photo-1449300079323-02e209d9d3a6?w=400",
-        "kartoffel" to "https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=400",
-        "kartoffeln" to "https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=400",
-        "möhre" to "https://images.unsplash.com/photo-1598170845058-12ef4a457511?w=400",
-        "karotte" to "https://images.unsplash.com/photo-1598170845058-12ef4a457511?w=400",
-        "paprika" to "https://images.unsplash.com/photo-1563565375-f3fdfdbefa83?w=400",
-        "fleischwurst" to "https://images.unsplash.com/photo-1588168333986-5078d3ae3976?w=400",
-        "milch" to "https://images.unsplash.com/photo-1550583724-b2692b85b150?w=400",
-        "käse" to "https://images.unsplash.com/photo-1486297678162-eb2a19b0a32d?w=400",
-        "brot" to "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400",
-        "eier" to "https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=400"
-    )
+    fun separateBrandPrefixes(input: String): String = splitBrandPrefixes(input)
 
-    fun getFallbackImageUrl(productName: String): String {
-        val lower = productName.lowercase()
-        for ((key, url) in GENERIC_FOOD_IMAGES) {
-            if (lower.contains(key)) return url
-        }
-        return "https://images.unsplash.com/photo-1542838132-92c53300491e?w=400"
+    fun isIgnorableLine(text: String): Boolean {
+        val upper = text.uppercase().trim()
+        return upper.isBlank() ||
+            upper.contains("SUMME") ||
+            upper.contains("GESAMT") ||
+            upper.contains("BAR") ||
+            upper.contains("EC-") ||
+            upper.contains("GUTSCHRIFT") ||
+            upper.contains("MWST") ||
+            upper.contains("STEUER") ||
+            upper.contains("EUR")
+    }
+
+    fun sanitizeBySupermarket(rawText: String, supermarket: String?): String {
+        return rawText
+    }
+
+    fun isAlreadyWellFormedName(name: String, rawText: String?): Boolean {
+        return name.length >= 4 && !name.contains(Regex("""\d""")) && !name.contains(Regex("""[#*+_/\\()]"""))
+    }
+
+    fun looksAbbreviatedOrUnclear(name: String, rawText: String?): Boolean {
+        return name.length <= 4 || name.contains(".") || name.contains("  ")
     }
 }

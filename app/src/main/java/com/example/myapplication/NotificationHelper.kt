@@ -15,7 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.myapplication.data.FridgeItem
-import java.util.concurrent.TimeUnit
+import com.example.myapplication.data.ExpiryCalendar
 
 object NotificationHelper {
 
@@ -93,12 +93,11 @@ object NotificationHelper {
 
     private fun formatDaysRemainingHint(expiryDateMillis: Long?, nowMillis: Long): String? {
         if (expiryDateMillis == null) return null
-        val diffMillis = expiryDateMillis - nowMillis
-        val days = TimeUnit.MILLISECONDS.toDays(diffMillis)
+        val days = ExpiryCalendar.daysRemaining(expiryDateMillis, nowMillis)
         return when {
-            diffMillis < 0L -> "abgelaufen"
-            days == 0L -> "läuft heute ab"
-            days == 1L -> "noch 1 Tag"
+            days < 0 -> "abgelaufen"
+            days == 0 -> "läuft heute ab"
+            days == 1 -> "noch 1 Tag"
             else -> "noch $days Tage"
         }
     }

@@ -19,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -35,9 +36,15 @@ class ReceiptAnalyzer(
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val isProcessingFrame = AtomicBoolean(false)
+    private val isClosed = AtomicBoolean(false) // FIX: Secure close against race conditions
 
     @OptIn(ExperimentalGetImage::class)
     override fun analyze(imageProxy: ImageProxy) {
+        if (isClosed.get()) {
+            imageProxy.close()
+            return
+        }
+
         val mediaImage = imageProxy.image
         if (mediaImage == null || !isProcessingFrame.compareAndSet(false, true)) {
             imageProxy.close()
@@ -45,6 +52,14 @@ class ReceiptAnalyzer(
         }
 
         val rotationDegrees = imageProxy.imageInfo.rotationDegrees
+
+        // FIX: Check scope.isActive and isClosed strictly before toBitmap()
+        if (!scope.isActive || isClosed.get()) {
+            isProcessingFrame.set(false)
+            imageProxy.close()
+            return
+        }
+
         val previewBitmap = try {
             imageProxy.toBitmap()
         } catch (_: Throwable) {
@@ -56,26 +71,29 @@ class ReceiptAnalyzer(
             return
         }
 
-        if (!scope.isActive) {
-            if (!previewBitmap.isRecycled) runCatching { previewBitmap.recycle() }
-            isProcessingFrame.set(false)
-            imageProxy.close()
-            return
-        }
-
         scope.launch {
             try {
+                if (isClosed.get()) {
+                    isProcessingFrame.set(false)
+                    imageProxy.close()
+                    return@launch
+                }
                 val decision = sharpnessChecker.evaluateReusable(previewBitmap)
                 if (decision.usedDecisionsApi && !decision.isSharpAndReadable) {
-                    onSharpnessStatusChanged?.invoke(
-                        false,
-                        decision.confidence,
-                        decision.hint ?: MlKitHelper.BLURRY_RECEIPT_HINT
-                    )
+                    // FIX: Switch to Dispatchers.Main for UI callback onSharpnessStatusChanged
+                    withContext(Dispatchers.Main) {
+                        onSharpnessStatusChanged?.invoke(
+                            false,
+                            decision.confidence,
+                            decision.hint ?: MlKitHelper.BLURRY_RECEIPT_HINT
+                        )
+                    }
                     isProcessingFrame.set(false)
                     imageProxy.close()
                 } else {
-                    onSharpnessStatusChanged?.invoke(true, decision.confidence, null)
+                    withContext(Dispatchers.Main) {
+                        onSharpnessStatusChanged?.invoke(true, decision.confidence, null)
+                    }
                     runTextRecognition(mediaImage, rotationDegrees, imageProxy)
                 }
             } catch (_: CancellationException) {
@@ -114,9 +132,12 @@ class ReceiptAnalyzer(
         }
     }
 
+    // FIX: Secure close() against race conditions and ensure clean closure
     fun close() {
-        scope.cancel()
-        sharpnessChecker.close()
-        runCatching { recognizer.close() }
+        if (isClosed.compareAndSet(false, true)) {
+            scope.cancel()
+            sharpnessChecker.close()
+            runCatching { recognizer.close() }
+        }
     }
 }

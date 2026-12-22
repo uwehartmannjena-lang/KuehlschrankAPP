@@ -8,7 +8,6 @@ import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -16,40 +15,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
 import com.example.myapplication.data.FridgeItem
-import java.util.Calendar
-import java.util.concurrent.TimeUnit
+import com.example.myapplication.data.ExpiryCalendar
 
 /**
- * Berechnet die verbleibenden Tage bis zum Ablaufdatum (API 24 kompatibel).
+ * Berechnet die verbleibenden Tage bis zum Ablaufdatum (Kalendertage, minSdk 26).
  */
-fun calculateDaysRemaining(expiryDateMs: Long): Int {
-    return try {
-        val today = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        
-        val expiry = Calendar.getInstance().apply {
-            timeInMillis = expiryDateMs
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        
-        val diffMs = expiry.timeInMillis - today.timeInMillis
-        TimeUnit.MILLISECONDS.toDays(diffMs).toInt()
-    } catch (e: Exception) {
-        0
-    }
-}
+fun calculateDaysRemaining(expiryDateMs: Long): Int =
+    ExpiryCalendar.daysRemaining(expiryDateMs)
 
 @Composable
 fun ExpiryLabel(expiryDateMs: Long, householdSize: Int = 1) {
     // Tage berechnen
-    val daysRemaining = remember(expiryDateMs) { calculateDaysRemaining(expiryDateMs) }
+    val daysRemaining = calculateDaysRemaining(expiryDateMs)
     
     // Dynamische Warnschwelle: Singles haben mehr Zeit, Familien muessen schneller verbrauchen
     val warningThreshold = if (householdSize >= 4) 2 else if (householdSize >= 2) 3 else 5

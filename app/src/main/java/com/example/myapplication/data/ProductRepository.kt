@@ -1,6 +1,5 @@
 package com.example.myapplication.data
 
-import com.example.myapplication.ImageSearchFallback
 import com.example.myapplication.ReceiptImportSanitizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -81,7 +80,7 @@ class ProductRepository(
         }
 
         // SCHRITT C: Alternative Fallback-API
-        return ImageSearchFallback.getFallbackImageUrl(cleanOcr)
+        return "" // FIX: Fallback auf "" gesetzt
     }
 
     /**

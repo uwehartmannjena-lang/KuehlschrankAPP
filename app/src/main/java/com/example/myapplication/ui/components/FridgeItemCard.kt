@@ -2,6 +2,7 @@
 package com.example.myapplication.ui.components
 
 import com.example.myapplication.data.CurrencyFormatter
+import com.example.myapplication.data.ExpiryCalendar
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -59,16 +60,18 @@ fun FridgeItemCard(
     onExtendExpiry: () -> Unit = {},
     onAddToShoppingList: () -> Unit = {}
 ) {
-    val days = item.expiryDate?.let { TimeUnit.MILLISECONDS.toDays(it - System.currentTimeMillis()).toInt() }
+    val zone = java.time.ZoneId.systemDefault()
+    val now = System.currentTimeMillis()
+    val days = item.expiryDate?.let { ExpiryCalendar.daysRemaining(it, now, zone) }
     val totalDays = item.expiryDate?.let { expiry ->
-        val start = if (item.purchaseDate > 0) item.purchaseDate else (expiry - TimeUnit.DAYS.toMillis(14))
-        TimeUnit.MILLISECONDS.toDays(expiry - start).coerceAtLeast(1).toFloat()
+        if (item.purchaseDate > 0L) {
+            ExpiryCalendar.daysRemaining(expiry, item.purchaseDate, zone).coerceAtLeast(1).toFloat()
+        } else {
+            14f
+        }
     } ?: 1f
-    
-    val currentDays = item.expiryDate?.let { expiry ->
-        TimeUnit.MILLISECONDS.toDays(expiry - System.currentTimeMillis()).coerceAtLeast(0).toFloat()
-    } ?: 1f
-    
+    val currentDays = days?.coerceAtLeast(0)?.toFloat() ?: 1f
+
     val progress = (currentDays / totalDays).coerceIn(0f, 1f)
     
     val seasonalTip = getSeasonalTip(item.name)
@@ -315,7 +318,7 @@ fun FridgeItemCard(
                                 shape = RoundedCornerShape(6.dp),
                                 color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
                             ) {
-                                val daysRem = item.expiryDate?.let { com.example.myapplication.ui.calculateDaysRemaining(it) }
+                                val daysRem = days
                                 val expirySub = when {
                                     daysRem == null -> ""
                                     daysRem < 0 -> " • abgelaufen"
@@ -529,4 +532,3 @@ fun FridgeItemCardPreview() {
         }
     }
 }
-
