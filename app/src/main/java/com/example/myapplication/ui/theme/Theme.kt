@@ -246,7 +246,14 @@ fun AppBackgroundContainer(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        if (config.backgroundPreset == BackgroundPreset.CUSTOM_IMAGE && !config.customBackgroundUri.isNullOrBlank()) {
+        // FIX: Wenn OLED_BLACK gewählt ist, echtes Schwarz (#000000) statt Farbverläufen rendern.
+        if (config.themeMode == AppThemeMode.OLED_BLACK) {
+            Box(
+                modifier = androidx.compose.ui.Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+            )
+        } else if (config.backgroundPreset == BackgroundPreset.CUSTOM_IMAGE && !config.customBackgroundUri.isNullOrBlank()) {
             coil.compose.AsyncImage(
                 model = config.customBackgroundUri,
                 contentDescription = "Hintergrundbild",

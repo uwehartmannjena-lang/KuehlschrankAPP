@@ -509,4 +509,13 @@
     <string name="anim_style_glass">Glaskaart</string>
     <string name="anim_style_clock">Apple Klok</string>
     <string name="anim_style_streams">Datastromen</string>
+    <string name="nav_vorrat">Voorraad</string>
+    <string name="nav_einkauf">Boodschappen</string>
+    <string name="nav_plan">Plan</string>
+    <string name="nav_statistik">Statistieken</string>
+    <string name="stat_pdf_export_desc">PDF-rapport exporteren</string>
+    <string name="stat_share_text_desc">Rapport delen als tekst</string>
+    <string name="delete_item">Artikel verwijderen</string>
+    <string name="set_theme_mode_title">Licht / Donker modus</string>
+    <string name="set_design_profiles">Voorgedefinieerde designprofielen</string>
 </resources>

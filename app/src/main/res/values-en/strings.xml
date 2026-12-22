@@ -509,4 +509,13 @@
     <string name="anim_style_glass">Glass Card</string>
     <string name="anim_style_clock">Apple Clock</string>
     <string name="anim_style_streams">Data Streams</string>
+    <string name="nav_vorrat">Stock</string>
+    <string name="nav_einkauf">Shopping</string>
+    <string name="nav_plan">Plan</string>
+    <string name="nav_statistik">Statistics</string>
+    <string name="stat_pdf_export_desc">Export PDF report</string>
+    <string name="stat_share_text_desc">Share report as text</string>
+    <string name="delete_item">Delete item</string>
+    <string name="set_theme_mode_title">Light / Dark Mode</string>
+    <string name="set_design_profiles">Preset Design Profiles</string>
 </resources>

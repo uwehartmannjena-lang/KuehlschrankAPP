@@ -21,6 +21,7 @@ import android.net.Uri
 import android.speech.RecognizerIntent
 import android.view.ViewConfiguration
 import android.widget.Toast
+import androidx.compose.ui.res.stringResource
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -791,8 +792,12 @@ fun MainScreenContent(
                                                 )
                                             },
                                             label = {
+                                                // FIX: stringResource mit maxLines = 1, softWrap = false und TextOverflow.Ellipsis zur Verhinderung von Zeilenumbrüchen (z.B. span. Estadísticas).
                                                 Text(
-                                                    text = "Vorrat",
+                                                    text = stringResource(R.string.nav_vorrat),
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis,
                                                     fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal
                                                 )
                                             },
@@ -832,7 +837,10 @@ fun MainScreenContent(
                                             },
                                             label = {
                                                 Text(
-                                                    text = "Einkauf",
+                                                    text = stringResource(R.string.nav_einkauf),
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis,
                                                     fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal
                                                 )
                                             },
@@ -860,7 +868,10 @@ fun MainScreenContent(
                                             },
                                             label = {
                                                 Text(
-                                                    text = "Plan",
+                                                    text = stringResource(R.string.nav_plan),
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis,
                                                     fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Normal
                                                 )
                                             },
@@ -888,7 +899,10 @@ fun MainScreenContent(
                                             },
                                             label = {
                                                 Text(
-                                                    text = "Statistik",
+                                                    text = stringResource(R.string.nav_statistik),
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis,
                                                     fontWeight = if (selectedTab == 3) FontWeight.Bold else FontWeight.Normal
                                                 )
                                             },
@@ -3719,7 +3733,8 @@ fun StatisticsView(
                     ) {
                         Text("Monats-Budget ($formattedMonthYear)", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                         OutlinedButton(onClick = { showBudgetDialog = true }) {
-                            Text("Anpassen")
+                            // FIX: maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis hinzugefügt, um Zeilenumbruch zu verhindern.
+                            Text("Anpassen", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
 
@@ -4821,10 +4836,15 @@ fun ProductInfoDialog(item: FridgeItem, viewModel: FridgeViewModel, onDismiss: (
 }
 
 fun openRetailerWebsite(context: Context, retailer: String, productName: String? = null, zip: String = "") {
+    // FIX: Gespeicherte PLZ des Nutzers aus SharedPreferences übergeben, falls zip leer ist.
+    val effectiveZip = if (zip.isNotBlank()) zip else {
+        val prefs = context.getSharedPreferences("settings_prefs", Context.MODE_PRIVATE)
+        prefs.getString("user_zip_code", "07743") ?: "07743"
+    }
     val url = buildProspektUrl(
         store = retailer,
         productName = productName.orEmpty(),
-        zipCode = zip
+        zipCode = effectiveZip
     )
     openProspektInCustomTab(context, url)
 }

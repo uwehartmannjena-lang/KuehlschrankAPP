@@ -485,7 +485,7 @@ fun FridgeItemCard(
                         }
 
                         IconButton(onClick = onPrintQr, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.QrCode, "Etikett", tint = MaterialTheme.colorScheme.primary) }
-                        IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Delete, null, modifier = Modifier.size(20.dp)) }
+                        IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Delete, stringResource(R.string.delete_item), modifier = Modifier.size(20.dp)) }
                     }
                 }
             }

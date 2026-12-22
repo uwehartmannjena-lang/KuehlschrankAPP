@@ -101,6 +101,12 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
     val importProgress = MutableStateFlow(0f)
     val importStatusText = MutableStateFlow("")
 
+    private val _isScanning = MutableStateFlow(false)
+    val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
+
+    private val _scanStatusText = MutableStateFlow("Bereit")
+    val scanStatusText: StateFlow<String> = _scanStatusText.asStateFlow()
+
     fun setProcessingState(running: Boolean, status: String = "Kassenbon wird eingelesen & mit Datenbank abgeglichen...", progress: Float? = null) {
         isProcessing.value = running
         processingStatus.value = status
@@ -657,43 +663,51 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
     // FIX: State-Machine repariert, um Duplikate zu verhindern, und Title-Case-Sanitization für besseres OCR-Matching eingebaut.
     fun setScannedProducts(products: List<Product>) {
         val autoCat = autoCategorization.value
+        _isScanning.value = true
+        _scanStatusText.value = "Artikel werden abgeglichen…"
         setProcessingState(true, "4-Stufen-Artikelerkennung & Produktabgleich...", 0.6f)
         viewModelScope.launch(Dispatchers.IO) {
-            // Strikte 4-Stufen-Kaskade (1: Learned/EAN -> 2: Clean + FTS -> 3: Gemini Flash Batch -> 4: Validierte OFF-API)
-            val cascaded = ReceiptImportSanitizer.runFourStageCascade(getApplication(), products)
-            val db = MarketProductDatabase.getInstance(getApplication())
-            val productDao = db.productDao()
-            val matched = cascaded.map { prod ->
-                val stage1Locked = ReceiptImportSanitizer.resolveStage1LearnedOrEan(prod.rawText, prod.name, prod.barcode) != null
-                val alreadyWellFormed = ReceiptImportSanitizer.isAlreadyWellFormedName(prod.name, prod.rawText)
-                if (stage1Locked || alreadyWellFormed) {
-                    prod
-                } else {
-                    val queryStr = prod.rawText?.takeIf { it.isNotBlank() } ?: prod.name
-                    val exactMatch = try {
-                        productDao.matchOcrText(queryStr) ?: productDao.findByReceiptPattern(queryStr)
-                    } catch (_: Throwable) { null }
-                    if (exactMatch != null &&
-                        ReceiptImportSanitizer.calculateSimilarity(queryStr, exactMatch.receiptPattern) >= 0.86 &&
-                        ProductImageResolver.isStrictOffImageMatch(prod.name, exactMatch.cleanName, exactMatch.category)
-                    ) {
-                        prod.copy(
-                            name = exactMatch.cleanName,
-                            category = if (autoCat) exactMatch.category else prod.category,
-                            defaultStorage = exactMatch.defaultStorage
-                        )
-                    } else {
+            try {
+                // Strikte 4-Stufen-Kaskade (1: Learned/EAN -> 2: Clean + FTS -> 3: Gemini Flash Batch -> 4: Validierte OFF-API)
+                val cascaded = ReceiptImportSanitizer.runFourStageCascade(getApplication(), products)
+                val db = MarketProductDatabase.getInstance(getApplication())
+                val productDao = db.productDao()
+                val matched = cascaded.map { prod ->
+                    val stage1Locked = ReceiptImportSanitizer.resolveStage1LearnedOrEan(prod.rawText, prod.name, prod.barcode) != null
+                    val alreadyWellFormed = ReceiptImportSanitizer.isAlreadyWellFormedName(prod.name, prod.rawText)
+                    if (stage1Locked || alreadyWellFormed) {
                         prod
+                    } else {
+                        val queryStr = prod.rawText?.takeIf { it.isNotBlank() } ?: prod.name
+                        val exactMatch = try {
+                            productDao.matchOcrText(queryStr) ?: productDao.findByReceiptPattern(queryStr)
+                        } catch (_: Throwable) { null }
+                        if (exactMatch != null &&
+                            ReceiptImportSanitizer.calculateSimilarity(queryStr, exactMatch.receiptPattern) >= 0.86 &&
+                            ProductImageResolver.isStrictOffImageMatch(prod.name, exactMatch.cleanName, exactMatch.category)
+                        ) {
+                            prod.copy(
+                                name = exactMatch.cleanName,
+                                category = if (autoCat) exactMatch.category else prod.category,
+                                defaultStorage = exactMatch.defaultStorage
+                            )
+                        } else {
+                            prod
+                        }
                     }
                 }
+                val validated = validateAndEnrichItems(matched)
+                withContext(Dispatchers.Main) {
+                    _scannedProducts.value = validated
+                    checkForDuplicateReceipt(validated)
+                    finishProcessingState("${validated.size} Artikel erkannt")
+                }
+                fetchOffImagesAsync(validated)
+            } finally {
+                withContext(Dispatchers.Main) {
+                    _isScanning.value = false
+                }
             }
-            val validated = validateAndEnrichItems(matched)
-            withContext(Dispatchers.Main) {
-                _scannedProducts.value = validated
-                checkForDuplicateReceipt(validated)
-                finishProcessingState("${validated.size} Artikel erkannt")
-            }
-            fetchOffImagesAsync(validated)
         }
     }
 
@@ -1039,89 +1053,106 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
 
     // FIX: Teilenfunktion verbessert, QuickAddItemRow hinzugefügt, Einstellungen für Pop-ups implementiert.
     fun processSharedUri(context: Context, uri: Uri) {
+        _isScanning.value = true
+        _scanStatusText.value = "PDF wird gelesen…"
         setProcessingState(true, "Lade und verarbeite geteilten Kassenbon...", 0.3f)
         importProgress.value = 0.15f
         importStatusText.value = context.getString(R.string.import_progress_prep)
         viewModelScope.launch(Dispatchers.IO) {
-            val corrections = try {
-                dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
-            } catch (_: Exception) {
-                emptyMap()
-            }
-            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-            val mimeType = try { context.contentResolver.getType(uri) } catch (_: Exception) { null }
-            val isPdf = mimeType == "application/pdf" ||
-                    uri.toString().lowercase().endsWith(".pdf") ||
-                    isPdfStream(context, uri)
+            try {
+                val corrections = try {
+                    dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
+                } catch (_: Exception) {
+                    emptyMap()
+                }
+                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                val mimeType = try { context.contentResolver.getType(uri) } catch (_: Exception) { null }
+                val isPdf = mimeType == "application/pdf" ||
+                        uri.toString().lowercase().endsWith(".pdf") ||
+                        isPdfStream(context, uri)
 
-            importProgress.value = 0.45f
-            importStatusText.value = context.getString(R.string.import_progress_ocr)
+                withContext(Dispatchers.Main) {
+                    _scanStatusText.value = "Texterkennung läuft…"
+                }
+                importProgress.value = 0.45f
+                importStatusText.value = context.getString(R.string.import_progress_ocr)
 
-            val products = if (isPdf) {
-                val tempFile = File(context.cacheDir, "temp_shared_receipt.pdf")
-                copyUriToFile(context, uri, tempFile)
-                if (tempFile.exists() && tempFile.length() > 0) {
-                    val pageBitmaps = PdfReceiptHelper.renderAllPageBitmaps(tempFile)
-                    val embedded = PdfReceiptHelper.extractEmbeddedText(tempFile)
-                    importProgress.value = 0.75f
-                    importStatusText.value = context.getString(R.string.import_progress_mapping)
-                    val detailed = if (embedded.isNotBlank()) KassenzettelParser.parseReceiptDetailed(embedded, corrections) else null
-                    setReceiptPagesAndTotals(
-                        pages = pageBitmaps,
-                        detectedTotal = detailed?.totalAmount ?: 0.0,
-                        depositSum = detailed?.sumDeposit ?: 0.0,
-                        discountSum = detailed?.sumDiscounts ?: 0.0
-                    )
-                    val (parsed, _) = PdfReceiptHelper.processPdf(context, tempFile, recognizer, corrections)
-                    parsed
-                } else emptyList()
-            } else {
-                val prepped = ReceiptImagePreprocessor.prepareBitmapFromUri(context, uri)
-                if (prepped != null) {
-                    val (uiBitmap, ocrBitmap) = prepped
-                    val image = InputImage.fromBitmap(ocrBitmap, 0)
-                    val visionText = Tasks.await(recognizer.process(image))
-                    if (!ocrBitmap.isRecycled) {
-                        try { ocrBitmap.recycle() } catch (_: Throwable) {}
-                    }
-                    importProgress.value = 0.75f
-                    importStatusText.value = context.getString(R.string.import_progress_mapping)
-                    val visionRes = KassenzettelParser.parseReceiptWithBoxes(
-                        visionText = visionText,
-                        corrections = corrections,
-                        pageIndex = 0,
-                        imageWidth = uiBitmap.width,
-                        imageHeight = uiBitmap.height
-                    )
-                    setReceiptPagesAndTotals(
-                        pages = listOf(uiBitmap),
-                        detectedTotal = visionRes.detectedTotal,
-                        depositSum = visionRes.depositSum,
-                        discountSum = visionRes.discountSum
-                    )
-                    importProgress.value = 0.90f
-                    importStatusText.value = context.getString(R.string.import_progress_loading_images)
-                    val finalProds = if (visionRes.products.isNotEmpty()) {
-                        visionRes.products
-                    } else {
-                        if (visionText.text.isBlank()) {
-                            withContext(Dispatchers.Main) {
-                                Toast.makeText(context, "Kein Text auf dem Foto lesbar – bitte näher und heller fotografieren", Toast.LENGTH_LONG).show()
-                            }
-                            emptyList()
-                        } else {
-                            extractFallbackProducts(visionText.text, visionRes.supermarket)
+                val products = if (isPdf) {
+                    val tempFile = File(context.cacheDir, "temp_shared_receipt.pdf")
+                    copyUriToFile(context, uri, tempFile)
+                    if (tempFile.exists() && tempFile.length() > 0) {
+                        val pageBitmaps = PdfReceiptHelper.renderAllPageBitmaps(tempFile)
+                        val embedded = PdfReceiptHelper.extractEmbeddedText(tempFile)
+                        withContext(Dispatchers.Main) {
+                            _scanStatusText.value = "Artikel werden abgeglichen…"
                         }
-                    }
-                    finalProds
-                } else emptyList()
-            }
+                        importProgress.value = 0.75f
+                        importStatusText.value = context.getString(R.string.import_progress_mapping)
+                        val detailed = if (embedded.isNotBlank()) KassenzettelParser.parseReceiptDetailed(embedded, corrections) else null
+                        setReceiptPagesAndTotals(
+                            pages = pageBitmaps,
+                            detectedTotal = detailed?.totalAmount ?: 0.0,
+                            depositSum = detailed?.sumDeposit ?: 0.0,
+                            discountSum = detailed?.sumDiscounts ?: 0.0
+                        )
+                        val (parsed, _) = PdfReceiptHelper.processPdf(context, tempFile, recognizer, corrections)
+                        parsed
+                    } else emptyList()
+                } else {
+                    val prepped = ReceiptImagePreprocessor.prepareBitmapFromUri(context, uri)
+                    if (prepped != null) {
+                        val (uiBitmap, ocrBitmap) = prepped
+                        val image = InputImage.fromBitmap(ocrBitmap, 0)
+                        val visionText = Tasks.await(recognizer.process(image))
+                        if (!ocrBitmap.isRecycled) {
+                            try { ocrBitmap.recycle() } catch (_: Throwable) {}
+                        }
+                        withContext(Dispatchers.Main) {
+                            _scanStatusText.value = "Artikel werden abgeglichen…"
+                        }
+                        importProgress.value = 0.75f
+                        importStatusText.value = context.getString(R.string.import_progress_mapping)
+                        val visionRes = KassenzettelParser.parseReceiptWithBoxes(
+                            visionText = visionText,
+                            corrections = corrections,
+                            pageIndex = 0,
+                            imageWidth = uiBitmap.width,
+                            imageHeight = uiBitmap.height
+                        )
+                        setReceiptPagesAndTotals(
+                            pages = listOf(uiBitmap),
+                            detectedTotal = visionRes.detectedTotal,
+                            depositSum = visionRes.depositSum,
+                            discountSum = visionRes.discountSum
+                        )
+                        importProgress.value = 0.90f
+                        importStatusText.value = context.getString(R.string.import_progress_loading_images)
+                        val finalProds = if (visionRes.products.isNotEmpty()) {
+                            visionRes.products
+                        } else {
+                            if (visionText.text.isBlank()) {
+                                withContext(Dispatchers.Main) {
+                                    Toast.makeText(context, "Kein Text auf dem Foto lesbar – bitte näher und heller fotografieren", Toast.LENGTH_LONG).show()
+                                }
+                                emptyList()
+                            } else {
+                                extractFallbackProducts(visionText.text, visionRes.supermarket)
+                            }
+                        }
+                        finalProds
+                    } else emptyList()
+                }
 
-            withContext(Dispatchers.Main) {
-                importProgress.value = 1.0f
-                setProcessingState(false)
-                if (products.isNotEmpty()) {
-                    setScannedProducts(products)
+                withContext(Dispatchers.Main) {
+                    importProgress.value = 1.0f
+                    setProcessingState(false)
+                    if (products.isNotEmpty()) {
+                        setScannedProducts(products)
+                    }
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    _isScanning.value = false
                 }
             }
         }

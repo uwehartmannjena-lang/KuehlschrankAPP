@@ -509,4 +509,13 @@
     <string name="anim_style_glass">Carta di vetro</string>
     <string name="anim_style_clock">Orologio Apple</string>
     <string name="anim_style_streams">Flussi di dati</string>
+    <string name="nav_vorrat">Dispensa</string>
+    <string name="nav_einkauf">Spesa</string>
+    <string name="nav_plan">Piano</string>
+    <string name="nav_statistik">Statistiche</string>
+    <string name="stat_pdf_export_desc">Esporta rapporto PDF</string>
+    <string name="stat_share_text_desc">Condividi rapporto come testo</string>
+    <string name="delete_item">Elimina articolo</string>
+    <string name="set_theme_mode_title">Modalità chiara / scura</string>
+    <string name="set_design_profiles">Profili di design predefiniti</string>
 </resources>

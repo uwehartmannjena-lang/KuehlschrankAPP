@@ -116,13 +116,14 @@ fun StatisticsScreen(
                         } else {
                             Icon(
                                 imageVector = Icons.Default.PictureAsPdf,
-                                contentDescription = "PDF-Bericht exportieren",
+                                contentDescription = stringResource(R.string.stat_pdf_export_desc),
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
 
                     // Text-Share Button
+                    val shareDesc = stringResource(R.string.stat_share_text_desc)
                     IconButton(
                         onClick = {
                             val report = StatisticsHelper.generateShareReport(
@@ -145,12 +146,12 @@ fun StatisticsScreen(
                                 putExtra(Intent.EXTRA_TEXT, report)
                                 type = "text/plain"
                             }
-                            context.startActivity(Intent.createChooser(sendIntent, "Statistikbericht teilen"))
+                            context.startActivity(Intent.createChooser(sendIntent, shareDesc))
                         }
                     ) {
                         Icon(
                             imageVector = Icons.Default.Share,
-                            contentDescription = "Bericht als Text teilen",
+                            contentDescription = shareDesc,
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }

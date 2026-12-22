@@ -101,7 +101,8 @@ fun UiDesignStudioLivePreviewCard(config: UiAppearanceConfig) {
     }
 
     val cardBg = when(config.cardStyle) {
-        CardStyle.GLASSMORPHISM -> Color.White.copy(alpha = config.cardOpacity * 0.6f)
+        // FIX: isDark-Prüfung für GLASSMORPHISM, damit im Dark/OLED-Modus kein starres reines Weiß verwendet wird.
+        CardStyle.GLASSMORPHISM -> if (isDark) Color(0xFF1E222A).copy(alpha = config.cardOpacity * 0.7f) else Color.White.copy(alpha = config.cardOpacity * 0.6f)
         CardStyle.ELEVATED_3D -> if (isDark) Color(0xFF2B2824).copy(alpha = config.cardOpacity) else Color(0xFFFFFDF9).copy(alpha = config.cardOpacity)
         CardStyle.OUTLINED_FLAT -> if (isDark) Color(0xFF1E1C1A).copy(alpha = config.cardOpacity) else Color(0xFFFAF7F2).copy(alpha = config.cardOpacity)
         CardStyle.WARM_PAPER -> if (isDark) Color(0xFF26231F).copy(alpha = config.cardOpacity) else Color(0xFFFFFDF9).copy(alpha = config.cardOpacity)
@@ -445,7 +446,7 @@ fun SettingsScreen(
 
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "Hell- / Dunkel-Modus",
+                        text = stringResource(R.string.set_theme_mode_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -516,7 +517,7 @@ fun SettingsScreen(
 
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "Vorgefertigte Design-Profile",
+                        text = stringResource(R.string.set_design_profiles),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary

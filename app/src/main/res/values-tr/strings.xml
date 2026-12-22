@@ -509,4 +509,13 @@
     <string name="anim_style_glass">Cam Kart</string>
     <string name="anim_style_clock">Apple Saat</string>
     <string name="anim_style_streams">Veri Akışları</string>
+    <string name="nav_vorrat">Stok</string>
+    <string name="nav_einkauf">Alışveriş</string>
+    <string name="nav_plan">Plan</string>
+    <string name="nav_statistik">İstatistik</string>
+    <string name="stat_pdf_export_desc">PDF raporunu dışa aktar</string>
+    <string name="stat_share_text_desc">Raporu metin olarak paylaş</string>
+    <string name="delete_item">Öğeyi sil</string>
+    <string name="set_theme_mode_title">Açık / Koyu mod</string>
+    <string name="set_design_profiles">Hazır tasarım profilleri</string>
 </resources>

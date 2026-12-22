@@ -727,7 +727,9 @@ object KassenzettelParser {
                 val pfandPrice = PRICE_REGEX.findAll(line).lastOrNull()
                     ?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()?.let { abs(it) }
                 if (pfandPrice != null && pfandPrice > 0.0) {
-                    visionDepositSum += if (upper.contains("RÜCK") || upper.contains("RUECK") || upper.contains("LEERGUT") || line.contains("-")) {
+                    // FIX: Verhindere, dass line.contains("-") Pfandzeilen fälschlich ins Negative dreht (nur echtes Vorzeichen/Minus am Betrag oder explizite Rückgabe/Leergut).
+                    val hasNegativeSign = line.contains(Regex("""-\s*\d+""")) || line.startsWith("-")
+                    visionDepositSum += if (upper.contains("RÜCK") || upper.contains("RUECK") || upper.contains("LEERGUT") || hasNegativeSign) {
                         -pfandPrice
                     } else {
                         pfandPrice
@@ -750,8 +752,10 @@ object KassenzettelParser {
             }
 
             // Rabatte / Preiskorrekturen
+            // FIX: "AKTION" entfernt, stattdessen "AKTIONSPREIS" / "AKTIONSRABATT", damit reguläre Aktionsartikel nicht fälschlich als Rabatt gebucht werden.
             if (line.startsWith("-") || upper.contains("RABATT") || upper.contains("PREISVORTEIL") ||
-                upper.contains("AKTION") || upper.contains("SOFORT-RABATT") ||
+                upper.contains("AKTIONSPREIS") || upper.contains("AKTIONSRABATT") ||
+                upper.contains("SOFORT-RABATT") ||
                 upper.contains("PREISAENDERUNG") || upper.contains("PREISÄNDERUNG") ||
                 upper.contains("MENGENRABATT")) {
                 val discountMatch = PRICE_REGEX.find(line)
@@ -1133,10 +1137,15 @@ object KassenzettelParser {
         val upper = text.uppercase()
         val fnUpper = filename?.uppercase() ?: ""
 
-        // Globus must be checked before Netto to avoid false positive from VAT table ("Netto Steuer Brutto")
         if (upper.contains("GLOBUS")) return "Globus"
         if (upper.contains("KAUFLAND") || upper.contains("K CARD") || upper.contains("KAUFLAND CARD")) return "Kaufland"
         if (upper.contains("REWE") || upper.contains("NAHKAUF")) return "Rewe"
+        if (upper.contains("LIDL")) return "Lidl"
+        if (upper.contains("ALDI")) return "Aldi"
+        if (upper.contains("PENNY")) return "Penny"
+        if (upper.contains("METRO")) return "Metro"
+        if (upper.contains("EDEKA")) return "Edeka"
+        // FIX: NETTO-Check hinter Lidl, Aldi, Edeka etc. verschoben, damit "DEIN EINKAUF VOM" nicht fälschlich als Netto klassifiziert wird.
         if (upper.contains("NETTO-ONLINE") || upper.contains("NETTO APP") || upper.contains("NETTO PLUS") ||
             upper.contains("DEIN EINKAUF VOM") ||
             fnUpper.contains("NETTO") ||
@@ -1145,11 +1154,6 @@ object KassenzettelParser {
         ) {
             return "Netto"
         }
-        if (upper.contains("LIDL")) return "Lidl"
-        if (upper.contains("ALDI")) return "Aldi"
-        if (upper.contains("PENNY")) return "Penny"
-        if (upper.contains("METRO")) return "Metro"
-        if (upper.contains("EDEKA")) return "Edeka"
         if (upper.contains("DM-DROGERIE") || upper.contains(" DM ")) return "dm"
         if (upper.contains("ROSSMANN")) return "Rossmann"
         if (upper.contains("NORMA")) return "Norma"
@@ -1162,9 +1166,10 @@ object KassenzettelParser {
         val explicitPattern = Regex("""(?:Datum|Einkauf vom|Stand:?)\s*(\d{2})[./](\d{2})[./](\d{2,4})""", RegexOption.IGNORE_CASE)
         val mExplicit = explicitPattern.find(text)
         if (mExplicit != null) {
-            val d = mExplicit.groupValues[1].toInt()
-            val m = mExplicit.groupValues[2].toInt() - 1
-            var y = mExplicit.groupValues[3].toInt()
+            // FIX: Unabgesichertes .toInt() durch .toIntOrNull() mit sicherem Fallback ersetzt.
+            val d = mExplicit.groupValues[1].toIntOrNull() ?: 1
+            val m = (mExplicit.groupValues[2].toIntOrNull() ?: 1) - 1
+            var y = mExplicit.groupValues[3].toIntOrNull() ?: 2026
             if (y < 100) y += 2000
             if (d in 1..31 && m in 0..11) {
                 return createCalendarMillis(y, m, d)
@@ -1175,9 +1180,9 @@ object KassenzettelParser {
         val isoPattern = Regex("""\b(20\d{2})[-/.](\d{2})[-/.](\d{2})\b""")
         val mIso = isoPattern.find(text)
         if (mIso != null) {
-            val y = mIso.groupValues[1].toInt()
-            val m = mIso.groupValues[2].toInt() - 1
-            val d = mIso.groupValues[3].toInt()
+            val y = mIso.groupValues[1].toIntOrNull() ?: 2026
+            val m = (mIso.groupValues[2].toIntOrNull() ?: 1) - 1
+            val d = mIso.groupValues[3].toIntOrNull() ?: 1
             if (d in 1..31 && m in 0..11) {
                 return createCalendarMillis(y, m, d)
             }
@@ -1186,9 +1191,9 @@ object KassenzettelParser {
         // 3. General DD.MM.YYYY or DD.MM.YY with sanity check (day 1..31, month 1..12, year 2020..2035)
         val genPattern = Regex("""\b(\d{2})[./](\d{2})[./](\d{2,4})\b""")
         for (m in genPattern.findAll(text)) {
-            val d = m.groupValues[1].toInt()
-            val mo = m.groupValues[2].toInt() - 1
-            var y = m.groupValues[3].toInt()
+            val d = m.groupValues[1].toIntOrNull() ?: 1
+            val mo = (m.groupValues[2].toIntOrNull() ?: 1) - 1
+            var y = m.groupValues[3].toIntOrNull() ?: 2026
             if (y < 100) y += 2000
             if (d in 1..31 && mo in 0..11 && y in 2020..2035) {
                 return createCalendarMillis(y, mo, d)
@@ -1200,9 +1205,9 @@ object KassenzettelParser {
             val fnPattern = Regex("""(20\d{2})[-_]?(\d{2})[-_]?(\d{2})""")
             val mFn = fnPattern.find(filename)
             if (mFn != null) {
-                val y = mFn.groupValues[1].toInt()
-                val m = mFn.groupValues[2].toInt() - 1
-                val d = mFn.groupValues[3].toInt()
+                val y = mFn.groupValues[1].toIntOrNull() ?: 2026
+                val m = (mFn.groupValues[2].toIntOrNull() ?: 1) - 1
+                val d = mFn.groupValues[3].toIntOrNull() ?: 1
                 if (d in 1..31 && m in 0..11) {
                     return createCalendarMillis(y, m, d)
                 }

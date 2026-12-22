@@ -509,4 +509,13 @@
     <string name="anim_style_glass">Glaskarte</string>
     <string name="anim_style_clock">Apfel-Uhr</string>
     <string name="anim_style_streams">Datenströme</string>
+    <string name="nav_vorrat">Vorrat</string>
+    <string name="nav_einkauf">Einkauf</string>
+    <string name="nav_plan">Plan</string>
+    <string name="nav_statistik">Statistik</string>
+    <string name="stat_pdf_export_desc">PDF-Bericht exportieren</string>
+    <string name="stat_share_text_desc">Bericht als Text teilen</string>
+    <string name="delete_item">Artikel löschen</string>
+    <string name="set_theme_mode_title">Hell- / Dunkel-Modus</string>
+    <string name="set_design_profiles">Vorgefertigte Design-Profile</string>
 </resources>

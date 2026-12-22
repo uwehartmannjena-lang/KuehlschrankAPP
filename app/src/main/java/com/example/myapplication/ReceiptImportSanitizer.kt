@@ -248,6 +248,53 @@ object ReceiptImportSanitizer {
         return text
     }
 
+    private var abbreviationsCache: Map<String, String>? = null
+
+    fun loadAbbreviations(context: Context?): Map<String, String> {
+        abbreviationsCache?.let { return it }
+        val map = mutableMapOf<String, String>()
+        if (context != null) {
+            try {
+                val jsonString = context.assets.open("abbreviations.json").bufferedReader().use { it.readText() }
+                val type = object : TypeToken<Map<String, String>>() {}.type
+                val parsed: Map<String, String> = Gson().fromJson(jsonString, type)
+                if (parsed != null) {
+                    map.putAll(parsed)
+                }
+            } catch (_: Exception) {}
+        }
+        if (map.isEmpty()) {
+            map.putAll(
+                mapOf(
+                    "span" to "spanische", "oli" to "Oliven", "geschn" to "geschnitten", "ger" to "gerieben",
+                    "gew" to "gewürzt", "fr" to "frisch", "kl" to "klein", "gr" to "groß", "pk" to "Packung",
+                    "fl" to "Flasche", "bch" to "Becher", "tom" to "Tomaten", "zwieb" to "Zwiebeln",
+                    "kart" to "Kartoffeln", "papr" to "Paprika", "häh" to "Hähnchen", "hä" to "Hähnchen",
+                    "rind" to "Rinder", "schw" to "Schweine", "gefl" to "Geflügel", "mil" to "Milch",
+                    "jogh" to "Joghurt", "nat" to "Natur", "vollm" to "Vollmilch", "h-mil" to "H-Milch", "ms" to "mittelscharf"
+                )
+            )
+        }
+        abbreviationsCache = map
+        return map
+    }
+
+    fun applyAbbreviations(text: String, context: Context? = null): String {
+        val map = loadAbbreviations(context)
+        var result = text
+        for ((abbr, full) in map) {
+            val regex = Regex("""(?i)\b${Regex.escape(abbr)}\.?\b""")
+            result = result.replace(regex, full)
+        }
+        return result
+    }
+
+    fun smartSanitize(input: String, context: Context? = null): String {
+        var text = cleanReceiptText(input, context)
+        text = applyAbbreviations(text, context)
+        return text
+    }
+
     fun toTitleCase(input: String): String {
         if (input.isBlank()) return ""
         return input.trim()
@@ -500,12 +547,13 @@ object ReceiptImportSanitizer {
         return s
     }
 
-    fun cleanReceiptText(rawText: String): String {
+    fun cleanReceiptText(rawText: String, context: Context? = null): String {
         val fixedText = repairCommonOcrTypos(fixUmlautsAndEncoding(rawText))
         val learned = getLearnedCorrection(fixedText)
         if (learned != null) return learned
 
         var text = fixedText.replace('.', ' ').replace('_', ' ')
+        text = applyAbbreviations(text, context)
 
         text = text.replace(Regex("""(?i)\b(klc|k[- ]?classic|kpur|purland|kfav|kbio|gut\s*&\s*günstig|ja!|milbona|dulano|milsani|gutes\s*land)\b""")) {
             "${it.value} "

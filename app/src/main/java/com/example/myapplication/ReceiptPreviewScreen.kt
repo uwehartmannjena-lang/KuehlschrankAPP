@@ -140,6 +140,8 @@ fun ReceiptPreviewScreen(
     val isProcessing by viewModel.isProcessing.collectAsState()
     val processingStatus by viewModel.processingStatus.collectAsState()
     val processingProgress by viewModel.processingProgress.collectAsState()
+    val isScanning by viewModel.isScanning.collectAsState()
+    val scanStatusText by viewModel.scanStatusText.collectAsState()
     val duplicateWarning by viewModel.duplicateReceiptWarning.collectAsState()
     var ignoreDuplicateWarning by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -410,9 +412,9 @@ fun ReceiptPreviewScreen(
                 )
             }
 
-            if (isProcessing || (scannedProducts.isEmpty() && isImportingSelected)) {
+            if (isScanning || isProcessing || (scannedProducts.isEmpty() && isImportingSelected)) {
                 val progress by viewModel.importProgress.collectAsState()
-                val statusText by viewModel.importStatusText.collectAsState()
+                val statusText = if (isScanning) scanStatusText else viewModel.importStatusText.collectAsState().value
 
                 Box(
                     modifier = Modifier

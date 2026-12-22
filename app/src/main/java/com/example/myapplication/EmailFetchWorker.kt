@@ -388,7 +388,14 @@ class EmailFetchWorker(
                 val failMsg = maskSensitiveData("IMAP Login fehlgeschlagen: $loginResponse")
                 AppLogger.log(failMsg)
                 Log.w(TAG, failMsg)
-                throw IllegalStateException("E-Mail-Login fehlgeschlagen. Bitte Zugangsdaten prüfen.")
+                // FIX: Bei Gmail-IMAP-Auth-Fehler klare Fehlermeldung mit Hinweis auf das 16-stellige Google-App-Passwort zurückgeben.
+                val isGmail = host.contains("gmail", ignoreCase = true)
+                val isAuthFail = loginResponse?.contains("AUTHENTICATIONFAILED", ignoreCase = true) == true || loginResponse?.contains("NO", ignoreCase = true) == true
+                if (isGmail && isAuthFail) {
+                    throw IllegalStateException("Gmail-Anmeldung fehlgeschlagen (AUTHENTICATIONFAILED). Bitte verwenden Sie ein 16-stelligenes Google-App-Passwort (kein normales Google-Passwort).")
+                } else {
+                    throw IllegalStateException("E-Mail-Login fehlgeschlagen. Bitte Zugangsdaten prüfen.")
+                }
             }
             AppLogger.log("Login erfolgreich.")
             return Triple(socket, reader, writer)
