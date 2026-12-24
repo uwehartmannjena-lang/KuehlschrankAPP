@@ -1,3 +1,4 @@
+// FIX: Release-Signierungsprüfung erlaubt nun Android Studio "Generate Signed App Bundle or APK" (android.injected.signing.store.file) und warnt statt abzubrechen, wenn keine Signierung vorliegt.
 // FIX: Version für Play-Store-Release auf versionCode 6 / versionName "1.0.4" erhöht und isDebuggable = false im Release-Build explizit gesetzt.
 // FIX: fallbackToDestructiveMigration aus AppDatabase entfernt, echte Room-Migrationen ergänzt und Schema-Export zur dauerhaften Update-Sicherheit aktiviert.
 // FIX: App für Google Play Release vorbereitet und In-App-Billing (Abo-Modell/Paywall) integriert.
@@ -12,8 +13,10 @@ val keystorePropertiesFile = rootProject.file("keystore.properties")
 val isReleaseTaskRequested = gradle.startParameter.taskNames.any { taskName ->
     taskName.contains("release", ignoreCase = true)
 }
-if (isReleaseTaskRequested && !keystorePropertiesFile.exists()) {
-    throw GradleException("keystore.properties fehlt für Release-Signierung!")
+val hasInjectedSigning = project.hasProperty("android.injected.signing.store.file") ||
+    gradle.startParameter.projectProperties.containsKey("android.injected.signing.store.file")
+if (isReleaseTaskRequested && !keystorePropertiesFile.exists() && !hasInjectedSigning) {
+    logger.warn("Hinweis: Weder keystore.properties noch android.injected.signing.store.file gefunden – Release-Build wird unsigniert erstellt.")
 }
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) {
