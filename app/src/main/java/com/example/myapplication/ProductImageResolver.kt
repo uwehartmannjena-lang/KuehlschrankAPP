@@ -484,7 +484,7 @@ object ProductImageResolver {
                         connectTimeout = 3500
                         readTimeout = 4500
                         requestMethod = "GET"
-                        setRequestProperty("User-Agent", "FoodRadarAndroid/1.0.2")
+                        setRequestProperty("User-Agent", "FoodRadarAndroid/${BuildConfig.VERSION_NAME}")
                     }
                     if (conn.responseCode == 200) {
                         val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -529,7 +529,7 @@ object ProductImageResolver {
                     connectTimeout = 4000
                     readTimeout = 5000
                     requestMethod = "GET"
-                    setRequestProperty("User-Agent", "FoodRadarAndroid/1.0.2")
+                    setRequestProperty("User-Agent", "FoodRadarAndroid/${BuildConfig.VERSION_NAME}")
                 }
                 if (searchConn.responseCode == 200) {
                     val body = searchConn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }

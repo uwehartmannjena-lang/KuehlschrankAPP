@@ -1,3 +1,4 @@
+// FIX: Version für Play-Store-Release auf versionCode 6 / versionName "1.0.4" erhöht und isDebuggable = false im Release-Build explizit gesetzt.
 // FIX: fallbackToDestructiveMigration aus AppDatabase entfernt, echte Room-Migrationen ergänzt und Schema-Export zur dauerhaften Update-Sicherheit aktiviert.
 // FIX: App für Google Play Release vorbereitet und In-App-Billing (Abo-Modell/Paywall) integriert.
 // FIX: Optionale Upload-Keystore-Signierung via keystore.properties für Google Play Tester-Track ergänzt.
@@ -39,8 +40,8 @@ android {
         applicationId = "de.kuehlschrankprofi.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.0.3"
+        versionCode = 6
+        versionName = "1.0.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -67,6 +68,7 @@ android {
 
     buildTypes {
         release {
+            isDebuggable = false
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
             }
