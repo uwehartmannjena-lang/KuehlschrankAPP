@@ -246,7 +246,7 @@ object StatisticsHelper {
         val rescueRate = if (totalHandled > 0) {
             (totalConsumed.toDouble() / totalHandled.toDouble()) * 100.0
         } else {
-            100.0
+            0.0
         }
 
         val wastedVal = wasted.sumOf { it.price * it.quantity }
@@ -372,7 +372,7 @@ object StatisticsHelper {
         val today = df.format(Date())
 
         return buildString {
-            appendLine("FrischeRadar – Statistikbericht ($timeFrameTitle)")
+            appendLine("FoodRadar – Statistikbericht ($timeFrameTitle)")
             appendLine("Stand: $today")
             appendLine("────────────────────────────")
             appendLine("📦 Aktiver Vorrat: $inventoryCount Artikel (${String.format(Locale.GERMANY, "%.2f €", inventoryValue)})")

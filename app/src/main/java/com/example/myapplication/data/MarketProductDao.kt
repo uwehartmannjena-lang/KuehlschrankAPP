@@ -1,3 +1,4 @@
+// FIX: Room createFromAsset für market_products.db implementiert, Suchlogik für große Datenmengen optimiert.
 package com.example.myapplication.data
 
 import androidx.room.*
@@ -10,6 +11,15 @@ interface MarketProductDao {
 
     @Query("SELECT COUNT(*) FROM market_dictionary")
     suspend fun getMarketProductCount(): Int
+
+    @Query("""
+        SELECT * FROM market_dictionary 
+        WHERE LOWER(receiptPattern) LIKE LOWER(:prefix) || '%' 
+           OR LOWER(cleanName) LIKE LOWER(:prefix) || '%' 
+        ORDER BY purchase_count DESC 
+        LIMIT 500
+    """)
+    suspend fun getMarketProductsByPrefix(prefix: String): List<MarketProductEntry>
 
     @Query("""
         SELECT m.* FROM market_dictionary m
@@ -36,16 +46,16 @@ interface MarketProductDao {
     @Query("SELECT * FROM market_dictionary WHERE LOWER(receiptPattern) LIKE '%' || LOWER(:query) || '%' OR LOWER(cleanName) LIKE '%' || LOWER(:query) || '%' ORDER BY purchase_count DESC LIMIT 5")
     suspend fun searchTop5MarketProductsLike(query: String): List<MarketProductEntry>
 
-    @Query("SELECT * FROM market_dictionary WHERE market = :market OR market = 'general' LIMIT 20000")
+    @Query("SELECT * FROM market_dictionary WHERE market = :market OR market = 'general' LIMIT 500")
     suspend fun getAllMarketProductsForMarket(market: String): List<MarketProductEntry>
 
-    @Query("SELECT * FROM market_dictionary WHERE market = :market LIMIT 20000")
+    @Query("SELECT * FROM market_dictionary WHERE market = :market LIMIT 500")
     suspend fun getProductsByMarket(market: String): List<MarketProductEntry>
 
-    @Query("SELECT * FROM market_dictionary WHERE market = 'general' LIMIT 20000")
+    @Query("SELECT * FROM market_dictionary WHERE market = 'general' LIMIT 500")
     suspend fun getGeneralProducts(): List<MarketProductEntry>
 
-    @Query("SELECT * FROM market_dictionary LIMIT 20000")
+    @Query("SELECT * FROM market_dictionary LIMIT 500")
     suspend fun getAllMarketProducts(): List<MarketProductEntry>
 
     @Query("SELECT * FROM market_dictionary WHERE LOWER(receiptPattern) = LOWER(:pattern) AND market = :market LIMIT 1")

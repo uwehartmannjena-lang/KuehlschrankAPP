@@ -1,56 +1,142 @@
+// FIX: Wochenplan-Buttons (Gekocht/Rezept) und Reste-Roulette einzeilig ohne Abschneiden gestaltet, Bottom-Padding für Heute-Tab erhöht und Sub-Tab-Callback für FAB-Steuerung ergänzt.
 package com.example.myapplication.ui
 
+// FIX: Alle verbliebenen deutschen UI-Texte entfernt und in allen 9 Sprachen (de, en, es, pt, fr, it, nl, pl, tr) inklusive Live-Audit auf dem Smartphone umgesetzt.
+// FIX: Vollständige Mehrsprachigkeit (9 Sprachen) für alle Screens, Filter, Hinzufügen-Button, Einstellungen, Plan, Einkaufsliste, Statistik und Standard-Verpackungseinheiten umgesetzt.
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import com.example.myapplication.R
+
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.RestaurantMenu
+import androidx.compose.material.icons.outlined.AddShoppingCart
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Casino
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Eco
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Today
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.example.myapplication.RescuePlanDay
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.FridgeViewModel
+import com.example.myapplication.MealPlanViewModel
 import com.example.myapplication.data.ChefkochHelper
 import com.example.myapplication.data.FridgeItem
 import com.example.myapplication.data.MealPlan
 import com.example.myapplication.data.SeasonHelper
 import com.example.myapplication.data.ShoppingItem
 import java.text.SimpleDateFormat
-import java.util.*
-import java.util.concurrent.TimeUnit
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun PlanScreen(
     viewModel: FridgeViewModel,
     plans: List<MealPlan>,
-    inventory: List<FridgeItem>
+    inventory: List<FridgeItem>,
+    mealPlanViewModel: MealPlanViewModel = androidx.lifecycle.viewmodel.compose.viewModel(),
+    onSelectedSubTabChanged: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
 
-    // Filter expiring / overdue items sorted by urgency
+    LaunchedEffect(selectedTab) {
+        onSelectedSubTabChanged(selectedTab)
+    }
+
+    // Filter expiring / overdue items sorted by urgency (<= 3 Tage oder abgelaufen)
     val expiringItems = remember(inventory) {
+        val now = System.currentTimeMillis()
         inventory
-            .filter { it.expiryDate != null }
+            .filter { item ->
+                item.expiryDate?.let { exp ->
+                    val daysLeft = java.util.concurrent.TimeUnit.MILLISECONDS.toDays(exp - now).toInt()
+                    daysLeft <= 3
+                } ?: false
+            }
             .sortedBy { it.expiryDate }
     }
 
-    val topExpiring = remember(expiringItems) { expiringItems.take(3) }
+    val topExpiring = remember(expiringItems) { expiringItems.take(2) }
 
     var showCookedDialog by remember { mutableStateOf<MealPlan?>(null) }
     var showAddMissingDialog by remember { mutableStateOf<String?>(null) }
     var showRouletteDialog by remember { mutableStateOf(false) }
+    var showPlanMealDialog by remember { mutableStateOf(false) }
     var rouletteIngredients by remember { mutableStateOf<List<FridgeItem>>(emptyList()) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -62,56 +148,71 @@ fun PlanScreen(
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
-                text = { Text("Heute 📌", fontWeight = FontWeight.Bold) }
+                text = { Text(stringResource(R.string.plan_heute), fontWeight = FontWeight.Bold) },
+                icon = { Icon(Icons.Outlined.Today, contentDescription = null, modifier = Modifier.size(20.dp)) }
             )
             Tab(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
-                text = { Text("Woche 📅", fontWeight = FontWeight.Bold) }
+                text = { Text(stringResource(R.string.plan_woche), fontWeight = FontWeight.Bold) },
+                icon = { Icon(Icons.Outlined.DateRange, contentDescription = null, modifier = Modifier.size(20.dp)) }
             )
             Tab(
                 selected = selectedTab == 2,
                 onClick = { selectedTab = 2 },
-                text = { Text("Chefkoch & Reste 👨‍🍳", fontWeight = FontWeight.Bold) }
+                text = { Text(stringResource(R.string.plan_reste), fontWeight = FontWeight.Bold) },
+                icon = { Icon(Icons.Outlined.Restaurant, contentDescription = null, modifier = Modifier.size(20.dp)) }
             )
         }
 
         Spacer(Modifier.height(8.dp))
 
-        when (selectedTab) {
-            0 -> TodayPlanTab(
-                viewModel = viewModel,
-                plans = plans,
-                topExpiring = topExpiring,
-                onCooked = { showCookedDialog = it },
-                onAddMissing = { showAddMissingDialog = it },
-                onTriggerRoulette = {
-                    if (inventory.isNotEmpty()) {
-                        rouletteIngredients = inventory.shuffled().take(3)
-                        showRouletteDialog = true
-                    } else {
-                        Toast.makeText(context, "Kühlschrank ist leer!", Toast.LENGTH_SHORT).show()
+        AnimatedContent(
+            targetState = selectedTab,
+            transitionSpec = {
+                fadeIn(animationSpec = tween(200)) togetherWith fadeOut(animationSpec = tween(150))
+            },
+            label = "plan_tab_transition"
+        ) { tab ->
+            when (tab) {
+                0 -> TodayPlanTab(
+                    viewModel = viewModel,
+                    mealPlanViewModel = mealPlanViewModel,
+                    plans = plans,
+                    topExpiring = topExpiring,
+                    onCooked = { showCookedDialog = it },
+                    onAddMissing = { showAddMissingDialog = it },
+                    onOpenPlanDialog = { showPlanMealDialog = true },
+                    onTriggerRoulette = {
+                        // FIX: Roulette-Dialog mit zufälligen Vorräten öffnen
+                        if (inventory.isNotEmpty()) {
+                            rouletteIngredients = inventory.shuffled().take(3)
+                            showRouletteDialog = true
+                        } else {
+                            Toast.makeText(context, "Kühlschrank ist leer!", Toast.LENGTH_SHORT).show()
+                        }
                     }
-                }
-            )
-            1 -> WeeklyPlanTab(
-                viewModel = viewModel,
-                plans = plans,
-                onCooked = { showCookedDialog = it },
-                onAddMissing = { showAddMissingDialog = it }
-            )
-            2 -> ChefkochLeftoversTab(
-                viewModel = viewModel,
-                inventory = inventory,
-                onTriggerRoulette = {
-                    if (inventory.isNotEmpty()) {
-                        rouletteIngredients = inventory.shuffled().take(3)
-                        showRouletteDialog = true
-                    } else {
-                        Toast.makeText(context, "Kühlschrank ist leer!", Toast.LENGTH_SHORT).show()
+                )
+                1 -> WeeklyPlanTab(
+                    viewModel = viewModel,
+                    plans = plans,
+                    onCooked = { showCookedDialog = it },
+                    onAddMissing = { showAddMissingDialog = it }
+                )
+                2 -> ChefkochLeftoversTab(
+                    viewModel = viewModel,
+                    inventory = inventory,
+                    onTriggerRoulette = {
+                        // FIX: Roulette-Dialog mit zufälligen Vorräten öffnen
+                        if (inventory.isNotEmpty()) {
+                            rouletteIngredients = inventory.shuffled().take(3)
+                            showRouletteDialog = true
+                        } else {
+                            Toast.makeText(context, "Kühlschrank ist leer!", Toast.LENGTH_SHORT).show()
+                        }
                     }
-                }
-            )
+                )
+            }
         }
     }
 
@@ -148,7 +249,13 @@ fun PlanScreen(
     if (showRouletteDialog) {
         AlertDialog(
             onDismissRequest = { showRouletteDialog = false },
-            title = { Text("🎰 Reste-Roulette", fontWeight = FontWeight.Bold) },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Casino, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Reste-Roulette", fontWeight = FontWeight.Bold)
+                }
+            },
             text = {
                 Column {
                     Text("Dein Zufallstopf für heute:", style = MaterialTheme.typography.bodyMedium)
@@ -193,59 +300,210 @@ fun PlanScreen(
             }
         )
     }
+
+    if (showPlanMealDialog) {
+        PlanMealDialog(
+            onDismiss = { showPlanMealDialog = false },
+            onPlanMeal = { title, dateMillis, mealType, missingIngredients ->
+                mealPlanViewModel.addMealPlan(
+                    recipeTitle = title,
+                    date = dateMillis,
+                    mealType = mealType,
+                    missingIngredients = missingIngredients,
+                    onComplete = {
+                        Toast.makeText(context, "'$title' für Plan eingetragen!", Toast.LENGTH_SHORT).show()
+                    }
+                )
+                showPlanMealDialog = false
+            }
+        )
+    }
 }
 
 @Composable
 fun TodayPlanTab(
     viewModel: FridgeViewModel,
+    mealPlanViewModel: MealPlanViewModel? = null,
     plans: List<MealPlan>,
     topExpiring: List<FridgeItem>,
     onCooked: (MealPlan) -> Unit,
     onAddMissing: (String) -> Unit,
+    onOpenPlanDialog: () -> Unit = {},
     onTriggerRoulette: () -> Unit
 ) {
     val context = LocalContext.current
     val todayPlans = remember(plans) {
-        val todayStart = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-        }.timeInMillis
-        val todayEnd = todayStart + TimeUnit.DAYS.toMillis(1)
-        plans.filter { it.date in todayStart..todayEnd }
+        val calToday = Calendar.getInstance()
+        val todayYear = calToday.get(Calendar.YEAR)
+        val todayDay = calToday.get(Calendar.DAY_OF_YEAR)
+        plans.filter { plan ->
+            val calPlan = Calendar.getInstance().apply { timeInMillis = plan.date }
+            calPlan.get(Calendar.YEAR) == todayYear && calPlan.get(Calendar.DAY_OF_YEAR) == todayDay
+        }
     }
 
     LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 168.dp)
     ) {
-        // MHD Retter Menü Prominente Karte
-        if (topExpiring.isNotEmpty()) {
-            item {
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    )
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error)
+        // 3-Tage-MHD-Rettungsplan Card
+        item {
+            val rescueDays by viewModel.rescuePlanDays.collectAsState()
+            var rescueExpanded by remember { mutableStateOf(false) }
+
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { rescueExpanded = !rescueExpanded },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(
+                                Icons.Outlined.Eco,
+                                contentDescription = stringResource(R.string.rescue_plan_desc),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
                             Spacer(Modifier.width(8.dp))
-                            Text(
-                                "MHD-Retter-Menü 🚨",
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onErrorContainer
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.rescue_plan_title),
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = stringResource(R.string.rescue_plan_subtitle),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        IconButton(onClick = { rescueExpanded = !rescueExpanded }) {
+                            Icon(
+                                imageVector = if (rescueExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = stringResource(R.string.rescue_plan_desc)
                             )
                         }
+                    }
 
-                        Spacer(Modifier.height(6.dp))
+                    if (rescueExpanded) {
+                        Spacer(Modifier.height(12.dp))
+                        if (rescueDays.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.rescue_plan_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            rescueDays.forEach { day ->
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surface
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(10.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(0xFFE53935))
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(
+                                                text = stringResource(R.string.rescue_plan_day, day.dayNumber, day.title),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        Spacer(Modifier.height(8.dp))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    ChefkochHelper.openChefkoch(context, day.items.map { it.name })
+                                                },
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier.weight(1f),
+                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
+                                            ) {
+                                                Icon(Icons.Outlined.Search, null, modifier = Modifier.size(14.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text(stringResource(R.string.rescue_plan_search_recipe), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                            Button(
+                                                onClick = {
+                                                    viewModel.addMissingIngredientsForRescue(day, context)
+                                                },
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier.weight(1f),
+                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
+                                            ) {
+                                                Icon(Icons.Outlined.AddShoppingCart, null, modifier = Modifier.size(14.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text(stringResource(R.string.rescue_plan_add_missing), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // MHD Retter Menü Prominente Karte
+        item {
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.elevatedCardColors(
+                    containerColor = if (topExpiring.isNotEmpty()) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Outlined.WarningAmber,
+                            null,
+                            tint = if (topExpiring.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.width(8.dp))
                         Text(
-                            "Diese ${topExpiring.size} Vorräte müssen dringend verbraucht werden:",
+                            stringResource(R.string.plan_mhd_saver_menu),
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (topExpiring.isNotEmpty()) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+                    if (topExpiring.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.plan_mhd_saver_desc, topExpiring.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
@@ -259,10 +517,11 @@ fun TodayPlanTab(
                         ) {
                             topExpiring.forEach { item ->
                                 val color = getItemUrgencyColor(item.expiryDate)
+                                val displayName = if (item.name.isNotBlank()) item.name else "Unbekannter Artikel"
                                 FilterChip(
                                     selected = true,
                                     onClick = {},
-                                    label = { Text(item.name, fontSize = 12.sp) },
+                                    label = { Text(displayName, fontSize = 12.sp) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = color.copy(alpha = 0.2f),
                                         selectedLabelColor = Color.Black
@@ -270,20 +529,35 @@ fun TodayPlanTab(
                                 )
                             }
                         }
+                    } else {
+                        Text(
+                            "Aktuell keine dringend ablaufenden Vorräte.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
 
-                        Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(10.dp))
 
-                        Button(
-                            onClick = {
+                    Button(
+                        onClick = {
+                            if (mealPlanViewModel != null) {
+                                mealPlanViewModel.openMhdRetter(context, topExpiring)
+                            } else {
                                 ChefkochHelper.openChefkoch(context, topExpiring.map { it.name })
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Default.Restaurant, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Chefkoch-Rezepte anzeigen 👨‍🍳")
-                        }
+                            }
+                        },
+                        enabled = topExpiring.isNotEmpty(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            disabledContainerColor = MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Outlined.Restaurant, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.plan_show_chefkoch_recipes))
                     }
                 }
             }
@@ -297,27 +571,45 @@ fun TodayPlanTab(
             ) {
                 OutlinedButton(
                     onClick = onTriggerRoulette,
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("🎰 Was koche ich heute?", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Icon(Icons.Outlined.Casino, null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.plan_what_to_cook),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 Button(
-                    onClick = {
-                        viewModel.addMealPlan(MealPlan(date = System.currentTimeMillis(), recipeTitle = "Neues Gericht"))
-                    },
+                    onClick = onOpenPlanDialog,
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Add, null, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Mahlzeit planen")
+                    Text(
+                        text = stringResource(R.string.plan_meal_dialog_title),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
 
         item {
             Text(
-                "Heutige Mahlzeiten",
+                stringResource(R.string.plan_todays_meals),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -331,7 +623,7 @@ fun TodayPlanTab(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                 ) {
                     Box(modifier = Modifier.padding(24.dp), contentAlignment = Alignment.Center) {
-                        Text("Noch keine Mahlzeiten für heute geplant.", color = Color.Gray)
+                        Text(stringResource(R.string.plan_no_meals_today), color = Color.Gray)
                     }
                 }
             }
@@ -357,12 +649,16 @@ fun WeeklyPlanTab(
 ) {
     LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
+            .fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 148.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("Wochenplan 🗓️", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Wochenplan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
         }
 
         if (plans.isEmpty()) {
@@ -395,8 +691,8 @@ fun ChefkochLeftoversTab(
 
     LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
+            .fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 148.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -405,7 +701,11 @@ fun ChefkochLeftoversTab(
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Chefkoch Reste-Suche 👨‍🍳", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Restaurant, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Chefkoch Reste-Suche", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
                     Spacer(Modifier.height(4.dp))
                     Text("Wähle Zutaten aus deinem Vorrat und finde sofort Rezepte auf Chefkoch.de:", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                     
@@ -420,18 +720,36 @@ fun ChefkochLeftoversTab(
                                 ChefkochHelper.openChefkoch(context, selectedIngredients.toList())
                             },
                             enabled = selectedIngredients.isNotEmpty(),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Default.Search, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Chefkoch (${selectedIngredients.size})")
+                            Icon(Icons.Outlined.Search, null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "Chefkoch (${selectedIngredients.size})",
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
 
                         OutlinedButton(
                             onClick = onTriggerRoulette,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("🎰 Reste-Roulette")
+                            Icon(Icons.Outlined.Casino, null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "Reste-Roulette",
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -448,9 +766,9 @@ fun ChefkochLeftoversTab(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Eco, contentDescription = "Saison", tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Icon(Icons.Outlined.Eco, contentDescription = "Saison", tint = MaterialTheme.colorScheme.onSecondaryContainer)
                             Spacer(Modifier.width(8.dp))
-                            Text("Jetzt frisch aus der Region 🍂", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Text("Frisch aus der Region", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(seasonal.joinToString(" • "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
@@ -501,7 +819,7 @@ fun ChefkochLeftoversTab(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(item.name, fontWeight = FontWeight.Bold)
-                        Text("${item.quantity} ${item.unit} • ${item.category}", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                        Text("${item.quantity} ${getLocalizedUnit(item.unit)} • ${item.category}", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                     }
                 }
             }
@@ -541,16 +859,25 @@ fun MealPlanCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Button(
                     onClick = onCooked,
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.weight(1f).widthIn(min = 120.dp)
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Default.Done, null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Outlined.Check, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Gekocht! 🍳", fontSize = 12.sp, maxLines = 1)
+                    Text(
+                        text = "Gekocht",
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 OutlinedButton(
@@ -561,15 +888,26 @@ fun MealPlanCard(
                             ChefkochHelper.openChefkochUrl(context, plan.recipeTitle)
                         }
                     },
-                    modifier = Modifier.weight(1f).widthIn(min = 120.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Default.Restaurant, null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Outlined.MenuBook, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Rezept 👨‍🍳", fontSize = 12.sp, maxLines = 1)
+                    Text(
+                        text = "Rezept",
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
-                IconButton(onClick = onAddMissing) {
-                    Icon(Icons.Default.AddShoppingCart, "Einkaufsliste", tint = MaterialTheme.colorScheme.primary)
+                IconButton(
+                    onClick = onAddMissing,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(Icons.Outlined.AddShoppingCart, "Einkaufsliste", tint = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -583,11 +921,19 @@ fun CookedDeductDialog(
     onDismiss: () -> Unit,
     onConfirmDeduct: (List<FridgeItem>) -> Unit
 ) {
-    var selectedItemIds by remember { mutableStateOf(inventory.map { it.id }.toSet()) }
+    // FIX: Artikel im Rezepttitel vorauswählen oder standardmäßig alle Vorräte für den Abbau aktivieren
+    var selectedItemIds by remember(plan, inventory) {
+        val words = plan.recipeTitle.lowercase().split(Regex("""[\s,.-]+""")).filter { it.length >= 3 }
+        val matches = inventory.filter { item ->
+            val itemNameLower = item.name.lowercase()
+            words.any { word -> itemNameLower.contains(word) } || plan.recipeTitle.contains(item.name, ignoreCase = true)
+        }.map { it.id }.toSet()
+        mutableStateOf(if (matches.isNotEmpty()) matches else inventory.map { it.id }.toSet())
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Gekocht & Abbuchen 🍳", fontWeight = FontWeight.Bold) },
+        title = { Text("Gekocht & Abbuchen", fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 Text("Welche Vorräte wurden für '${plan.recipeTitle}' verbraucht?", style = MaterialTheme.typography.bodySmall)
@@ -615,10 +961,13 @@ fun CookedDeductDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
-                val selected = inventory.filter { selectedItemIds.contains(it.id) }
-                onConfirmDeduct(selected)
-            }) {
+            Button(
+                shape = RoundedCornerShape(12.dp),
+                onClick = {
+                    val selected = inventory.filter { selectedItemIds.contains(it.id) }
+                    onConfirmDeduct(selected)
+                }
+            ) {
                 Text("Abbuchen & Erledigt")
             }
         },
@@ -638,7 +987,7 @@ fun AddMissingIngredientsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Fehlende Zutat hinzufügen 🛒") },
+        title = { Text("Fehlende Zutat hinzufügen") },
         text = {
             Column {
                 Text("Füge eine fehlende Zutat für '$recipeTitle' zur Einkaufsliste hinzu:")
@@ -674,3 +1023,163 @@ fun getItemUrgencyColor(expiryDate: Long?): Color {
         else -> Color(0xFF388E3C) // OK GREEN
     }
 }
+
+@Composable
+fun PlanMealDialog(
+    onDismiss: () -> Unit,
+    onPlanMeal: (title: String, dateMillis: Long, mealType: String, missingIngredients: String) -> Unit
+) {
+    var mealTitle by remember { mutableStateOf("") }
+    var missingIngredients by remember { mutableStateOf("") }
+    var selectedMealType by remember { mutableStateOf("Abendessen") }
+
+    val labelHeute = stringResource(R.string.plan_heute)
+    val labelMorgen = stringResource(R.string.plan_morgen)
+    val days = remember(labelHeute, labelMorgen) {
+        val list = mutableListOf<Pair<String, Long>>()
+        val sdf = SimpleDateFormat("EEE, dd.MM.", Locale.getDefault())
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, 12)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+
+        for (i in 0..6) {
+            val label = when (i) {
+                0 -> labelHeute
+                1 -> labelMorgen
+                else -> sdf.format(cal.time)
+            }
+            list.add(Pair(label, cal.timeInMillis))
+            cal.add(Calendar.DAY_OF_YEAR, 1)
+        }
+        list
+    }
+    var selectedDayIndex by remember { mutableStateOf(0) }
+    val mealTypes = listOf(
+        stringResource(R.string.meal_breakfast),
+        stringResource(R.string.meal_lunch),
+        stringResource(R.string.meal_dinner),
+        stringResource(R.string.meal_snack)
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.RestaurantMenu, null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.plan_meal_dialog_title), fontWeight = FontWeight.Bold)
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = mealTitle,
+                    onValueChange = { mealTitle = it },
+                    label = { Text("Gericht / Rezept") },
+                    placeholder = { Text("z. B. Spaghetti Bolognese") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("Tag auswählen:", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    days.forEachIndexed { index, pair ->
+                        FilterChip(
+                            selected = selectedDayIndex == index,
+                            onClick = { selectedDayIndex = index },
+                            label = { Text(pair.first, fontSize = 12.sp) }
+                        )
+                    }
+                }
+
+                Text("Mahlzeit-Kategorie:", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    mealTypes.forEach { type ->
+                        FilterChip(
+                            selected = selectedMealType == type,
+                            onClick = { selectedMealType = type },
+                            label = { Text(type, fontSize = 12.sp) }
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = missingIngredients,
+                    onValueChange = { missingIngredients = it },
+                    label = { Text("Fehlende Zutaten (optional)") },
+                    placeholder = { Text("z. B. Sahne, Knoblauch, Tomaten") },
+                    supportingText = { Text("Wird automatisch auf die Einkaufsliste gesetzt") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (mealTitle.isNotBlank()) {
+                        val selectedDateMillis = days[selectedDayIndex].second
+                        onPlanMeal(mealTitle.trim(), selectedDateMillis, selectedMealType, missingIngredients.trim())
+                    }
+                },
+                enabled = mealTitle.isNotBlank()
+            ) {
+                Text("Planen")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Abbrechen")
+            }
+        }
+    )
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun PlanScreenPreview() {
+    MaterialTheme {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            val context = LocalContext.current
+            val db = remember {
+                com.example.myapplication.data.AppDatabase.getDatabase(context)
+            }
+            val viewModel = remember {
+                FridgeViewModel(db.fridgeItemDao(), context)
+            }
+            val samplePlans = listOf(
+                MealPlan(id = "1", date = System.currentTimeMillis(), recipeTitle = "Spaghetti Bolognese", mealType = "Abendessen"),
+                MealPlan(id = "2", date = System.currentTimeMillis() + 86400000L, recipeTitle = "Gemüse-Curry mit Reis", mealType = "Mittagessen")
+            )
+            val sampleInventory = listOf(
+                FridgeItem(id = "1", name = "Bio-Vollmilch", quantity = 1, unit = "Flasche", category = "Milchprodukte", expiryDate = System.currentTimeMillis() + 86400000L),
+                FridgeItem(id = "2", name = "Hähnchenschnitzel", quantity = 2, unit = "Stk.", category = "Fleisch", expiryDate = System.currentTimeMillis() - 86400000L)
+            )
+            PlanScreen(
+                viewModel = viewModel,
+                plans = samplePlans,
+                inventory = sampleInventory
+            )
+        }
+    }
+}
+

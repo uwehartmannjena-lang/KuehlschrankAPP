@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+<!-- FIX: Modernes, akkuschonendes Glance-Widget (Remote Compose Architektur) für ablaufende Artikel hinzugefügt. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/glance_default_loading_layout"
     android:minWidth="110dp"

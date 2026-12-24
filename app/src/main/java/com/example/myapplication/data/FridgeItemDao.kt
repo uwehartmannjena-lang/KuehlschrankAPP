@@ -1,3 +1,4 @@
+// FIX: Ablauf-Benachrichtigungen mit hoher Priorität, Bündelung und WorkManager integriert
 package com.example.myapplication.data
 
 import androidx.room.*
@@ -6,14 +7,23 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface FridgeItemDao {
 
-    @Query("SELECT * FROM fridge_items ORDER BY expiry_date ASC")
+    @Query("SELECT * FROM fridge_items WHERE isDeleted = 0 ORDER BY expiry_date ASC")
     fun getAllFridgeItems(): Flow<List<FridgeItem>>
 
-    @Query("SELECT * FROM fridge_items ORDER BY expiry_date ASC")
+    @Query("SELECT * FROM fridge_items WHERE isDeleted = 0 ORDER BY expiry_date ASC")
     fun getAllItems(): Flow<List<FridgeItem>>
 
-    @Query("SELECT * FROM fridge_items WHERE importHash = :hash")
+    @Query("SELECT * FROM fridge_items WHERE isDeleted = 0 ORDER BY expiry_date ASC")
+    suspend fun getAllFridgeItemsSync(): List<FridgeItem>
+
+    @Query("SELECT * FROM fridge_items WHERE isDeleted = 0 AND expiry_date IS NOT NULL AND expiry_date <= :thresholdMillis ORDER BY expiry_date ASC")
+    suspend fun getActiveExpiringItemsSync(thresholdMillis: Long): List<FridgeItem>
+
+    @Query("SELECT * FROM fridge_items WHERE isDeleted = 0 AND importHash = :hash")
     suspend fun getItemsByImportHash(hash: String): List<FridgeItem>
+
+    @Query("SELECT * FROM fridge_items WHERE isDeleted = 0 AND householdId = :householdId ORDER BY expiry_date ASC")
+    suspend fun getItemsByHouseholdSync(householdId: String): List<FridgeItem>
 
     @Query("SELECT importHash FROM fridge_items WHERE importHash IS NOT NULL")
     suspend fun getImportHashes(): List<String>
@@ -32,6 +42,9 @@ interface FridgeItemDao {
 
     @Query("SELECT * FROM fridge_items WHERE id = :id")
     suspend fun getItemById(id: String): FridgeItem?
+
+    @Query("SELECT * FROM fridge_items WHERE barcode = :barcode LIMIT 1")
+    suspend fun getItemByBarcode(barcode: String): FridgeItem?
 
     @Query("SELECT * FROM wasted_items ORDER BY wasteDate DESC")
     fun getAllWastedItems(): Flow<List<WastedItem>>
@@ -66,11 +79,14 @@ interface FridgeItemDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPurchaseHistoryEntry(entry: PurchaseHistoryEntry)
 
+    @Query("SELECT * FROM purchase_history ORDER BY timestamp DESC")
+    suspend fun getAllPurchaseHistorySync(): List<PurchaseHistoryEntry>
+
     @Query("SELECT * FROM purchase_history WHERE LOWER(productName) = LOWER(:productName) ORDER BY timestamp DESC")
     fun getPurchaseHistoryForProduct(productName: String): Flow<List<PurchaseHistoryEntry>>
 
-    @Query("SELECT * FROM purchase_history WHERE LOWER(productName) = LOWER(:productName) ORDER BY timestamp DESC")
-    suspend fun getPurchaseHistoryForProductSync(productName: String): List<PurchaseHistoryEntry>
+    @Query("SELECT * FROM purchase_history WHERE LOWER(TRIM(productName)) = LOWER(TRIM(:productName)) AND price > 0 ORDER BY timestamp DESC LIMIT 1")
+    suspend fun getLatestPurchaseHistoryForProduct(productName: String): PurchaseHistoryEntry?
 
     @Query("SELECT * FROM price_history WHERE LOWER(itemName) LIKE '%' || LOWER(:name) || '%' ORDER BY date DESC")
     suspend fun getHistoryByName(name: String): List<PriceRecord>
@@ -174,7 +190,7 @@ interface FridgeItemDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMarketProducts(entries: List<MarketProductEntry>)
 
-    @Query("SELECT * FROM market_dictionary WHERE market = :market OR market = 'general'")
+    @Query("SELECT * FROM market_dictionary WHERE market = :market OR market = 'general' LIMIT 500")
     suspend fun getAllMarketProductsForMarket(market: String): List<MarketProductEntry>
 
     @Query("SELECT COUNT(*) FROM market_dictionary")
@@ -203,4 +219,25 @@ interface FridgeItemDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLog(log: HouseholdLog)
+
+    @Query("SELECT * FROM imported_receipts WHERE fingerprint = :fingerprint LIMIT 1")
+    suspend fun findImportedReceiptByFingerprint(fingerprint: String): ImportedReceiptEntity?
+
+    @Query("SELECT * FROM imported_receipts WHERE UPPER(supermarket) = UPPER(:supermarket) AND (purchaseDate / 86400000) = (:purchaseDate / 86400000) LIMIT 1")
+    suspend fun findImportedReceiptByMarketAndDate(supermarket: String, purchaseDate: Long): ImportedReceiptEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertImportedReceipt(receipt: ImportedReceiptEntity)
+
+    @Query("SELECT item_name FROM fridge_items")
+    suspend fun getAllFridgeItemNamesSync(): List<String>
+
+    @Query("SELECT itemName FROM price_history")
+    suspend fun getAllPriceHistoryNamesSync(): List<String>
+
+    @Query("SELECT itemName FROM consumption_patterns")
+    suspend fun getAllConsumptionPatternNamesSync(): List<String>
 }
+
+typealias FridgeDao = FridgeItemDao
+

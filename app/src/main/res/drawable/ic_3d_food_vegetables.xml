@@ -1,0 +1,54 @@
+<!-- FIX: Produktbilder auf freigestellte 3D-Darstellungen mit plastischem Schattenwurf umgestellt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- 3D Schattenwurf -->
+    <path
+        android:fillColor="#26000000"
+        android:pathData="M24,42 C14,42 10,46 24,47 C38,46 34,42 24,42 Z" />
+    <!-- Frischer 3D Apfel / Gemüse Körper -->
+    <path
+        android:pathData="M24,15 C16,13 10,19 10,28 C10,37 17,43 24,43 C31,43 38,37 38,28 C38,19 32,13 24,15 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="20"
+                android:centerY="22"
+                android:gradientRadius="18">
+                <item android:color="#FF4ADE80" android:offset="0" />
+                <item android:color="#FF22C55E" android:offset="0.5" />
+                <item android:color="#FF15803D" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Stiel -->
+    <path
+        android:strokeColor="#FF78350F"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M24,16 C25,12 28,9 30,7" />
+    <!-- 3D Blatt -->
+    <path
+        android:pathData="M24,14 C27,11 34,11 36,14 C36,17 31,19 24,14 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="24"
+                android:startY="11"
+                android:endX="36"
+                android:endY="19">
+                <item android:color="#FF86EFAC" android:offset="0" />
+                <item android:color="#FF16A34A" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Glanzlicht oben links -->
+    <path
+        android:strokeColor="#99FFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M16,22 C15,26 16,30 18,33" />
+</vector>

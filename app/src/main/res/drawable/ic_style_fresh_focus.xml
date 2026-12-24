@@ -1,0 +1,50 @@
+<!-- FIX: Einstellungs-Option und dynamische Umschaltung für die 5 verschiedenen App-Design-Stile implementiert. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Äußerer Radar-Glow -->
+    <path
+        android:fillColor="#1A10B981"
+        android:pathData="M24,24m-22,0a22,22 0,1 1,44 0a22,22 0,1 1,-44 0" />
+    <!-- Radar-Ringe -->
+    <path
+        android:strokeColor="#4D10B981"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M24,24m-16,0a16,16 0,1 1,32 0a16,16 0,1 1,-32 0" />
+    <path
+        android:strokeColor="#80059669"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M24,24m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0" />
+    <!-- Radar-Scan-Strahl -->
+    <path
+        android:strokeColor="#34D399"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M24,24 L38,10" />
+    <!-- Zentraler Frische-Kern / Blatt -->
+    <path
+        android:pathData="M24,10 C16,10 12,18 14,26 C16,34 24,38 24,38 C24,38 32,34 34,26 C36,18 32,10 24,10 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="14"
+                android:startY="10"
+                android:endX="34"
+                android:endY="38">
+                <item android:color="#FF34D399" android:offset="0" />
+                <item android:color="#FF059669" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Blatt-Ader -->
+    <path
+        android:strokeColor="#E6FFFFFF"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M24,14 L24,32 M24,20 L29,17 M24,25 L19,22" />
+</vector>

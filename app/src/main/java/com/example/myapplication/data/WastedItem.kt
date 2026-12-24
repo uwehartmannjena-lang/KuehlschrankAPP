@@ -2,8 +2,10 @@ package com.example.myapplication.data
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import androidx.annotation.Keep
 import java.util.UUID
 
+@Keep
 @Entity(tableName = "wasted_items")
 data class WastedItem(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
@@ -18,6 +20,7 @@ data class WastedItem(
     val carbonFootprint: Double = 0.0 // NEU: CO2-Auswirkung
 )
 
+@Keep
 @Entity(tableName = "consumed_items") // Feature 6: Verbrauchs-Historie
 data class ConsumedItem(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),

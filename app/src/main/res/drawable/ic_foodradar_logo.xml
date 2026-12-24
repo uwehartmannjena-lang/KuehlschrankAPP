@@ -1,0 +1,97 @@
+<!-- FIX: 3D-Leuchtkühlschrank im Glassmorphism-Design mit eisblauem Schatten als offizielles App-Logo in Header und Ressourcen integriert. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- 1. Sanfter, leuchtender 3D-Schattenwurf (Eisblauer Glow & Drop-Shadow) -->
+    <!-- Äußerer diffuser Eisblau-Glow -->
+    <path
+        android:fillColor="#2200E5FF"
+        android:pathData="M24,34 C12,34 9,41 24,45 C39,41 36,34 24,34 Z" />
+    <!-- Intensiver zentrierter Schattenkern -->
+    <path
+        android:fillColor="#380052CC"
+        android:pathData="M24,36 C15,36 13,41.5 24,43.8 C35,41.5 33,36 24,36 Z" />
+
+    <!-- 2. Isometrischer Kühlschrank-Körper im Glassmorphism-Design -->
+    <!-- Linke Seitenwand (Halbtransparenter Eisblau-Tiefenton) -->
+    <path
+        android:fillColor="#B30284C7"
+        android:pathData="M14,13 L24,18 L24,38 L14,33 Z" />
+
+    <!-- Linke Innen-Lichtreflexion -->
+    <path
+        android:fillColor="#4D38BDF8"
+        android:pathData="M15,14.5 L23,18.5 L23,36.5 L15,32.5 Z" />
+
+    <!-- Vordere Kühlschranktür (Milchglas / Frosted Glass Front) -->
+    <path
+        android:fillColor="#D9E0F2FE"
+        android:pathData="M24,18 L34,13 L34,33 L24,38 Z" />
+
+    <!-- Obere Abdeckung (Heller Milchglas-Glanz) -->
+    <path
+        android:fillColor="#F0F8FAFC"
+        android:pathData="M24,8 L34,13 L24,18 L14,13 Z" />
+
+    <!-- 3. Feine Milchglas-Details & Leucht-Akzente -->
+    <!-- Horizontale Türfuge (Zweifach-Unterteilung Kühl- / Gefrierfach) -->
+    <path
+        android:strokeColor="#8038BDF8"
+        android:strokeWidth="1.2"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M24,25.5 L34,20.5" />
+
+    <!-- Vertikale Chrome-Griffe auf der Fronttür -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M26,20.5 L26,24" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M26,27.5 L26,34" />
+
+    <!-- Dezent leuchtender Kälte-/Radar-Indikator an der oberen Tür (Cyan Neon Accent) -->
+    <path
+        android:fillColor="#00F0FF"
+        android:pathData="M29.5,16.5 m-1.2,0 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0" />
+    <path
+        android:strokeColor="#00F0FF"
+        android:strokeWidth="0.8"
+        android:fillColor="#00000000"
+        android:strokeLineCap="round"
+        android:pathData="M27.5,15.5 A2.8,2.8 0 0,1 31.5,15.5" />
+
+    <!-- 4. Hochwertige Lichtkanten & 3D-Kanten-Specular-Highlights -->
+    <!-- Firstlinie / Spitze Kante oben -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.2"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M14,13 L24,8 L34,13" />
+
+    <!-- Vertikale Frontkante (Lichtbrechung an der Glaskante) -->
+    <path
+        android:strokeColor="#F0FFFFFF"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M24,18 L24,38" />
+
+    <!-- Diagonale Front-Oberkante -->
+    <path
+        android:strokeColor="#CCFFFFFF"
+        android:strokeWidth="1.0"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M24,18 L34,13" />
+</vector>

@@ -1,0 +1,35 @@
+<!-- FIX: Einstellungs-Option und dynamische Umschaltung für die 5 verschiedenen App-Design-Stile implementiert. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Schatten -->
+    <path
+        android:fillColor="#22FB7185"
+        android:pathData="M24,41 C15,41 12,46 24,47 C36,46 33,41 24,41 Z" />
+    <!-- Tag Körper (Anhänger) -->
+    <path
+        android:pathData="M16,10 L32,10 L38,20 L24,40 L10,20 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="10"
+                android:startY="10"
+                android:endX="38"
+                android:endY="40">
+                <item android:color="#FFF43F5E" android:offset="0" />
+                <item android:color="#FFE11D48" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Tag Loch oben -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M24,15m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" />
+    <!-- Barcode-Linien & NFC Wellen im Tag -->
+    <path
+        android:fillColor="#E6FFFFFF"
+        android:pathData="M17,23 h2 v10 h-2 z M21,23 h3 v10 h-3 z M26,23 h1.5 v10 h-1.5 z M29.5,23 h2 v10 h-2 z" />
+</vector>

@@ -1,0 +1,52 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+  <!-- Groceries inside basket -->
+  <!-- Red apple / box -->
+  <path
+      android:pathData="M10,8 h5 v6 h-5 z"
+      android:fillColor="#F44336" />
+  <path
+      android:pathData="M10,8 l2,-2 h5 l-2,2 z"
+      android:fillColor="#EF5350" />
+  <!-- Green bottle / milk -->
+  <path
+      android:pathData="M16,5 h4 v9 h-4 z"
+      android:fillColor="#4CAF50" />
+  <path
+      android:pathData="M17,3 h2 v2 h-2 z"
+      android:fillColor="#81C784" />
+  <!-- Yellow/Orange citrus -->
+  <path
+      android:pathData="M21,9 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0"
+      android:fillColor="#FF9800" />
+
+  <!-- Shopping Cart Metal Basket (Vibrant Blue) -->
+  <path
+      android:pathData="M3,4 h4 l4.5,13 h13.5 l3,-9 h-19"
+      android:strokeColor="#1976D2"
+      android:strokeWidth="2.4"
+      android:strokeLineCap="round"
+      android:strokeLineJoin="round" />
+  <!-- Cart Grid lines -->
+  <path
+      android:pathData="M16,8 v7 M20,8 v7 M11,12 h13"
+      android:strokeColor="#42A5F5"
+      android:strokeWidth="1.2" />
+
+  <!-- Wheels (Dark Grey with Chrome hub) -->
+  <path
+      android:pathData="M13,24 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0"
+      android:fillColor="#37474F" />
+  <path
+      android:pathData="M14.5,24 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0"
+      android:fillColor="#ECEFF1" />
+  <path
+      android:pathData="M22,24 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0"
+      android:fillColor="#37474F" />
+  <path
+      android:pathData="M23.5,24 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0"
+      android:fillColor="#ECEFF1" />
+</vector>
