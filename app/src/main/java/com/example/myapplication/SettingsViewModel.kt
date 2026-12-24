@@ -75,17 +75,41 @@ class SettingsViewModel(val applicationContext: Context) : ViewModel() {
         const val PREF_APP_DESIGN_STYLE = "pref_app_design_style"
         const val PREF_UI_APPEARANCE_CONFIG = "pref_ui_appearance_config"
         const val PREF_APP_LANGUAGE = "pref_app_language"
+        const val PREF_FILTER_PRESENTATION_MODE = "pref_filter_presentation_mode"
+        const val PREF_SHOW_URGENCY_SUMMARY_CARDS = "pref_show_urgency_summary_cards"
+        const val PREF_AUTO_COLLAPSE_FILTER_ON_SCROLL = "pref_auto_collapse_filter_on_scroll"
 
         fun getUiAppearanceConfig(context: Context): UiAppearanceConfig {
-            val json = context.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
-                .getString(PREF_UI_APPEARANCE_CONFIG, null)
-            return if (!json.isNullOrBlank()) {
+            val prefs = context.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
+            val json = prefs.getString(PREF_UI_APPEARANCE_CONFIG, null)
+            val base = if (!json.isNullOrBlank()) {
                 try {
                     com.google.gson.Gson().fromJson(json, UiAppearanceConfig::class.java) ?: UiAppearanceConfig()
                 } catch (_: Exception) {
                     UiAppearanceConfig()
                 }
             } else UiAppearanceConfig()
+
+            val savedModeStr = prefs.getString(PREF_FILTER_PRESENTATION_MODE, null)
+            val safeMode = try {
+                if (!savedModeStr.isNullOrBlank()) {
+                    com.example.myapplication.data.FilterPresentationMode.valueOf(savedModeStr)
+                } else {
+                    @Suppress("SENSELESS_COMPARISON")
+                    if (base.filterPresentationMode != null) base.filterPresentationMode
+                    else com.example.myapplication.data.FilterPresentationMode.BOTTOM_SHEET
+                }
+            } catch (_: Exception) {
+                com.example.myapplication.data.FilterPresentationMode.BOTTOM_SHEET
+            }
+            val safeShowUrgency = prefs.getBoolean(PREF_SHOW_URGENCY_SUMMARY_CARDS, true)
+            val safeAutoCollapse = prefs.getBoolean(PREF_AUTO_COLLAPSE_FILTER_ON_SCROLL, true)
+
+            return base.copy(
+                filterPresentationMode = safeMode,
+                showUrgencySummaryCards = safeShowUrgency,
+                autoCollapseFilterOnScroll = safeAutoCollapse
+            )
         }
         const val DESIGN_STYLE_FRESH_FOCUS = "FRESH_FOCUS"
         const val DESIGN_STYLE_FRIDGE_3D = "FRIDGE_3D"
@@ -266,9 +290,72 @@ class SettingsViewModel(val applicationContext: Context) : ViewModel() {
     }
 
     fun resetAppearanceToDefault() {
-        val defaultConfig = UiAppearanceConfig()
-        _uiAppearance.value = defaultConfig
-        saveUiAppearanceConfig(defaultConfig)
+        try {
+            val defaultConfig = UiAppearanceConfig()
+            _uiAppearance.value = defaultConfig
+            saveUiAppearanceConfig(defaultConfig)
+        } catch (_: Exception) {}
+    }
+
+    // FIX: Gezielte Einzel-Resets pro Themenbereich (lassen E-Mail-Zugangsdaten, Vorratsdaten & gelernte Korrekturen unangetastet)
+    fun resetAppearanceSectionToDefault() {
+        try {
+            val defaults = UiAppearanceConfig()
+            val updated = _uiAppearance.value.copy(
+                backgroundPreset = defaults.backgroundPreset,
+                customBackgroundUri = defaults.customBackgroundUri,
+                backgroundBlurDp = defaults.backgroundBlurDp,
+                backgroundDimAlpha = defaults.backgroundDimAlpha,
+                themeMode = defaults.themeMode,
+                autoWarmEveningFilter = defaults.autoWarmEveningFilter,
+                accentPreset = defaults.accentPreset,
+                mhdTrafficLightStyle = defaults.mhdTrafficLightStyle,
+                locationColors = defaults.locationColors,
+                cardStyle = defaults.cardStyle,
+                cardOpacity = defaults.cardOpacity,
+                cardCornerRadiusDp = defaults.cardCornerRadiusDp,
+                layoutDensity = defaults.layoutDensity,
+                appFontScale = defaults.appFontScale,
+                highContrastText = defaults.highContrastText,
+                productImageMode = defaults.productImageMode,
+                mhdDisplayMode = defaults.mhdDisplayMode,
+                navBarStyle = defaults.navBarStyle,
+                appDesignStyle = defaults.appDesignStyle,
+                startupAnimationStyle = defaults.startupAnimationStyle,
+                enableAnimations = defaults.enableAnimations,
+                enableHaptics = defaults.enableHaptics
+            )
+            _uiAppearance.value = updated
+            saveUiAppearanceConfig(updated)
+            setAppDesignStyle(DESIGN_STYLE_FRIDGE_3D)
+        } catch (_: Exception) {}
+    }
+
+    fun resetInventoryFilterSectionToDefault() {
+        try {
+            val defaults = UiAppearanceConfig()
+            val updated = _uiAppearance.value.copy(
+                inventoryCardStyle = defaults.inventoryCardStyle,
+                expiryIndicatorStyle = defaults.expiryIndicatorStyle,
+                inventoryGroupingMode = defaults.inventoryGroupingMode,
+                stackIdenticalItems = defaults.stackIdenticalItems,
+                showCardQuickActions = defaults.showCardQuickActions,
+                filterPresentationMode = defaults.filterPresentationMode,
+                showUrgencySummaryCards = defaults.showUrgencySummaryCards,
+                autoCollapseFilterOnScroll = defaults.autoCollapseFilterOnScroll
+            )
+            _uiAppearance.value = updated
+            saveUiAppearanceConfig(updated)
+        } catch (_: Exception) {}
+    }
+
+    fun resetNotificationSectionToDefault() {
+        try {
+            setOpenedShelfLife(3)
+            setAutoCategorization(true)
+            setAutoCleanShoppingList(true)
+            setForceOfflineAi(false)
+        } catch (_: Exception) {}
     }
 
     fun exportAppearanceJson(): String {
@@ -283,8 +370,14 @@ class SettingsViewModel(val applicationContext: Context) : ViewModel() {
         return try {
             val imported = com.google.gson.Gson().fromJson(json, UiAppearanceConfig::class.java)
             if (imported != null) {
-                _uiAppearance.value = imported
-                saveUiAppearanceConfig(imported)
+                @Suppress("SENSELESS_COMPARISON")
+                val safeImported = if (imported.filterPresentationMode == null) {
+                    imported.copy(filterPresentationMode = com.example.myapplication.data.FilterPresentationMode.BOTTOM_SHEET)
+                } else {
+                    imported
+                }
+                _uiAppearance.value = safeImported
+                saveUiAppearanceConfig(safeImported)
                 true
             } else false
         } catch (_: Exception) {
@@ -295,7 +388,12 @@ class SettingsViewModel(val applicationContext: Context) : ViewModel() {
     private fun saveUiAppearanceConfig(config: UiAppearanceConfig) {
         viewModelScope.launch(Dispatchers.IO) {
             val json = com.google.gson.Gson().toJson(config)
-            settingsPrefs.edit().putString(PREF_UI_APPEARANCE_CONFIG, json).apply()
+            settingsPrefs.edit()
+                .putString(PREF_UI_APPEARANCE_CONFIG, json)
+                .putString(PREF_FILTER_PRESENTATION_MODE, config.filterPresentationMode.name)
+                .putBoolean(PREF_SHOW_URGENCY_SUMMARY_CARDS, config.showUrgencySummaryCards)
+                .putBoolean(PREF_AUTO_COLLAPSE_FILTER_ON_SCROLL, config.autoCollapseFilterOnScroll)
+                .apply()
         }
     }
 

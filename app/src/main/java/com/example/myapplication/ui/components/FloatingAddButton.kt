@@ -79,12 +79,27 @@ enum class WindowSizeClass {
  * 3D-Button im Tactile-Glassmorphism-Design mit haptischem Feedback, adaptivem Schatten
  * für Smartphones, Foldables und Tablets sowie gestochen scharfem Icon und Text.
  */
+// FIX: Vorrats-Filter auf platzsparende 1-Zeilen-Steuerung mit aufklappbarem Filter-Sheet/Zähler umgestellt, Vorrats-Karten (volle Namen, Nutri-Score auf Bild, grüner kompakter FAB, Scroll-Keys) sowie Kontrast-Feinschliffe an Start-Animationen umgesetzt.
 @Composable
 fun FloatingAddButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     text: String = "Hinzufügen",
+    expanded: Boolean = true,
 ) {
+    val primaryColor = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    val primaryDark = Color(
+        red = (primaryColor.red * 0.72f).coerceIn(0f, 1f),
+        green = (primaryColor.green * 0.72f).coerceIn(0f, 1f),
+        blue = (primaryColor.blue * 0.72f).coerceIn(0f, 1f),
+        alpha = 1f
+    )
+    val primaryLight = Color(
+        red = (primaryColor.red + (1f - primaryColor.red) * 0.22f).coerceIn(0f, 1f),
+        green = (primaryColor.green + (1f - primaryColor.green) * 0.22f).coerceIn(0f, 1f),
+        blue = (primaryColor.blue + (1f - primaryColor.blue) * 0.22f).coerceIn(0f, 1f),
+        alpha = 1f
+    )
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -186,32 +201,31 @@ fun FloatingAddButton(
             .shadow(
                 elevation = shadowElevation,
                 shape = CircleShape,
-                ambientColor = Color(0xFF0066EE).copy(alpha = if (isPressed) 0.85f else pulseGlow * 0.8f),
-                spotColor = Color(0xFF00D4FF).copy(alpha = if (isPressed) 0.95f else pulseGlow)
+                ambientColor = primaryDark.copy(alpha = if (isPressed) 0.75f else pulseGlow * 0.55f),
+                spotColor = primaryColor.copy(alpha = if (isPressed) 0.85f else pulseGlow * 0.7f)
             )
             .clip(CircleShape)
             .background(
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color(0xFF00C6FF).copy(alpha = glassAlpha),
-                        Color(0xFF0072FF).copy(alpha = glassAlpha),
-                        Color(0xFF0048B5).copy(alpha = (glassAlpha + 0.04f).coerceAtMost(1f))
+                        primaryLight.copy(alpha = (glassAlpha + 0.38f).coerceAtMost(0.96f)),
+                        primaryColor.copy(alpha = (glassAlpha + 0.42f).coerceAtMost(0.98f)),
+                        primaryDark.copy(alpha = (glassAlpha + 0.44f).coerceAtMost(1f))
                     ),
                     start = Offset(0f, 0f),
                     end = Offset(320f, 220f)
                 )
             )
             .drawWithCache {
-                // Obere 3D-Glaskuppel-Lichtreflexion (Specular Highlight) & untere Kantenbrechung
                 val topHighlightBrush = Brush.verticalGradient(
-                    0.0f to Color.White.copy(alpha = if (isPressed) 0.44f else 0.34f),
-                    0.46f to Color.White.copy(alpha = 0.06f),
+                    0.0f to Color.White.copy(alpha = if (isPressed) 0.36f else 0.26f),
+                    0.46f to Color.White.copy(alpha = 0.05f),
                     0.55f to Color.Transparent,
-                    1.0f to Color(0xFF80F8FF).copy(alpha = 0.20f)
+                    1.0f to primaryLight.copy(alpha = 0.16f)
                 )
                 val innerLensGlow = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFF90F4FF).copy(alpha = 0.28f * pulseGlow),
+                        Color.White.copy(alpha = 0.20f * pulseGlow),
                         Color.Transparent
                     ),
                     center = Offset(size.width * 0.28f, size.height * 0.25f),
@@ -235,9 +249,9 @@ fun FloatingAddButton(
                 width = 1.dp,
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = if (isPressed) 0.95f else 0.65f),
-                        Color(0xFF80EEFF).copy(alpha = if (isPressed) 0.85f else 0.50f),
-                        Color.White.copy(alpha = if (isPressed) 0.90f else 0.65f)
+                        Color.White.copy(alpha = if (isPressed) 0.85f else 0.55f),
+                        primaryLight.copy(alpha = if (isPressed) 0.75f else 0.45f),
+                        Color.White.copy(alpha = if (isPressed) 0.80f else 0.55f)
                     ),
                     start = Offset(0f, 0f),
                     end = Offset(260f, 160f)
@@ -252,7 +266,7 @@ fun FloatingAddButton(
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
             }
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = if (expanded) 16.dp else 14.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -264,25 +278,29 @@ fun FloatingAddButton(
                 contentDescription = text,
                 tint = Color.White,
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(22.dp)
                     .graphicsLayer { rotationZ = rotationOnPress }
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = text,
-                color = Color.White,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 15.5.sp,
-                letterSpacing = 0.3.sp,
-                maxLines = 1,
-                style = LocalTextStyle.current.copy(
-                    shadow = Shadow(
-                        color = Color(0x88001A4D),
-                        offset = Offset(0f, 1.5f),
-                        blurRadius = adaptiveTextBlurRadius
+            androidx.compose.animation.AnimatedVisibility(visible = expanded) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = text,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        letterSpacing = 0.2.sp,
+                        maxLines = 1,
+                        style = LocalTextStyle.current.copy(
+                            shadow = Shadow(
+                                color = Color(0x55000000),
+                                offset = Offset(0f, 1f),
+                                blurRadius = adaptiveTextBlurRadius
+                            )
+                        )
                     )
-                )
-            )
+                }
+            }
         }
     }
 }

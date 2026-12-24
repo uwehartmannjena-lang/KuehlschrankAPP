@@ -1,3 +1,4 @@
+// FIX: Vorrats-KPI in StatisticsScreen klar zwischen Produkt-Einträgen und Stückzahl-Summe beschriftet.
 package com.example.myapplication.ui.screens
 
 // FIX: Alle verbliebenen deutschen UI-Texte, 3-Punkte-Menü, FAB-Überlagerung und Bottom-Nav-Labels in allen 9 Sprachen umgesetzt.
@@ -334,11 +335,11 @@ fun StatisticsScreen(
                             softWrap = false
                         )
                         Text(
-                            text = "$totalCount ${stringResource(R.string.stat_items)}",
+                            text = "${allItems.size} Produkte • $totalCount Stk.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            softWrap = false
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }

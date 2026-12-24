@@ -67,13 +67,23 @@ data class StoreOffer(
     }
 }
 
+// FIX: kaufDA-Suchbegriff-Bereinigung entfernt geklammerte/ungeklammerte Mengenangaben (z.B. "(20x0,5L Kasten)"), Zusätze wie "g.g.A."/"g.U." und einzelne Restbuchstaben ("G") vollständig.
 fun cleanProspektProductName(productName: String): String {
     return productName
+        .replace(Regex("""\s*\([^)]*\)"""), " ")
+        .replace(Regex("""\b(?:g\.?\s*g\.?\s*A\.?|g\.?\s*U\.?|g\.?\s*t\.?\s*S\.?)\b\.?""", RegexOption.IGNORE_CASE), " ")
         .replace(
-            Regex("""\s*\(.*?\)|\s*\d+(?:[xX]\d+)?[.,]?\d*\s*(g|kg|ml|l|stk|st|stück|%)\b|g\.?\s*g\.?\s*A\.?|g\.?\s*U\.?""", RegexOption.IGNORE_CASE),
-            ""
+            Regex("""\b\d+\s*[xX×]\s*\d+(?:[.,]\d+)?\s*(?:ml|l|cl|dl|g|kg|mg|stk\.?|st\.?|stück|fl\.?|flaschen?|dosen?|kasten|kästen|pack(?:ung(?:en)?)?|beutel|rollen?)?\b""", RegexOption.IGNORE_CASE),
+            " "
         )
+        .replace(
+            Regex("""\b\d+(?:[.,]\d+)?\s*(?:ml|l|cl|dl|g|kg|mg|stk\.?|st\.?|stück|fl\.?|flaschen?|dosen?|kasten|kästen|pack(?:ung(?:en)?)?|beutel|rollen?|%)\b""", RegexOption.IGNORE_CASE),
+            " "
+        )
+        .replace(Regex("""\b(?:kasten|kästen|träger|sixpack|multipack|vorratspack|einzelpreis|pfand|zzgl\.?)\b""", RegexOption.IGNORE_CASE), " ")
         .replace("/", " ")
+        .replace(Regex("""(?<=^|\s)[A-Za-zÄÖÜäöüß]\.?(?=\s|$)"""), " ")
+        .replace(Regex("""[.,;:!?]+(?=\s|$)"""), " ")
         .replace(Regex("""\s+"""), " ")
         .trim()
 }

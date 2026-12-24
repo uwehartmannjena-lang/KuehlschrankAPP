@@ -1,3 +1,4 @@
+// FIX: Tippfehler "Packing" sowie Packungs-Abkürzungen in getLocalizedUnit sauber auf unit_packung ("Packung") gemappt.
 // FIX: P0 OOM-Crash, Bitmap-Recycle, Locale.ROOT, Widget-Timeout/RemoteViews, Atomares Auto-Backup und CurrencyFormatter behoben.
 package com.example.myapplication.ui
 
@@ -10,7 +11,7 @@ import java.util.Locale
 fun getLocalizedUnit(unit: String): String {
     return when (unit.lowercase(Locale.ROOT).trim()) {
         "stk.", "stk", "stück", "stueck", "pcs.", "pcs", "pzas.", "un.", "pz.", "st.", "szt.", "adet" -> stringResource(R.string.unit_stk)
-        "packung", "pack", "paquete", "pacote", "paquet", "confezione", "verpakking", "opakowanie", "paket", "pck." -> stringResource(R.string.unit_packung)
+        "packung", "packing", "pack", "pack.", "pkg", "pkg.", "pck", "pck.", "paquete", "pacote", "paquet", "confezione", "verpakking", "opakowanie", "paket" -> stringResource(R.string.unit_packung)
         "kiste", "crate", "caja", "caixa", "caisse", "cassa", "kist", "skrzynka", "kasa", "kst." -> stringResource(R.string.unit_kiste)
         "sack", "bag", "saco", "sac", "sacco", "zak", "worek", "torba", "sck." -> stringResource(R.string.unit_sack)
         "flasche", "bottle", "botella", "garrafa", "bouteille", "bottiglia", "fles", "butelka", "şişe", "fl.", "flaschen" -> stringResource(R.string.unit_flasche)

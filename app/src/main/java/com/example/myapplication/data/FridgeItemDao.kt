@@ -190,7 +190,7 @@ interface FridgeItemDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMarketProducts(entries: List<MarketProductEntry>)
 
-    @Query("SELECT * FROM market_dictionary WHERE market = :market OR market = 'general'")
+    @Query("SELECT * FROM market_dictionary WHERE market = :market OR market = 'general' LIMIT 500")
     suspend fun getAllMarketProductsForMarket(market: String): List<MarketProductEntry>
 
     @Query("SELECT COUNT(*) FROM market_dictionary")

@@ -1,3 +1,4 @@
+// FIX: Artikel-Bearbeiten-Handler in FridgeScreen mit ItemModalBottomSheet angebunden.
 // FIX: Alle verbliebenen deutschen UI-Texte, 3-Punkte-Menü, FAB-Überlagerung und Bottom-Nav-Labels in allen 9 Sprachen umgesetzt.
 package com.example.myapplication.ui.screens
 
@@ -91,6 +92,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.stringResource
 import com.example.myapplication.R
@@ -194,6 +197,7 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
     val context = LocalContext.current
     val uiConfig = com.example.myapplication.data.LocalUiAppearanceConfig.current
     val displayedItems by viewModel.displayedFridgeItems.collectAsStateWithLifecycle()
+    val allUnfilteredItems by viewModel.allFridgeItems.collectAsStateWithLifecycle(initialValue = emptyList())
     val freshness by viewModel.freshnessUiState.collectAsStateWithLifecycle()
     val shelfGroupedItems by viewModel.shelfGroupedFridgeItems.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
@@ -201,8 +205,33 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
     val favoriteIconName by remember { viewModel.favoriteIconName }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var filterHeaderVisible by remember { mutableStateOf(true) }
+
+    LaunchedEffect(uiConfig.autoCollapseFilterOnScroll) {
+        if (!uiConfig.autoCollapseFilterOnScroll) {
+            filterHeaderVisible = true
+        }
+    }
+
+    val fridgeNestedScrollConnection = remember(uiConfig.autoCollapseFilterOnScroll) {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPreScroll(
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
+            ): androidx.compose.ui.geometry.Offset {
+                if (uiConfig.autoCollapseFilterOnScroll) {
+                    if (available.y < -16f) filterHeaderVisible = false
+                    else if (available.y > 12f) filterHeaderVisible = true
+                } else if (!filterHeaderVisible) {
+                    filterHeaderVisible = true
+                }
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
     var showShelfView by remember { mutableStateOf(false) }
     var selectedRecallItem by remember { mutableStateOf<FridgeItem?>(null) }
+    var editingItem by remember { mutableStateOf<FridgeItem?>(null) }
     var selectedStorageFilter by remember { mutableStateOf(FridgeStorageFilter.ALL) }
     val filteredDisplayedItems = remember(displayedItems, selectedStorageFilter) {
         displayedItems
@@ -434,27 +463,20 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                 }
             }
 
-            FilterAndSortSection(viewModel)
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(androidx.compose.foundation.rememberScrollState())
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            AnimatedVisibility(
+                visible = !uiConfig.autoCollapseFilterOnScroll || filterHeaderVisible,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
             ) {
-                FridgeStorageFilter.entries.forEach { filter ->
-                    FilterChip(
-                        selected = selectedStorageFilter == filter,
-                        onClick = { selectedStorageFilter = filter },
-                        label = { Text(com.example.myapplication.ui.getLocalizedLocation(filter.label)) }
-                    )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    FilterAndSortSection(viewModel, processedItems.size)
+                    if (uiConfig.showUrgencySummaryCards) {
+                        com.example.myapplication.ui.UrgencySummaryCardsRow(
+                            allItems = allUnfilteredItems,
+                            viewModel = viewModel
+                        )
+                    }
                 }
-                AssistChip(
-                    onClick = {},
-                    enabled = false,
-                    label = { Text(stringResource(R.string.fridge_sort_expiry_first)) }
-                )
             }
             
             Row(
@@ -516,7 +538,10 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
             } else if (uiConfig.inventoryCardStyle == com.example.myapplication.data.InventoryCardStyle.GRID_2COL) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .nestedScroll(fridgeNestedScrollConnection),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 140.dp)
@@ -631,7 +656,8 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .nestedScroll(fridgeNestedScrollConnection),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     contentPadding = PaddingValues(bottom = 140.dp)
                 ) {
@@ -738,7 +764,7 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                                     }
                                 }
                             },
-                            onEdit = { /* Set state in parent */ },
+                            onEdit = { editingItem = item },
                             onConsume = {
                                 viewModel.consumeItem(item)
                                 scope.launch {
@@ -784,6 +810,18 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                 }
             }
             } // Close else block
+        }
+
+        editingItem?.let { currentEditItem ->
+            com.example.myapplication.ui.ItemModalBottomSheet(
+                item = currentEditItem,
+                viewModel = viewModel,
+                onDismiss = { editingItem = null },
+                onConfirm = { updated ->
+                    viewModel.updateItem(updated)
+                    editingItem = null
+                }
+            )
         }
 
         if (selectedRecallItem != null) {

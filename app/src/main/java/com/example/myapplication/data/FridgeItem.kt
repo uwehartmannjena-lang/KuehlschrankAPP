@@ -17,7 +17,14 @@ import kotlinx.serialization.Transient
 @Serializable
 @Entity(
     tableName = "fridge_items",
-    indices = [Index(value = ["importHash"], unique = true)]
+    indices = [
+        Index(value = ["importHash"], unique = true),
+        Index(value = ["expiry_date"]),
+        Index(value = ["storage_location"]),
+        Index(value = ["barcode"]),
+        Index(value = ["isDeleted"]),
+        Index(value = ["householdId"])
+    ]
 )
 data class FridgeItem(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),

@@ -43,7 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -957,8 +957,8 @@ fun FreestandingProduct3DImage(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
-    val fallback3dPainter = ProductImageResolver.rememberProduct3DPainter(productName, category)
     var isCoilLoading by remember(imageUrl) { mutableStateOf(false) }
+    var imageLoadFailed by remember(imageUrl) { mutableStateOf(false) }
 
     val clickMod = if (onClick != null) {
         Modifier.clickable { onClick() }
@@ -966,61 +966,74 @@ fun FreestandingProduct3DImage(
         Modifier
     }
 
+    val lowerHint = remember(productName, category) { "${category.lowercase()} ${productName.lowercase()}" }
+    val categoryIcon = remember(lowerHint) {
+        when {
+            listOf("milch", "käse", "joghurt", "butter", "quark", "ei", "sahne", "molkerei").any { lowerHint.contains(it) } ->
+                androidx.compose.material.icons.Icons.Outlined.Egg
+            listOf("obst", "gemüse", "apfel", "salat", "tomate", "gurke", "beeren", "banane", "bio").any { lowerHint.contains(it) } ->
+                androidx.compose.material.icons.Icons.Outlined.Eco
+            listOf("getränk", "wasser", "saft", "cola", "bier", "wein", "kaffee", "tee", "drink").any { lowerHint.contains(it) } ->
+                androidx.compose.material.icons.Icons.Outlined.LocalDrink
+            listOf("brot", "brötchen", "back", "kuchen", "toast", "croissant", "mehl").any { lowerHint.contains(it) } ->
+                androidx.compose.material.icons.Icons.Outlined.BakeryDining
+            listOf("tiefkühl", "eis", "tk", "pizza", "gefrier").any { lowerHint.contains(it) } ->
+                androidx.compose.material.icons.Icons.Outlined.AcUnit
+            listOf("fleisch", "wurst", "hähnchen", "fisch", "schnitzel", "bratwurst", "rinder", "lachs").any { lowerHint.contains(it) } ->
+                androidx.compose.material.icons.Icons.Outlined.Restaurant
+            else ->
+                androidx.compose.material.icons.Icons.Outlined.Kitchen
+        }
+    }
+
+    val hasValidUrl = !imageUrl.isNullOrBlank() && !imageLoadFailed
+
     Box(
         modifier = modifier
             .then(clickMod)
-            .drawBehind {
-                // Weicher, ovaler 3D-Bodenschatten ohne harte Kanten oder weiße/graue Kastenrahmen
-                val shadowW = size.width * 0.76f
-                val shadowH = size.height * 0.22f
-                val left = (size.width - shadowW) / 2f
-                val top = size.height - shadowH * 0.95f
-                drawOval(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0x360F172A),
-                            Color(0x140F172A),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width / 2f, top + shadowH / 2f),
-                        radius = (shadowW * 0.55f).coerceAtLeast(1f)
-                    ),
-                    topLeft = Offset(left, top),
-                    size = Size(shadowW, shadowH)
-                )
-            },
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
         contentAlignment = Alignment.Center
     ) {
-        AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current)
-                .data(imageUrl?.takeIf { it.isNotBlank() })
-                .crossfade(true)
-                .diskCachePolicy(CachePolicy.ENABLED)
-                .memoryCachePolicy(CachePolicy.ENABLED)
-                .build(),
-            contentDescription = productName,
-            fallback = fallback3dPainter,
-            error = fallback3dPainter,
-            placeholder = fallback3dPainter,
-            onLoading = { isCoilLoading = !imageUrl.isNullOrBlank() },
-            onSuccess = { isCoilLoading = false },
-            onError = { isCoilLoading = false },
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = 3.dp)
-                .graphicsLayer {
-                    translationY = -1.5f
-                }
-        )
+        if (hasValidUrl) {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(imageUrl)
+                    .crossfade(true)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .memoryCachePolicy(CachePolicy.ENABLED)
+                    .build(),
+                contentDescription = productName,
+                onLoading = { isCoilLoading = true },
+                onSuccess = {
+                    isCoilLoading = false
+                    imageLoadFailed = false
+                },
+                onError = {
+                    isCoilLoading = false
+                    imageLoadFailed = true
+                },
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        if (!hasValidUrl || isCoilLoading) {
+            androidx.compose.material3.Icon(
+                imageVector = categoryIcon,
+                contentDescription = productName,
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.78f),
+                modifier = Modifier.size(24.dp)
+            )
+        }
 
         if (isCoilLoading || (isBackgroundFetching && imageUrl.isNullOrBlank())) {
             CircularProgressIndicator(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .size(16.dp)
+                    .size(14.dp)
                     .padding(1.dp),
-                strokeWidth = 1.8.dp,
+                strokeWidth = 1.6.dp,
                 color = MaterialTheme.colorScheme.primary
             )
         }

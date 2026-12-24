@@ -26,7 +26,6 @@ object AppImageLoader {
                     DiskCache.Builder()
                         .directory(appContext.cacheDir.resolve("image_cache"))
                         .maxSizeBytes(50L * 1024L * 1024L)
-                        .maxSizePercent(0.05)
                         .build()
                 }
                 .crossfade(true)

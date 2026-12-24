@@ -1,7 +1,9 @@
+// FIX: E-Mail & Worker gehärtet (Foreground-Services/Manifest/WifiLock Low-Latency, TLS-Zertifikats-/Hostname-Prüfung & getForegroundInfo in EmailFetchWorker, abbrechbares Sync-Overlay, sichere Share-Intents auf Dispatchers.IO und .tmp-Cleanup/AppLogger in AutoBackupWorker).
+// FIX: IMAP-Abruffenster auf 150-200 Mails erweitert, REWE-PDF-Erkennung für application/octet-stream ergänzt und klare Auth-Fehlermeldungen für Gmail/T-Online eingebaut.
 // FIX: Jetpack AppState für UI/Background-Entkopplung integriert
 // FIX: E-Mail-Inhalte für Logging maskiert (Play Console Compliance)
 // FIX: EmailFetchWorker als Foreground Service gegen Doze-Mode-Kills abgesichert
-// FIX: Jegliche IMAP-Suche entfernt und durch einen simplen Index-Abruf der letzten 20 Mails ersetzt, um Gmail-Timeouts zu verhindern.
+// FIX: IMAP Message-UIDs (UIDFETCH) anstelle von flüchtigen Postfachnummern verwendet, um Verwechslungen beim Löschen zu verhindern (RFC 9051).
 package com.example.myapplication
 
 import android.app.NotificationChannel
@@ -45,8 +47,9 @@ import java.net.SocketTimeoutException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.Properties
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLPeerUnverifiedException
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
@@ -64,10 +67,12 @@ data class EmailReceiptInfo(
     },
     val formattedDate: String = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMAN).format(Date(date)),
     var isAlreadyImported: Boolean = false,
-    var importedAtDate: String? = null
+    var importedAtDate: String? = null,
+    var extractedProducts: List<Product> = emptyList(),
+    var importFailed: Boolean = false,
+    var failureReason: String? = null
 )
 
-// FIX: Automatische Provider-Erkennung (Gmail, T-Online, GMX, WEB.DE, Outlook, iCloud, Yahoo, IONOS) mit IMAP-Server und Hinweisen
 object EmailProviderConfig {
     data class ProviderInfo(
         val domain: String,
@@ -77,8 +82,8 @@ object EmailProviderConfig {
     )
 
     private val providers = listOf(
-        ProviderInfo("gmail.com", "imap.gmail.com", 993, "16-stelliges Google-App-Passwort erforderlich"),
-        ProviderInfo("googlemail.com", "imap.gmail.com", 993, "16-stelliges Google-App-Passwort erforderlich"),
+        ProviderInfo("gmail.com", "imap.gmail.com", 993, "Google-App-Passwort (16-stellig) erforderlich"),
+        ProviderInfo("googlemail.com", "imap.gmail.com", 993, "Google-App-Passwort (16-stellig) erforderlich"),
         ProviderInfo("t-online.de", "secureimap.t-online.de", 993, "Passwort für E-Mail-Programme erforderlich"),
         ProviderInfo("gmx.de", "imap.gmx.net", 993, "IMAP in GMX-Einstellungen aktivieren"),
         ProviderInfo("gmx.net", "imap.gmx.net", 993, "IMAP in GMX-Einstellungen aktivieren"),
@@ -113,8 +118,56 @@ class EmailFetchWorker(
     workerParams: WorkerParameters
 ) : CoroutineWorker(appContext, workerParams) {
 
+    override suspend fun getForegroundInfo(): ForegroundInfo = createForegroundInfo()
+
+    private fun createForegroundInfo(): ForegroundInfo {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                NOTIFICATION_CHANNEL_ID,
+                "E-Mail Kassenbon-Abruf",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            val manager = appContext.getSystemService(NotificationManager::class.java)
+            manager?.createNotificationChannel(channel)
+        }
+
+        val notification = NotificationCompat.Builder(appContext, NOTIFICATION_CHANNEL_ID)
+            .setContentTitle("E-Mail-Abruf läuft")
+            .setContentText("Suche nach neuen Kassenbons im Postfach…")
+            .setSmallIcon(android.R.drawable.ic_dialog_email)
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ForegroundInfo(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+        } else {
+            ForegroundInfo(NOTIFICATION_ID, notification)
+        }
+    }
+
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
+            try {
+                setForeground(getForegroundInfo())
+            } catch (fgErr: IllegalStateException) {
+                AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.IMPORT, "EmailFetchWorker: Foreground-Promotion übersprungen (${fgErr.javaClass.simpleName})")
+                Log.w(TAG, "Foreground-Start für EmailFetchWorker nicht möglich: ${maskSensitiveData(fgErr.message)}", fgErr)
+            } catch (fgErr: SecurityException) {
+                AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.IMPORT, "EmailFetchWorker: Foreground-Berechtigung fehlt (${fgErr.javaClass.simpleName})")
+                Log.w(TAG, "SecurityException bei setForeground: ${maskSensitiveData(fgErr.message)}", fgErr)
+            } catch (fgErr: Exception) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && fgErr is android.app.ForegroundServiceStartNotAllowedException) {
+                    AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.IMPORT, "EmailFetchWorker: Foreground-Start im Hintergrund vom System verweigert")
+                } else {
+                    AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.IMPORT, "EmailFetchWorker: Foreground-Promotion fehlgeschlagen (${fgErr.javaClass.simpleName})")
+                }
+                Log.w(TAG, "Foreground-Start für EmailFetchWorker nicht möglich: ${maskSensitiveData(fgErr.message)}", fgErr)
+            }
             AppLogger.log("EmailFetchWorker gestartet")
             Log.d(TAG, "EmailFetchWorker gestartet")
 
@@ -136,7 +189,6 @@ class EmailFetchWorker(
                 return@withContext Result.failure(workDataOf("ERROR_MESSAGE" to errorMsg))
             }
 
-            // IMAP-Netzwerkabruf mit Try-Catch und Socket-Timeout / Netzwerkausfall Handling (Result.retry())
             val products = try {
                 fetchEmailReceiptsDirectly(
                     context = appContext,
@@ -145,7 +197,7 @@ class EmailFetchWorker(
                     pass = emailAppPassword
                 )
             } catch (e: SocketTimeoutException) {
-                AppLogger.log("Zeitüberschreitung (SocketTimeout) beim Lesen der E-Mails von Google. Die Verbindung war zu langsam.")
+                AppLogger.log("Zeitüberschreitung (SocketTimeout) beim Lesen der E-Mails von Google.")
                 Log.w(TAG, "SocketTimeoutException im EmailFetchWorker, plane Retry ein", e)
                 return@withContext Result.retry()
             } catch (e: java.io.IOException) {
@@ -188,17 +240,11 @@ class EmailFetchWorker(
         val KEY_EMAIL_APP_PASSWORD = stringPreferencesKey(PREF_EMAIL_APP_PASSWORD)
         val KEY_IMAP_SERVER = stringPreferencesKey(PREF_IMAP_SERVER)
 
-        /**
-         * Maskiert sensible Informationen aus den abgerufenen IMAP-E-Mails (wie Namen, Adressen,
-         * Passwörter, Zahlungsinformationen oder exakte Kassenbon-Inhalte), bevor Fehler geloggt werden.
-         * Dies gewährleistet die Einhaltung der Local-Only-Audit-Richtlinien der Play Console.
-         */
         @JvmStatic
         fun maskSensitiveData(input: String?): String {
             if (input.isNullOrBlank()) return ""
             var masked = input
 
-            // 1. E-Mail-Adressen maskieren (z. B. max.mustermann@web.de -> m***n@***.de)
             val emailRegex = Regex("""(?i)\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b""")
             masked = emailRegex.replace(masked) { matchResult ->
                 val email = matchResult.value
@@ -210,21 +256,18 @@ class EmailFetchWorker(
                 }
             }
 
-            // 2. Passwörter, Tokens & IMAP-Befehlszeilen schwärzen
             val imapLoginRegex = Regex("""(?i)(A\d+\s+LOGIN\s+)(?:"[^"]*"|[^\s]+)(\s+)(?:"[^"]*"|[^\s]+)""")
             masked = imapLoginRegex.replace(masked, "$1\"***\"$2\"***\"")
 
             val secretRegex = Regex("""(?i)\b(pass(?:word|wort)?|pwd|secret|token|auth|key)[=:\s]+([^\s,;]+)""")
             masked = secretRegex.replace(masked, "$1=***")
 
-            // 3. IBAN / Kreditkartennummern / Zahlungsdaten schwärzen
             val ibanRegex = Regex("""\b[A-Z]{2}\d{2}[\s\-]?\d{4}[\s\-]?\d{4}[\s\-]?\d{4}[\s\-]?\d{2,6}\b""")
             masked = ibanRegex.replace(masked, "[IBAN_MASKIERT]")
 
             val creditCardRegex = Regex("""\b(?:\d{4}[\s\-]?){3}\d{4}\b""")
             masked = creditCardRegex.replace(masked, "[KARTE_MASKIERT]")
 
-            // 4. Adressen, Straßen, Kundennamen & Anschrift schwärzen
             val addressRegex = Regex("""(?i)\b(stra(?:ß|ss)e|str\.|weg|gasse|platz|allee)\s+\d+[a-zA-Z]?\b""")
             masked = addressRegex.replace(masked, "[ADRESSE_MASKIERT]")
 
@@ -234,7 +277,6 @@ class EmailFetchWorker(
             val customerRegex = Regex("""(?i)\b(herrn?|frau|kunde|anschrift|inhaber|empf[aä]nger)[:\s]+([A-Za-zÄÖÜäöüß.\s\-]{3,30})\b""")
             masked = customerRegex.replace(masked, "$1: [NAME_MASKIERT]")
 
-            // 5. Kassenbon-Rohdaten / OCR-Auszüge schwärzen
             val rawTextSnippetRegex = Regex("""(?i)(Extrahierter Rohtext.*?:\s*)(.*)""")
             masked = rawTextSnippetRegex.replace(masked, "$1[BON_INHALT_MASKIERT]")
 
@@ -333,9 +375,26 @@ class EmailFetchWorker(
                 System.arraycopy(encryptedBytes, 0, combined, iv.size, encryptedBytes.size)
                 Base64.encodeToString(combined, Base64.NO_WRAP)
             } catch (e: Exception) {
-                // FIX: Unverschlüsselten Base64-Fallback im catch-Block entfernt, Fehler loggen und Exception werfen
                 Log.e(TAG, "Verschlüsselungsfehler: ${e.message}", e)
                 throw IllegalStateException("Verschlüsselung fehlgeschlagen", e)
+            }
+        }
+
+        private fun tryDecodeLegacyBase64(cipherText: String): String? {
+            if (cipherText.any { it.isWhitespace() }) return null
+            // Ein 16-stelliges Google-App-Passwort (nur Kleinbuchstaben) darf niemals als Legacy-Base64 fehlinterpretiert werden
+            if (cipherText.length == 16 && cipherText.all { it in 'a'..'z' }) return null
+            return try {
+                val rawBytes = Base64.decode(cipherText, Base64.DEFAULT)
+                if (rawBytes.isEmpty()) return null
+                val decoder = Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                val decoded = decoder.decode(java.nio.ByteBuffer.wrap(rawBytes)).toString()
+                if (decoded.isNotEmpty() && decoded.none { it.isISOControl() }) decoded else null
+            } catch (e: Exception) {
+                Log.d(TAG, "Legacy-Base64-Dekodierung übersprungen: ${e.message}")
+                null
             }
         }
 
@@ -343,13 +402,10 @@ class EmailFetchWorker(
             if (cipherText.isBlank()) return Pair(cipherText, false)
             return try {
                 val combined = Base64.decode(cipherText, Base64.DEFAULT)
-                if (combined.size < 12) {
-                    try {
-                        val decoded = String(Base64.decode(cipherText, Base64.DEFAULT), Charsets.UTF_8)
-                        Pair(decoded, true)
-                    } catch (_: Exception) {
-                        Pair(cipherText, true)
-                    }
+                // AES-GCM benötigt mindestens 12 Byte IV + 16 Byte Auth-Tag (= 28 Byte)
+                if (combined.size < 28) {
+                    val legacy = tryDecodeLegacyBase64(cipherText)
+                    Pair(legacy ?: cipherText, true)
                 } else {
                     val iv = ByteArray(12)
                     System.arraycopy(combined, 0, iv, 0, 12)
@@ -363,12 +419,8 @@ class EmailFetchWorker(
                     Pair(String(decryptedBytes, Charsets.UTF_8), false)
                 }
             } catch (e: Exception) {
-                try {
-                    val decoded = String(Base64.decode(cipherText, Base64.DEFAULT), Charsets.UTF_8)
-                    Pair(decoded, true)
-                } catch (_: Exception) {
-                    Pair(cipherText, true)
-                }
+                val legacy = tryDecodeLegacyBase64(cipherText)
+                Pair(legacy ?: cipherText, true)
             }
         }
 
@@ -383,7 +435,6 @@ class EmailFetchWorker(
             val cleanUser = user.trim()
             val cleanPass = pass.trim()
 
-            // FIX: Sichere Verschlüsselung von E-Mail und Passwort über AndroidKeyStore
             val encryptedUser = encryptData(cleanUser)
             val encryptedPass = encryptData(cleanPass)
 
@@ -424,7 +475,8 @@ class EmailFetchWorker(
 
             val dataStorePrefs = try {
                 context.settingsDataStore.data.first()
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w(TAG, "DataStore konnte nicht gelesen werden: ${maskSensitiveData(e.message)}", e)
                 null
             }
 
@@ -442,7 +494,6 @@ class EmailFetchWorker(
                 ?: settingsPrefs.getString(PREF_EMAIL_APP_PASSWORD, null)?.trim()?.takeIf { it.isNotBlank() }
                 ?: emailPrefs.getString(KEY_IMAP_PASSWORD, null)
 
-            // FIX: Verhindern, dass decryptData doppelt aufgerufen wird, wenn rawPass bereits über getSavedPassword(emailPrefs) verarbeitet wurde
             val (finalPass, passNeedsMigration) = if (!rawPass.isNullOrBlank()) {
                 if (pass == null && dataStorePrefs?.get(KEY_EMAIL_APP_PASSWORD) == null && settingsPrefs.getString(PREF_EMAIL_APP_PASSWORD, null) == null) {
                     val (dec, needMig) = decryptData(rawPass)
@@ -452,15 +503,15 @@ class EmailFetchWorker(
                 }
             } else Pair("", false)
 
-            if ((userNeedsMigration || passNeedsMigration) && finalUser.isNotBlank() && finalPass.isNotBlank()) {
-                saveEmailCredentials(context, host ?: "imap.gmail.com", 993, finalUser, finalPass)
-            }
-
             val finalHost = host?.trim()?.takeIf { it.isNotBlank() }
                 ?: dataStorePrefs?.get(KEY_IMAP_SERVER)?.trim()?.takeIf { it.isNotBlank() }
                 ?: settingsPrefs.getString(PREF_IMAP_SERVER, null)?.trim()?.takeIf { it.isNotBlank() }
                 ?: emailPrefs.getString(KEY_IMAP_HOST, null)?.trim()?.takeIf { it.isNotBlank() }
                 ?: "imap.gmail.com"
+
+            if ((userNeedsMigration || passNeedsMigration) && finalUser.isNotBlank() && finalPass.isNotBlank()) {
+                saveEmailCredentials(context, finalHost, 993, finalUser, finalPass)
+            }
 
             return if (finalUser.isNotBlank() && finalPass.isNotBlank() && finalHost.isNotBlank()) {
                 Triple(finalHost, finalUser, finalPass)
@@ -469,56 +520,148 @@ class EmailFetchWorker(
             }
         }
 
+        private const val SEARCH_WINDOW_DAYS = 60
+        private const val FALLBACK_SCAN_MESSAGES = 150
+        private const val MAX_SCAN_MESSAGES = 200
+        private const val HEADER_FETCH_BATCH_SIZE = 40
+
         private fun sendImapCommand(writer: PrintWriter, cmd: String) {
             writer.print(cmd + "\r\n")
             writer.flush()
         }
 
+        internal fun buildAuthFailureMessage(host: String, user: String, loginResponse: String?): String {
+            val cleanHost = host.trim()
+            val cleanUser = user.trim()
+            val isGmail = cleanHost.contains("gmail", ignoreCase = true) ||
+                cleanHost.contains("googlemail", ignoreCase = true) ||
+                cleanUser.contains("@gmail.", ignoreCase = true) ||
+                cleanUser.contains("@googlemail.", ignoreCase = true)
+            val isTOnline = cleanHost.contains("t-online", ignoreCase = true) ||
+                cleanUser.contains("@t-online.", ignoreCase = true)
+            val isAuthFail = loginResponse?.contains("AUTHENTICATIONFAILED", ignoreCase = true) == true ||
+                loginResponse?.contains("Invalid credentials", ignoreCase = true) == true ||
+                loginResponse?.contains("LOGIN failed", ignoreCase = true) == true ||
+                loginResponse?.contains("authentication failed", ignoreCase = true) == true ||
+                loginResponse?.contains("NO", ignoreCase = true) == true
+
+            return when {
+                isGmail && isAuthFail ->
+                    "Gmail-Anmeldung fehlgeschlagen: Google-App-Passwort (16-stellig) erforderlich (kein normales Google-Passwort). Bitte 2-Faktor-Authentifizierung und IMAP im Google-Konto prüfen."
+                isTOnline && isAuthFail ->
+                    "T-Online-Anmeldung fehlgeschlagen: Passwort für E-Mail-Programme erforderlich (im Telekom E-Mail-Center unter Einstellungen → Passwörter einrichten)."
+                else ->
+                    "E-Mail-Login fehlgeschlagen. Bitte Zugangsdaten prüfen."
+            }
+        }
+
+        internal fun formatImapSequenceSet(ids: List<Int>): String {
+            if (ids.isEmpty()) return ""
+            val sorted = ids.distinct().sorted()
+            val ranges = mutableListOf<String>()
+            var rangeStart = sorted.first()
+            var rangeEnd = rangeStart
+            for (i in 1 until sorted.size) {
+                val curr = sorted[i]
+                if (curr == rangeEnd + 1) {
+                    rangeEnd = curr
+                } else {
+                    ranges.add(if (rangeStart == rangeEnd) "$rangeStart" else "$rangeStart:$rangeEnd")
+                    rangeStart = curr
+                    rangeEnd = curr
+                }
+            }
+            ranges.add(if (rangeStart == rangeEnd) "$rangeStart" else "$rangeStart:$rangeEnd")
+            return ranges.joinToString(",")
+        }
+
+        internal fun extractAttachmentFilenames(text: String): List<String> {
+            val names = mutableListOf<String>()
+            // IMAP BODYSTRUCTURE: ("FILENAME" "REWE-ebon.pdf") oder ("NAME" "REWE-ebon.pdf")
+            val bodyStructRegex = Regex("""(?i)"(?:FILENAME|NAME)\*?"\s+"([^"]+)"""")
+            bodyStructRegex.findAll(text).forEach { match ->
+                val rawName = decodeMimeEncodedWords(match.groupValues[1].trim())
+                if (rawName.isNotBlank()) names.add(rawName)
+            }
+            // MIME-Header: filename="REWE-ebon.pdf", name="REWE-ebon.pdf", filename*=UTF-8''REWE-ebon.pdf
+            val unfolded = unfoldHeaders(text)
+            val mimeHeaderRegex = Regex("""(?i)(?:filename|name)\*?\s*=\s*(?:[^'"\s;]*''\s*)?["']?([^"';\r\n]+)["']?""")
+            mimeHeaderRegex.findAll(unfolded).forEach { match ->
+                var rawName = match.groupValues[1].trim()
+                if (rawName.contains("%")) {
+                    try {
+                        rawName = java.net.URLDecoder.decode(rawName, "UTF-8")
+                    } catch (e: Exception) {
+                        Log.d(TAG, "URL-Dekodierung für Dateiname fehlgeschlagen: ${e.message}")
+                    }
+                }
+                rawName = decodeMimeEncodedWords(rawName)
+                if (rawName.isNotBlank()) names.add(rawName)
+            }
+            return names.distinct()
+        }
+
+        internal fun hasPdfAttachmentHint(text: String): Boolean {
+            if (text.contains("application/pdf", ignoreCase = true)) return true
+            if (Regex("""(?i)"APPLICATION"\s+"PDF"""").containsMatchIn(text)) return true
+            val filenames = extractAttachmentFilenames(text)
+            if (filenames.any { it.endsWith(".pdf", ignoreCase = true) }) return true
+            if (text.contains(".pdf", ignoreCase = true)) return true
+            return false
+        }
+
         private fun connectImap(host: String, port: Int, user: String, pass: String): Triple<Socket, BufferedReader, PrintWriter> {
             val cleanHost = host.trim()
             val cleanUser = user.trim()
-            val isGmailHost = cleanHost.contains("gmail", ignoreCase = true) || cleanHost.contains("googlemail", ignoreCase = true)
-            // FIX: Leerzeichen und Zeilenumbrüche bei Gmail App-Passwörtern automatisch entfernen
-            val cleanPass = if (isGmailHost) {
+            val isGmail = cleanHost.contains("gmail", ignoreCase = true) ||
+                cleanHost.contains("googlemail", ignoreCase = true) ||
+                cleanUser.contains("@gmail.", ignoreCase = true) ||
+                cleanUser.contains("@googlemail.", ignoreCase = true)
+            val cleanPass = if (isGmail) {
                 pass.filter { !it.isWhitespace() }
             } else {
                 pass.trim()
             }
 
-            val props = Properties()
-            props.put("mail.store.protocol", "imaps")
-            props.put("mail.imaps.ssl.enable", "true")
-            props.put("mail.imaps.port", port.toString())
-            props.put("mail.imaps.connectiontimeout", "30000")
-            props.put("mail.imaps.timeout", "60000")
-            props.put("mail.imaps.writetimeout", "30000")
-            props.put("mail.imaps.ssl.protocols", "TLSv1.2 TLSv1.3")
-            props.put("mail.imaps.ssl.socketFactory.port", port.toString())
-            props.put("mail.imaps.ssl.trust", "*")
-
-            for ((k, v) in props) {
-                System.setProperty(k.toString(), v.toString())
-            }
-
             AppLogger.log("IMAPS-Login gestartet für ${maskSensitiveData(cleanUser)} auf $cleanHost:$port...")
             val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
             val rawSocket = Socket()
-            rawSocket.connect(InetSocketAddress(cleanHost, port), 30000)
-            rawSocket.soTimeout = 60000
-            val socket = factory.createSocket(rawSocket, cleanHost, port, true) as SSLSocket
-            socket.soTimeout = 60000
-            socket.startHandshake()
-            AppLogger.log("IMAPS-Verbindung aufgebaut (SSL/TLS Handshake erfolgreich)")
+            var socket: SSLSocket? = null
+            try {
+                rawSocket.connect(InetSocketAddress(cleanHost, port), 30000)
+                rawSocket.soTimeout = 60000
+                val sslSocket = factory.createSocket(rawSocket, cleanHost, port, true) as SSLSocket
+                socket = sslSocket
+                sslSocket.soTimeout = 60000
+                val allowedProtocols = arrayOf("TLSv1.3", "TLSv1.2")
+                    .filter { it in sslSocket.supportedProtocols }
+                    .toTypedArray()
+                if (allowedProtocols.isNotEmpty()) {
+                    sslSocket.enabledProtocols = allowedProtocols
+                }
+                val sslParams = sslSocket.sslParameters
+                sslParams.endpointIdentificationAlgorithm = "HTTPS"
+                sslSocket.sslParameters = sslParams
+                sslSocket.startHandshake()
+                if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(cleanHost, sslSocket.session)) {
+                    throw SSLPeerUnverifiedException("Hostname-Verifizierung fehlgeschlagen für $cleanHost")
+                }
+            } catch (e: Exception) {
+                try { socket?.close() } catch (closeErr: Exception) { AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.IMPORT, "SSLSocket close Fehler (${closeErr.javaClass.simpleName})") }
+                try { rawSocket.close() } catch (closeErr: Exception) { AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.IMPORT, "Socket close Fehler (${closeErr.javaClass.simpleName})") }
+                throw e
+            }
+            val verifiedSocket = socket
+            AppLogger.log("IMAPS-Verbindung aufgebaut (SSL/TLS Handshake & Hostname-Prüfung erfolgreich)")
 
-            val reader = BufferedReader(InputStreamReader(socket.inputStream, "UTF-8"))
-            val writer = PrintWriter(OutputStreamWriter(socket.outputStream, "UTF-8"), true)
+            val reader = BufferedReader(InputStreamReader(verifiedSocket.inputStream, "UTF-8"))
+            val writer = PrintWriter(OutputStreamWriter(verifiedSocket.outputStream, "UTF-8"), true)
 
             val banner = reader.readLine()
             Log.d(TAG, "IMAP Server Banner: $banner")
 
             val escapedUser = cleanUser.replace("\\", "\\\\").replace("\"", "\\\"")
             val escapedPass = cleanPass.replace("\\", "\\\\").replace("\"", "\\\"")
-            // FIX: RFC-konformes Quoting für IMAP LOGIN Befehl
             sendImapCommand(writer, "A01 LOGIN \"$escapedUser\" \"$escapedPass\"")
             var loginResponse = reader.readLine()
             Log.d(TAG, "IMAP Login Response: ${maskSensitiveData(loginResponse)}")
@@ -530,44 +673,15 @@ class EmailFetchWorker(
                 val failMsg = maskSensitiveData("IMAP Login fehlgeschlagen: $loginResponse")
                 AppLogger.log(failMsg)
                 Log.w(TAG, failMsg)
-                val isAuthFail = loginResponse?.contains("AUTHENTICATIONFAILED", ignoreCase = true) == true || loginResponse?.contains("NO", ignoreCase = true) == true
-                // FIX: Detaillierte Gmail-App-Passwort Fehlermeldung bei AUTHENTICATIONFAILED
-                if (isGmailHost && isAuthFail) {
-                    throw IllegalStateException("Gmail-Anmeldung fehlgeschlagen (AUTHENTICATIONFAILED). Bitte prüfen Sie:\n1. Verwenden Sie ein 16-stelliges Google-App-Passwort (ohne Leerzeichen, kein normales Google-Konto-Passwort)?\n2. Ist die 2-Faktor-Authentifizierung in Ihrem Google-Konto aktiv?\n3. Ist IMAP in den Gmail-Kontoeinstellungen aktiviert?")
-                } else {
-                    throw IllegalStateException("E-Mail-Login fehlgeschlagen. Bitte Zugangsdaten prüfen.")
-                }
+                try { reader.close() } catch (closeErr: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Readers: ${closeErr.message}") }
+                try { writer.close() } catch (closeErr: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Writers: ${closeErr.message}") }
+                try { verifiedSocket.close() } catch (closeErr: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Sockets: ${closeErr.message}") }
+                throw IllegalStateException(buildAuthFailureMessage(cleanHost, cleanUser, loginResponse))
             }
             AppLogger.log("Login erfolgreich.")
-            return Triple(socket, reader, writer)
+            return Triple(verifiedSocket, reader, writer)
         }
 
-        private fun executeImapSearch(tag: String, query: String, writer: PrintWriter, reader: BufferedReader): List<String> {
-            val ids = mutableListOf<String>()
-            try {
-                sendImapCommand(writer, "$tag SEARCH $query")
-                var line = reader.readLine()
-                while (line != null && !line.startsWith("$tag ")) {
-                    if (line.startsWith("* SEARCH", ignoreCase = true)) {
-                        val tokens = line.substring(8).trim().split(Regex("""\s+"""))
-                        for (token in tokens) {
-                            if (token.isNotBlank() && token.all { it.isDigit() }) {
-                                ids.add(token)
-                            }
-                        }
-                    }
-                    line = reader.readLine()
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "IMAP Search fehlgeschlagen für $query: ${e.message}")
-            }
-            return ids
-        }
-
-        /**
-         * Durchsucht den Posteingang nach Kassenbons von REWE oder Netto
-         * und liefert die Header-Informationen als List<EmailReceiptInfo> zurück, ohne die PDFs vorab herunterzuladen.
-         */
         suspend fun discoverEmailReceipts(
             context: Context,
             host: String? = null,
@@ -589,15 +703,15 @@ class EmailFetchWorker(
             var socket: Socket? = null
             var reader: BufferedReader? = null
             var writer: PrintWriter? = null
+            var succeeded = false
 
             try {
-                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("E-Mail-Abruf läuft", "Verbinde mit Postfach...", 0.15f)
+                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("E-Mail-Abruf läuft", "Verbinde mit Postfach...", 0.10f)
                 val (s, r, w) = connectImap(finalHost, port, finalUser, finalPass)
                 socket = s
                 reader = r
                 writer = w
 
-                // IMAP READ_ONLY Modus: folder.open(Folder.READ_ONLY) verhindert serverseitige Locks bei Gmail
                 val folder = ImapFolder("INBOX", w, r)
                 folder.open(Folder.READ_ONLY)
                 val totalMessages = folder.messageCount
@@ -606,99 +720,218 @@ class EmailFetchWorker(
                 if (totalMessages == 0) {
                     AppLogger.log("Posteingang ist leer (0 Nachrichten).")
                     sendImapCommand(w, "A99 LOGOUT")
+                    succeeded = true
                     return@withContext emptyList()
                 }
 
-                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Lade E-Mail-Header (letzte 30 Mails)...", "", 0.45f)
-                // FIX: Schneller, direkter Index-Abruf der letzten 25–30 Mails aus dem INBOX-Ordner per ENVELOPE (ohne langsame Server-SEARCH-Befehle)
-                val startIdx = maxOf(1, totalMessages - 30 + 1)
-                val candidateIds = (startIdx..totalMessages).map { it.toString() }
-
-                AppLogger.log("Prüfe die letzten ${candidateIds.size} E-Mails direkt per Index-Abruf auf Kassenbons...")
-
-                // WICHTIG: FetchProfile vorab initialisieren (lädt nur ENVELOPE / Kopfdaten)
-                val fp = FetchProfile().apply { add(FetchProfile.Item.ENVELOPE) }
-                folder.fetch(candidateIds, fp)
-
-                for ((index, id) in candidateIds.withIndex()) {
-                    try {
-                        com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Prüfe Kassenbon-Anhänge (${index + 1}/${candidateIds.size})...", "", 0.75f)
-                        val envTag = "E${index + 1}"
-                        val envCmd = fp.toImap()
-                        sendImapCommand(w, "$envTag FETCH $id ($envCmd)")
-
-                        val headerContent = StringBuilder()
-                        var hLine = r.readLine()
-                        while (hLine != null && !hLine.startsWith("$envTag ")) {
-                            headerContent.append(hLine).append("\n")
-                            hLine = r.readLine()
+                // Schnelles SINCE-Datumsfenster (60 Tage, inkl. gelesener & ungelesener Mails) mit sicherem Fallback auf die letzten 150-200 Mails
+                val sinceCal = java.util.Calendar.getInstance().apply {
+                    add(java.util.Calendar.DAY_OF_YEAR, -SEARCH_WINDOW_DAYS)
+                }
+                val sinceDateStr = SimpleDateFormat("dd-MMM-yyyy", Locale.US).format(sinceCal.time)
+                val sinceIds = mutableListOf<Int>()
+                try {
+                    sendImapCommand(w, "A03 SEARCH SINCE $sinceDateStr")
+                    var sLine = r.readLine()
+                    while (sLine != null && !sLine.startsWith("A03 ")) {
+                        if (sLine.startsWith("* SEARCH", ignoreCase = true)) {
+                            sLine.substringAfter("SEARCH", "")
+                                .trim()
+                                .split(Regex("""\s+"""))
+                                .mapNotNull { it.toIntOrNull() }
+                                .filter { it in 1..totalMessages }
+                                .forEach { sinceIds.add(it) }
                         }
+                        sLine = r.readLine()
+                    }
+                    if (sLine?.startsWith("A03 OK") != true) {
+                        sinceIds.clear()
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "IMAP SEARCH SINCE fehlgeschlagen, nutze Fallback: ${maskSensitiveData(e.message)}", e)
+                    sinceIds.clear()
+                }
 
-                        val headerText = headerContent.toString()
-                        val mailSender = extractSender(headerText) ?: ""
-                        val mailSubject = extractSubject(headerText) ?: "Kassenbon"
-                        val mailDate = parseEmailDate(headerText) ?: System.currentTimeMillis()
+                val fallbackStart = maxOf(1, totalMessages - FALLBACK_SCAN_MESSAGES + 1)
+                val fallbackIds = (fallbackStart..totalMessages).toList()
+                val candidateSeqNumbers = if (sinceIds.isNotEmpty()) {
+                    (sinceIds + fallbackIds).distinct().sorted().takeLast(MAX_SCAN_MESSAGES)
+                } else {
+                    fallbackIds
+                }
 
-                        // Ausschluss von bekannten Nicht-Supermarkt-Absendern
-                        val isExcluded = mailSender.contains("telekom", ignoreCase = true) ||
-                            mailSender.contains("travel", ignoreCase = true) ||
-                            mailSender.contains("paypal", ignoreCase = true) ||
-                            mailSender.contains("vodafone", ignoreCase = true) ||
-                            mailSender.contains("o2", ignoreCase = true) ||
-                            mailSender.contains("google", ignoreCase = true) ||
-                            mailSender.contains("apple", ignoreCase = true) ||
-                            mailSender.contains("microsoft", ignoreCase = true)
+                val totalCount = candidateSeqNumbers.size
+                com.example.myapplication.data.BackgroundTaskMonitor.updateTask(
+                    "Lade E-Mail-Header (letzte $totalCount Mails)...",
+                    "",
+                    0.25f
+                )
+                AppLogger.log(
+                    "Prüfe $totalCount E-Mails (60-Tage-Fenster: ${sinceIds.size}, Fallback: ${fallbackIds.size}, Limit: $MAX_SCAN_MESSAGES) auf Kassenbons..."
+                )
 
-                        if (isExcluded) {
-                            continue
+                val fp = FetchProfile().apply {
+                    add(FetchProfile.Item.ENVELOPE)
+                    add(FetchProfile.Item.BODY_STRUCTURE)
+                }
+                val envCmd = fp.toImap()
+                val fetchLineRegex = Regex("""^\*\s+(\d+)\s+FETCH\s+\(""", RegexOption.IGNORE_CASE)
+                val uidRegex = Regex("""\bUID\s+(\d+)""", RegexOption.IGNORE_CASE)
+
+                val chunks = candidateSeqNumbers.chunked(HEADER_FETCH_BATCH_SIZE)
+                var processedCount = 0
+
+                for ((chunkIdx, chunk) in chunks.withIndex()) {
+                    val seqSet = formatImapSequenceSet(chunk)
+                    if (seqSet.isBlank()) continue
+
+                    val batchTag = "E${chunkIdx + 1}"
+                    sendImapCommand(w, "$batchTag FETCH $seqSet ($envCmd)")
+
+                    val blocks = mutableListOf<Pair<String, String>>()
+                    var currentSeq: String? = null
+                    val currentBlock = StringBuilder()
+
+                    var hLine = r.readLine()
+                    while (hLine != null && !hLine.startsWith("$batchTag ")) {
+                        val match = fetchLineRegex.find(hLine)
+                        if (match != null) {
+                            if (currentSeq != null) {
+                                blocks.add(currentSeq to currentBlock.toString())
+                                currentBlock.clear()
+                            }
+                            currentSeq = match.groupValues[1]
                         }
-
-                        // LOKALE Filterung: Absender & Betreff unabhängig vom Gelesen/Ungelesen-Status
-                        val isTargetMarket = mailSender.contains("penny", ignoreCase = true) ||
-                            mailSender.contains("rewe", ignoreCase = true) ||
-                            mailSender.contains("metro", ignoreCase = true) ||
-                            mailSender.contains("netto", ignoreCase = true) ||
-                            mailSender.contains("kundenkonto", ignoreCase = true) ||
-                            mailSender.contains("rewe.de", ignoreCase = true) ||
-                            mailSender.contains("netto-online.de", ignoreCase = true) ||
-                            mailSender.contains("penny.de", ignoreCase = true) ||
-                            mailSubject.contains("penny", ignoreCase = true) ||
-                            mailSubject.contains("rewe", ignoreCase = true) ||
-                            mailSubject.contains("metro", ignoreCase = true) ||
-                            mailSubject.contains("netto", ignoreCase = true) ||
-                            mailSubject.contains("marken-discount", ignoreCase = true) ||
-                            mailSubject.contains("ebon", ignoreCase = true) ||
-                            mailSubject.contains("kassenbon", ignoreCase = true)
-
-                        if (!isTargetMarket) {
-                            continue
+                        if (currentSeq != null) {
+                            currentBlock.append(hLine).append("\n")
                         }
+                        hLine = r.readLine()
+                    }
+                    if (currentSeq != null && currentBlock.isNotEmpty()) {
+                        blocks.add(currentSeq to currentBlock.toString())
+                    }
 
-                        // FIX: Filterung von Werbe- und Newslettermails (z.B. "Türchen geöffnet") ohne PDF-Anhang oder echten Beleg-Betreff
-                        val lowerSubject = mailSubject.lowercase()
-                        val hasReceiptTerm = listOf("ebon", "e-bon", "kassenbon", "beleg", "rechnung", "einkauf", "quittung").any { lowerSubject.contains(it) }
-                        val isNewsletterOrPromo = listOf("türchen", "adventskalender", "newsletter", "prospekt", "angebote").any { lowerSubject.contains(it) }
-                        val hasPdfHint = headerText.contains("application/pdf", ignoreCase = true) || headerText.contains(".pdf", ignoreCase = true)
-
-                        val isTrueReceipt = hasPdfHint || (hasReceiptTerm && !isNewsletterOrPromo)
-                        if (!isTrueReceipt) {
-                            continue
+                    // Fallback ohne BODYSTRUCTURE, falls ein Server den kombinierten Batch ablehnt
+                    if (blocks.isEmpty() && hLine?.startsWith("$batchTag OK") != true) {
+                        val fallbackTag = "EF${chunkIdx + 1}"
+                        val fallbackCmd = FetchProfile.toImap(FetchProfile.Item.ENVELOPE)
+                        sendImapCommand(w, "$fallbackTag FETCH $seqSet ($fallbackCmd)")
+                        var fbSeq: String? = null
+                        val fbBlock = StringBuilder()
+                        var fbLine = r.readLine()
+                        while (fbLine != null && !fbLine.startsWith("$fallbackTag ")) {
+                            val match = fetchLineRegex.find(fbLine)
+                            if (match != null) {
+                                if (fbSeq != null) {
+                                    blocks.add(fbSeq to fbBlock.toString())
+                                    fbBlock.clear()
+                                }
+                                fbSeq = match.groupValues[1]
+                            }
+                            if (fbSeq != null) {
+                                fbBlock.append(fbLine).append("\n")
+                            }
+                            fbLine = r.readLine()
                         }
+                        if (fbSeq != null && fbBlock.isNotEmpty()) {
+                            blocks.add(fbSeq to fbBlock.toString())
+                        }
+                    }
 
-                        val info = EmailReceiptInfo(
-                            id = id,
-                            subject = mailSubject,
-                            sender = mailSender,
-                            date = mailDate
-                        )
-                        results.add(info)
-                        AppLogger.log("Gefundener Bon: [${info.supermarket}] $mailSubject ($id) von ${maskSensitiveData(mailSender)}")
-                    } catch (itemErr: Exception) {
-                        Log.w(TAG, "Fehler beim Lesen der Header für ID $id: ${maskSensitiveData(itemErr.message)}")
+                    for ((seqId, headerText) in blocks) {
+                        processedCount++
+                        try {
+                            val progressPercent = 0.25f + (processedCount.toFloat() / totalCount.toFloat()).coerceAtMost(1f) * 0.65f
+                            com.example.myapplication.data.BackgroundTaskMonitor.updateTask(
+                                "Prüfe E-Mail $processedCount von $totalCount...",
+                                "Analysiere Postfach...",
+                                progressPercent
+                            )
+
+                            val mailSender = extractSender(headerText) ?: ""
+                            val mailSubject = extractSubject(headerText) ?: "Kassenbon"
+                            val mailDate = parseEmailDate(headerText) ?: System.currentTimeMillis()
+                            val attachmentNames = extractAttachmentFilenames(headerText)
+                            val hasPdfHint = hasPdfAttachmentHint(headerText)
+
+                            val lowerSubject = mailSubject.lowercase()
+                            val hasReceiptTerm = listOf("ebon", "e-bon", "kassenbon", "beleg", "rechnung", "einkauf", "quittung").any { lowerSubject.contains(it) }
+                            val isNewsletterOrPromo = listOf("türchen", "adventskalender", "newsletter", "prospekt", "angebote").any { lowerSubject.contains(it) }
+
+                            val hasMarketAttachment = attachmentNames.any { name ->
+                                name.contains("rewe", ignoreCase = true) ||
+                                    name.contains("netto", ignoreCase = true) ||
+                                    name.contains("penny", ignoreCase = true) ||
+                                    name.contains("metro", ignoreCase = true) ||
+                                    name.contains("ebon", ignoreCase = true) ||
+                                    name.contains("kassenbon", ignoreCase = true)
+                            }
+
+                            val hasExplicitMarketSubject = mailSubject.contains("penny", ignoreCase = true) ||
+                                mailSubject.contains("rewe", ignoreCase = true) ||
+                                mailSubject.contains("metro", ignoreCase = true) ||
+                                mailSubject.contains("netto", ignoreCase = true) ||
+                                mailSubject.contains("marken-discount", ignoreCase = true) ||
+                                mailSubject.contains("ebon", ignoreCase = true) ||
+                                mailSubject.contains("kassenbon", ignoreCase = true)
+
+                            val isExcluded = mailSender.contains("telekom", ignoreCase = true) ||
+                                mailSender.contains("travel", ignoreCase = true) ||
+                                mailSender.contains("paypal", ignoreCase = true) ||
+                                mailSender.contains("vodafone", ignoreCase = true) ||
+                                mailSender.contains("o2", ignoreCase = true) ||
+                                mailSender.contains("google", ignoreCase = true) ||
+                                mailSender.contains("apple", ignoreCase = true) ||
+                                mailSender.contains("microsoft", ignoreCase = true)
+
+                            // Weitergeleitete Mails (z.B. über eigenes Postfach) nicht fälschlich ausschließen, wenn Markt-Bon eindeutig erkennbar ist
+                            if (isExcluded && !(hasMarketAttachment || (hasExplicitMarketSubject && (hasPdfHint || hasReceiptTerm)))) continue
+
+                            val isTargetMarket = mailSender.contains("penny", ignoreCase = true) ||
+                                mailSender.contains("rewe", ignoreCase = true) ||
+                                mailSender.contains("metro", ignoreCase = true) ||
+                                mailSender.contains("netto", ignoreCase = true) ||
+                                mailSender.contains("kundenkonto", ignoreCase = true) ||
+                                mailSender.contains("rewe.de", ignoreCase = true) ||
+                                mailSender.contains("netto-online.de", ignoreCase = true) ||
+                                mailSender.contains("penny.de", ignoreCase = true) ||
+                                hasExplicitMarketSubject ||
+                                hasMarketAttachment
+
+                            if (!isTargetMarket) continue
+
+                            val isTrueReceipt = !isNewsletterOrPromo && (hasPdfHint || hasReceiptTerm)
+                            if (!isTrueReceipt) continue
+
+                            val blockLines = headerText.lines()
+                            val envelopeUid = uidRegex.find(blockLines.firstOrNull().orEmpty())?.groupValues?.get(1)
+                                ?: uidRegex.find(blockLines.lastOrNull { it.isNotBlank() }.orEmpty())?.groupValues?.get(1)
+                                ?: uidRegex.find(headerText)?.groupValues?.get(1)
+                            val stableUid = envelopeUid ?: seqId
+
+                            val detectedSupermarket = when {
+                                mailSender.contains("penny", ignoreCase = true) || mailSubject.contains("penny", ignoreCase = true) || attachmentNames.any { it.contains("penny", ignoreCase = true) } -> "PENNY"
+                                mailSender.contains("rewe", ignoreCase = true) || mailSubject.contains("rewe", ignoreCase = true) || attachmentNames.any { it.contains("rewe", ignoreCase = true) } -> "REWE"
+                                mailSender.contains("metro", ignoreCase = true) || mailSubject.contains("metro", ignoreCase = true) || attachmentNames.any { it.contains("metro", ignoreCase = true) } -> "METRO"
+                                mailSender.contains("netto", ignoreCase = true) || mailSubject.contains("netto", ignoreCase = true) || mailSubject.contains("marken-discount", ignoreCase = true) || attachmentNames.any { it.contains("netto", ignoreCase = true) } -> "Netto"
+                                else -> "Kassenbon"
+                            }
+
+                            val info = EmailReceiptInfo(
+                                id = stableUid,
+                                subject = mailSubject,
+                                sender = mailSender,
+                                date = mailDate,
+                                supermarket = detectedSupermarket
+                            )
+                            results.add(info)
+                            AppLogger.log("Gefundener Bon: [${info.supermarket}] $mailSubject (UID: $stableUid) von ${maskSensitiveData(mailSender)}")
+                        } catch (itemErr: Exception) {
+                            Log.w(TAG, "Fehler beim Lesen der Header für ID $seqId: ${maskSensitiveData(itemErr.message)}")
+                        }
                     }
                 }
 
-                // Neueste Bons zuerst anzeigen
                 results.sortByDescending { it.date }
                 try {
                     val dao = com.example.myapplication.data.AppDatabase.getDatabase(context).fridgeItemDao()
@@ -710,12 +943,15 @@ class EmailFetchWorker(
                             info.importedAtDate = sdfDisplay.format(Date(match.importedAt))
                         }
                     }
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    Log.w(TAG, "Abgleich bereits importierter E-Mail-Bons fehlgeschlagen: ${maskSensitiveData(e.message)}", e)
+                }
                 sendImapCommand(w, "A99 LOGOUT")
+                succeeded = true
             } catch (e: Exception) {
                 val safeErr = maskSensitiveData(e.message)
                 if (e is SocketTimeoutException || e.cause is SocketTimeoutException) {
-                    AppLogger.log("Zeitüberschreitung (Timeout) beim Lesen der E-Mails von Google. Die Verbindung war zu langsam.")
+                    AppLogger.log("Zeitüberschreitung (Timeout) beim Lesen der E-Mails von Google.")
                     throw if (e is SocketTimeoutException) e else (e.cause as? SocketTimeoutException ?: e)
                 } else if (e is java.io.IOException || e.cause is java.io.IOException) {
                     AppLogger.log("Netzwerkausfall beim IMAP-Zugriff: $safeErr")
@@ -727,24 +963,28 @@ class EmailFetchWorker(
                 Log.e(TAG, "Fehler bei der E-Mail-Bon-Suche: $safeErr", e)
                 throw if (e is IllegalStateException) e else IllegalStateException("E-Mail-Login fehlgeschlagen. Bitte Zugangsdaten prüfen.", e)
             } finally {
-                try { reader?.close() } catch (_: Exception) {}
-                try { writer?.close() } catch (_: Exception) {}
-                try { socket?.close() } catch (_: Exception) {}
+                if (succeeded) {
+                    com.example.myapplication.data.BackgroundTaskMonitor.finishTask(
+                        if (results.isEmpty()) "Keine neuen E-Mail-Bons gefunden" else "${results.size} E-Mail-Bons gefunden"
+                    )
+                } else {
+                    com.example.myapplication.data.BackgroundTaskMonitor.hide()
+                }
+                try { reader?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Readers: ${e.message}") }
+                try { writer?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Writers: ${e.message}") }
+                try { socket?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Sockets: ${e.message}") }
             }
 
             results
         }
 
-        /**
-         * Lädt nur die vom Benutzer ausgewählten Kassenbons vollständig herunter,
-         * verarbeitet sie mit dem ReceiptScannerService und markiert sie als gelesen (\Seen).
-         */
         suspend fun fetchAndProcessSelectedReceipts(
             context: Context,
             selectedReceipts: List<EmailReceiptInfo>,
             host: String? = null,
             user: String? = null,
-            pass: String? = null
+            pass: String? = null,
+            enqueueForReview: Boolean = true
         ): List<Product> = withContext(Dispatchers.IO) {
             if (selectedReceipts.isEmpty()) {
                 AppLogger.log("Keine Bons zur Verarbeitung ausgewählt.")
@@ -774,17 +1014,16 @@ class EmailFetchWorker(
                 reader = r
                 writer = w
 
-                // IMAP READ_ONLY Modus: folder.open(Folder.READ_ONLY)
                 val folder = ImapFolder("INBOX", w, r)
                 folder.open(Folder.READ_ONLY)
 
                 for ((index, receipt) in selectedReceipts.withIndex()) {
-                    val id = receipt.id
+                    val uid = receipt.id
                     try {
-                        AppLogger.log("Lade Inhalt für Bon ID $id (${receipt.subject})...")
+                        AppLogger.log("Lade Inhalt für Bon UID $uid (${receipt.subject})...")
                         val fetchTag = "F${index + 1}"
                         val bodyCmd = FetchProfile.toImap(FetchProfile.Item.FULL_BODY)
-                        sendImapCommand(w, "$fetchTag FETCH $id ($bodyCmd)")
+                        sendImapCommand(w, "$fetchTag UID FETCH $uid ($bodyCmd)")
 
                         val emailContent = StringBuilder()
                         var line = r.readLine()
@@ -797,23 +1036,10 @@ class EmailFetchWorker(
                         val pdfAttachment = extractPdfAttachmentFromRawEmail(rawText)
                         if (pdfAttachment != null) {
                             AppLogger.log("Gefundener Anhang: ${pdfAttachment.filename}")
-                            val tempFile = File(context.cacheDir, "email_receipt_${id}_${pdfAttachment.filename}")
+                            val tempFile = File(context.cacheDir, "email_receipt_uid_${uid}_${pdfAttachment.filename}")
                             FileOutputStream(tempFile).use { fos ->
                                 fos.write(pdfAttachment.bytes)
                             }
-
-                            val rawPdfText = try {
-                                PdfReceiptHelper.extractEmbeddedText(tempFile)
-                            } catch (e: Exception) {
-                                AppLogger.log("Hinweis: PDFBox Textextraktion: ${e.message}")
-                                ""
-                            }
-                            val snippet = if (rawPdfText.isNotBlank()) {
-                                rawPdfText.take(100).replace("\r", " ").replace("\n", " ").trim()
-                            } else {
-                                "(Kein eingebetteter Text gefunden, OCR-Fallback)"
-                            }
-                            AppLogger.log("Extrahierter Rohtext aus PDF (erste 100 Zeichen): ${maskSensitiveData(snippet)}")
 
                             val emailDate = parseEmailDate(rawText) ?: receipt.date
                             val imported = scannerService.processEmailReceipt(
@@ -823,10 +1049,10 @@ class EmailFetchWorker(
                                 emailSubject = pdfAttachment.subject ?: receipt.subject,
                                 emailDate = emailDate
                             )
-                            AppLogger.log("Kassenbon ID $id (${pdfAttachment.filename}): ${imported.size} Artikel erkannt")
+                            AppLogger.log("Kassenbon UID $uid (${pdfAttachment.filename}): ${imported.size} Artikel erkannt")
                             products.addAll(imported)
+                            receipt.extractedProducts = imported
                         } else {
-                            // Fallback: HTML / Plain-Text Kassenbon aus E-Mail-Body extrahieren
                             val rawBody = extractHtmlOrTextBody(rawText)
                             if (rawBody.isNotBlank()) {
                                 val cleanText = htmlToPlainText(rawBody)
@@ -841,31 +1067,40 @@ class EmailFetchWorker(
                                         )
                                     }
                                     val sanitized = ReceiptImportSanitizer.prepareForImport(context, productsWithMeta)
-                                    val unconfirmedItems = sanitized.map { prod ->
-                                        UnconfirmedReceiptItem(
-                                            rawText = prod.rawText?.ifBlank { prod.name } ?: prod.name,
-                                            suggestedName = prod.name,
-                                            price = prod.price,
-                                            quantity = prod.quantity,
-                                            category = prod.category,
-                                            unit = prod.unit,
-                                            sourceFile = "Email_${id}_${receipt.supermarket}.txt"
-                                        )
+                                    if (enqueueForReview) {
+                                        val unconfirmedItems = sanitized.map { prod ->
+                                            UnconfirmedReceiptItem(
+                                                rawText = prod.rawText?.ifBlank { prod.name } ?: prod.name,
+                                                suggestedName = prod.name,
+                                                price = prod.price,
+                                                quantity = prod.quantity,
+                                                category = prod.category,
+                                                unit = prod.unit,
+                                                sourceFile = "Email_UID_${uid}_${receipt.supermarket}.txt",
+                                                purchaseDate = prod.purchaseDate ?: receipt.date,
+                                                supermarket = prod.supermarket
+                                            )
+                                        }
+                                        UnconfirmedReceiptsRepository.addItems(unconfirmedItems)
                                     }
-                                    UnconfirmedReceiptsRepository.addItems(unconfirmedItems)
                                     products.addAll(sanitized)
-                                    AppLogger.log("Kassenbon ID $id (${receipt.subject}): ${sanitized.size} Artikel aus E-Mail-Text erkannt")
+                                    receipt.extractedProducts = sanitized
+                                    AppLogger.log("Kassenbon UID $uid (${receipt.subject}): ${sanitized.size} Artikel aus E-Mail-Text erkannt")
                                 } else {
-                                    AppLogger.log("E-Mail ID $id (${receipt.subject}) enthielt keinen lesbaren Kassenbon (weder PDF noch Text)")
+                                    receipt.importFailed = true
+                                    receipt.failureReason = "Keine Artikel im E-Mail-Inhalt gefunden"
                                 }
                             } else {
-                                AppLogger.log("E-Mail ID $id (${receipt.subject}) enthielt keinen lesbaren Kassenbon-Inhalt")
+                                receipt.importFailed = true
+                                receipt.failureReason = "Kein lesbarer Inhalt oder Anhang in E-Mail"
                             }
                         }
                     } catch (itemErr: Exception) {
                         val safeItemErr = maskSensitiveData(itemErr.message)
-                        AppLogger.log("Fehler bei E-Mail ID $id: $safeItemErr")
-                        Log.e(TAG, "Fehler beim Verarbeiten von E-Mail ID $id: $safeItemErr", itemErr)
+                        receipt.importFailed = true
+                        receipt.failureReason = safeItemErr ?: "Unbekannter Fehler"
+                        AppLogger.log("Fehler bei E-Mail UID $uid: $safeItemErr")
+                        Log.e(TAG, "Fehler beim Verarbeiten von E-Mail UID $uid: $safeItemErr", itemErr)
                     }
                 }
 
@@ -876,18 +1111,15 @@ class EmailFetchWorker(
                 Log.e(TAG, "Fehler beim Importieren der ausgewählten Bons: $safeErr", e)
                 throw e
             } finally {
-                try { reader?.close() } catch (_: Exception) {}
-                try { writer?.close() } catch (_: Exception) {}
-                try { socket?.close() } catch (_: Exception) {}
+                try { reader?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Readers: ${e.message}") }
+                try { writer?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Writers: ${e.message}") }
+                try { socket?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Sockets: ${e.message}") }
             }
 
             emailPrefs.edit().putLong(KEY_LAST_FETCH_TIME, System.currentTimeMillis()).apply()
             products
         }
 
-        /**
-         * Führt die E-Mail-Abfrage direkt synchron/suspendiert aus (für UI-Buttons & Hintergrund-Worker).
-         */
         suspend fun fetchEmailReceiptsDirectly(
             context: Context,
             host: String? = null,
@@ -914,7 +1146,6 @@ class EmailFetchWorker(
                 importedProducts.addAll(fetched)
             }
 
-            // 2. Lokale E-Bon PDF-Suche (Download-Ordner & App-Cache nach "REWE-ebon*.pdf" und "Netto_Kassenbon_*.pdf")
             val localFiles = findLocalEmailPdfs(context)
             if (localFiles.isNotEmpty()) {
                 AppLogger.log("Gefundene lokale Kassenbon-PDFs: ${localFiles.size}")
@@ -1004,9 +1235,7 @@ class EmailFetchWorker(
                 return (start..end).map { it.toString() }
             }
 
-            fun fetch(messages: List<String>, fp: FetchProfile) {
-                // FetchProfile Item ENVELOPE vorbereiten
-            }
+            fun fetch(messages: List<String>, fp: FetchProfile) {}
         }
 
         object Flags {
@@ -1026,18 +1255,21 @@ class EmailFetchWorker(
                 if (items.contains(Item.FULL_BODY)) return "BODY.PEEK[]"
                 val parts = mutableListOf<String>()
                 if (items.contains(Item.ENVELOPE)) {
+                    parts.add("UID")
                     parts.add("FLAGS")
-                    parts.add("BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE CONTENT-TYPE)]")
                 }
                 if (items.contains(Item.BODY_STRUCTURE)) {
                     parts.add("BODYSTRUCTURE")
                 }
-                return if (parts.isEmpty()) "FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE CONTENT-TYPE)]" else parts.joinToString(" ")
+                if (items.contains(Item.ENVELOPE)) {
+                    parts.add("BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE CONTENT-TYPE)]")
+                }
+                return if (parts.isEmpty()) "UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE CONTENT-TYPE)]" else parts.joinToString(" ")
             }
 
             companion object {
                 fun toImap(item: Item): String = when (item) {
-                    Item.ENVELOPE -> "FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE CONTENT-TYPE)]"
+                    Item.ENVELOPE -> "UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE CONTENT-TYPE)]"
                     Item.BODY_STRUCTURE -> "BODYSTRUCTURE"
                     Item.FULL_BODY -> "BODY.PEEK[]"
                 }
@@ -1069,120 +1301,161 @@ class EmailFetchWorker(
                 }
                 AppLogger.log("E-Mail ID $id als gelesen markiert ($flagStr)")
             } catch (e: Exception) {
-                Log.w(TAG, "Fehler beim Markieren von E-Mail ID $id als $flag: ${e.message}")
+                Log.w(TAG, "Fehler beim Markieren von E-Mail ID $id as $flag: ${e.message}")
             }
         }
 
-        private fun extractSender(raw: String): String? {
-            val fromMatch = Regex("""(?i)^From:\s*(.*)$""", RegexOption.MULTILINE).find(raw) ?: return null
-            return fromMatch.groupValues[1].trim()
-        }
+        private fun unfoldHeaders(raw: String): String =
+            raw.replace(Regex("""\r?\n[ \t]+"""), " ")
 
-        private fun extractSubject(raw: String): String? {
-            val subjectMatch = Regex("""(?i)^Subject:\s*(.*)$""", RegexOption.MULTILINE).find(raw) ?: return null
-            var subject = subjectMatch.groupValues[1].trim()
+        private fun decodeMimeEncodedWords(input: String): String {
+            // RFC 2047: Leerzeichen zwischen direkt aufeinanderfolgenden encoded-words entfernen
+            var result = input.replace(Regex("""\?=\s+=\?"""), "?==?")
             try {
-                // Base64 MIME encoded word: =?charset?b?...?=
                 val b64Pattern = Regex("""=\?([^?]+)\?b\?([^?]+)\?=""", RegexOption.IGNORE_CASE)
-                subject = b64Pattern.replace(subject) { match ->
+                result = b64Pattern.replace(result) { match ->
                     val charsetName = match.groupValues[1]
                     try {
                         val cs = java.nio.charset.Charset.forName(charsetName)
                         String(Base64.decode(match.groupValues[2], Base64.DEFAULT), cs)
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        Log.d(TAG, "MIME-Base64-Dekodierung mit Charset $charsetName fehlgeschlagen: ${e.message}")
                         try {
                             String(Base64.decode(match.groupValues[2], Base64.DEFAULT), Charsets.UTF_8)
-                        } catch (_: Exception) {
+                        } catch (fallbackErr: Exception) {
+                            Log.d(TAG, "MIME-Base64-UTF-8-Fallback fehlgeschlagen: ${fallbackErr.message}")
                             match.value
                         }
                     }
                 }
 
-                // Quoted-Printable MIME encoded word: =?charset?q?...?=
                 val qpPattern = Regex("""=\?([^?]+)\?q\?([^?]+)\?=""", RegexOption.IGNORE_CASE)
-                subject = qpPattern.replace(subject) { match ->
+                result = qpPattern.replace(result) { match ->
                     val charsetName = match.groupValues[1]
                     try {
                         decodeQuotedPrintable(match.groupValues[2].replace("_", " "), charsetName)
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        Log.d(TAG, "MIME-Quoted-Printable-Dekodierung fehlgeschlagen: ${e.message}")
                         match.value
                     }
                 }
-            } catch (_: Exception) {}
-            return subject
+            } catch (e: Exception) {
+                Log.w(TAG, "Fehler bei decodeMimeEncodedWords: ${e.message}")
+            }
+            return result
         }
 
-        private data class ExtractedAttachment(
+        private fun extractSender(raw: String): String? {
+            val unfolded = unfoldHeaders(raw)
+            val fromMatch = Regex("""(?i)^From:\s*(.*)$""", RegexOption.MULTILINE).find(unfolded) ?: return null
+            return decodeMimeEncodedWords(fromMatch.groupValues[1].trim())
+        }
+
+        private fun extractSubject(raw: String): String? {
+            val unfolded = unfoldHeaders(raw)
+            val subjectMatch = Regex("""(?i)^Subject:\s*(.*)$""", RegexOption.MULTILINE).find(unfolded) ?: return null
+            return decodeMimeEncodedWords(subjectMatch.groupValues[1].trim())
+        }
+
+        internal data class ExtractedAttachment(
             val bytes: ByteArray,
             val filename: String,
             val sender: String?,
             val subject: String?
         )
 
-        private fun extractPdfAttachmentFromRawEmail(raw: String): ExtractedAttachment? {
+        private fun sanitizePdfFilename(rawFilename: String?): String {
+            val cleaned = (rawFilename ?: "ebon.pdf")
+                .trim()
+                .replace(Regex("""[\\/:*?"<>|]"""), "_")
+                .ifBlank { "ebon.pdf" }
+            return if (cleaned.endsWith(".pdf", ignoreCase = true)) cleaned else "$cleaned.pdf"
+        }
+
+        private fun decodeBase64Payload(body: String): ByteArray? {
+            val b64Lines = body.lineSequence()
+                .map { it.trim() }
+                .takeWhile { line ->
+                    line.isEmpty() || line.all { ch ->
+                        ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' || ch == '+' || ch == '/' || ch == '='
+                    }
+                }
+                .filter { it.isNotEmpty() }
+                .joinToString("")
+            val candidate = if (b64Lines.length >= 16) b64Lines else body.replace(Regex("""\s+"""), "")
+            if (candidate.isEmpty()) return null
+            return try {
+                Base64.decode(candidate, Base64.DEFAULT)
+            } catch (e: Exception) {
+                Log.d(TAG, "Base64-Payload-Dekodierung fehlgeschlagen: ${e.message}")
+                null
+            }
+        }
+
+        internal fun extractPdfAttachmentFromRawEmail(raw: String): ExtractedAttachment? {
             try {
-                var sender: String? = null
-                var subject: String? = null
-                val fromMatch = Regex("""(?i)^From:\s*(.*)$""", RegexOption.MULTILINE).find(raw)
-                if (fromMatch != null) sender = fromMatch.groupValues[1].trim()
+                val sender = extractSender(raw)
+                val subject = extractSubject(raw)
+                val unfoldedRaw = unfoldHeaders(raw)
 
-                val subjectMatch = Regex("""(?i)^Subject:\s*(.*)$""", RegexOption.MULTILINE).find(raw)
-                if (subjectMatch != null) subject = subjectMatch.groupValues[1].trim()
-
-                // 1. Alle MIME-Boundaries ermitteln & prüfen
-                val boundaryMatches = Regex("""(?i)boundary=["']?([^"';\r\n]+)["']?""").findAll(raw)
+                val boundaryMatches = Regex("""(?i)boundary=["']?([^"';\r\n]+)["']?""").findAll(unfoldedRaw)
                 val boundaries = boundaryMatches.map { it.groupValues[1].trim() }.distinct().toList()
                 for (boundary in boundaries) {
                     val parts = raw.split("--$boundary")
                     for (part in parts) {
                         val headerBodySplit = part.split(Regex("""\r?\n\r?\n"""), limit = 2)
                         if (headerBodySplit.size < 2) continue
-                        val partHeaders = headerBodySplit[0]
+                        val partHeaders = unfoldHeaders(headerBodySplit[0])
                         val partBody = headerBodySplit[1].substringBefore("--")
 
-                        val isPdf = partHeaders.contains("application/pdf", ignoreCase = true) ||
-                            partHeaders.contains("application/octet-stream", ignoreCase = true) ||
+                        val filenames = extractAttachmentFilenames(partHeaders)
+                        val pdfFilename = filenames.firstOrNull { it.endsWith(".pdf", ignoreCase = true) }
+                            ?: filenames.firstOrNull()
+
+                        val hasPdfExtension = pdfFilename?.endsWith(".pdf", ignoreCase = true) == true ||
                             partHeaders.contains(".pdf", ignoreCase = true)
+                        val hasPdfMime = partHeaders.contains("application/pdf", ignoreCase = true)
+                        val isOctetOrBinaryPart = partHeaders.contains("application/octet-stream", ignoreCase = true) ||
+                            partHeaders.contains("Content-Disposition: attachment", ignoreCase = true) ||
+                            partHeaders.contains("Content-Transfer-Encoding: base64", ignoreCase = true)
 
-                        if (isPdf) {
-                            val filenameMatch = Regex("""(?i)(?:filename|name)=["']?([^"';\r\n]+)["']?""").find(partHeaders)
-                            val filename = filenameMatch?.groupValues?.get(1)?.trim() ?: "ebon.pdf"
+                        if (hasPdfExtension || hasPdfMime || isOctetOrBinaryPart) {
+                            val safeFilename = sanitizePdfFilename(pdfFilename)
 
-                            val cleanB64 = partBody.replace("\r", "").replace("\n", "").replace(" ", "").trim()
-                            try {
-                                val decoded = Base64.decode(cleanB64, Base64.DEFAULT)
-                                if (isPdfBytes(decoded)) {
-                                    return ExtractedAttachment(decoded, filename, sender, subject)
+                            val decoded = decodeBase64Payload(partBody)
+                            if (decoded != null && isPdfBytes(decoded)) {
+                                return ExtractedAttachment(decoded, safeFilename, sender, subject)
+                            }
+
+                            val trimmedRaw = partBody.trimStart()
+                            if (trimmedRaw.startsWith("%PDF-")) {
+                                val rawPdfBytes = trimmedRaw.toByteArray(Charsets.ISO_8859_1)
+                                if (isPdfBytes(rawPdfBytes)) {
+                                    return ExtractedAttachment(rawPdfBytes, safeFilename, sender, subject)
                                 }
-                            } catch (_: Exception) {}
+                            }
                         }
                     }
                 }
 
-                // 2. Direkter Fallback: Base64-Block mit PDF-Magic-Header ("JVBERi0" = "%PDF-") suchen
                 val directPdfPattern = Regex("""(?s)(JVBERi0[A-Za-z0-9+/=\r\n]{100,})""")
                 val directMatch = directPdfPattern.find(raw)
                 if (directMatch != null) {
-                    val cleanB64 = directMatch.groupValues[1].substringBefore("--").replace("\r", "").replace("\n", "").replace(" ", "").trim()
-                    try {
-                        val decoded = Base64.decode(cleanB64, Base64.DEFAULT)
-                        if (isPdfBytes(decoded)) {
-                            return ExtractedAttachment(decoded, "eBon.pdf", sender, subject)
-                        }
-                    } catch (_: Exception) {}
+                    val decoded = decodeBase64Payload(directMatch.groupValues[1].substringBefore("--"))
+                    if (decoded != null && isPdfBytes(decoded)) {
+                        val hintedName = extractAttachmentFilenames(raw).firstOrNull { it.endsWith(".pdf", ignoreCase = true) }
+                        return ExtractedAttachment(decoded, sanitizePdfFilename(hintedName), sender, subject)
+                    }
                 }
 
-                // 3. Allgemeiner Base64-Anhang-Fallback
                 val genericB64Pattern = Regex("""(?i)Content-Transfer-Encoding:\s*base64\s*\r?\n\r?\n([A-Za-z0-9+/=\r\n]{100,})""")
                 val genericMatches = genericB64Pattern.findAll(raw)
                 for (match in genericMatches) {
-                    val cleanB64 = match.groupValues[1].substringBefore("--").replace("\r", "").replace("\n", "").replace(" ", "").trim()
-                    try {
-                        val decoded = Base64.decode(cleanB64, Base64.DEFAULT)
-                        if (isPdfBytes(decoded)) {
-                            return ExtractedAttachment(decoded, "eBon.pdf", sender, subject)
-                        }
-                    } catch (_: Exception) {}
+                    val decoded = decodeBase64Payload(match.groupValues[1].substringBefore("--"))
+                    if (decoded != null && isPdfBytes(decoded)) {
+                        val hintedName = extractAttachmentFilenames(raw).firstOrNull { it.endsWith(".pdf", ignoreCase = true) }
+                        return ExtractedAttachment(decoded, sanitizePdfFilename(hintedName), sender, subject)
+                    }
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Fehler beim Extrahieren des PDF-Anhangs: ${e.message}", e)
@@ -1208,100 +1481,114 @@ class EmailFetchWorker(
                                 try {
                                     val cleanB64 = body.replace("\r", "").replace("\n", "").replace(" ", "").trim()
                                     body = String(Base64.decode(cleanB64, Base64.DEFAULT), Charsets.UTF_8)
-                                } catch (_: Exception) {}
+                                } catch (e: Exception) {
+                                    Log.d(TAG, "Base64-Body-Dekodierung fehlgeschlagen: ${e.message}")
+                                }
                             } else if (partHeaders.contains("quoted-printable", ignoreCase = true)) {
                                 val charsetMatch = Regex("""(?i)charset=["']?([^"';\r\n]+)["']?""").find(partHeaders)
                                 val cs = charsetMatch?.groupValues?.get(1)?.trim() ?: "UTF-8"
                                 body = decodeQuotedPrintable(body, cs)
                             }
-                            if (body.contains("EUR", ignoreCase = true) || body.contains("€") || body.contains("Summe", ignoreCase = true) || body.contains("Netto", ignoreCase = true) || body.contains("REWE", ignoreCase = true) || body.contains("PENNY", ignoreCase = true) || body.contains("METRO", ignoreCase = true)) {
-                                return body
-                            }
+                            return body
                         }
                     }
                 }
-                val fullSplit = raw.split(Regex("""\r?\n\r?\n"""), limit = 2)
-                if (fullSplit.size == 2) {
-                    return fullSplit[1]
-                }
+                return raw
             } catch (e: Exception) {
-                Log.w(TAG, "Fehler beim Extrahieren des Textbodys: ${e.message}")
+                Log.w(TAG, "Fehler beim Extrahieren des E-Mail-Bodys: ${e.message}")
+                return raw
             }
-            return ""
         }
 
-        private fun decodeQuotedPrintable(input: String, charsetName: String = "UTF-8"): String {
-            val softBreakRemoved = input.replace(Regex("""=\r?\n"""), "")
-            val baos = java.io.ByteArrayOutputStream()
-            var i = 0
-            while (i < softBreakRemoved.length) {
-                val c = softBreakRemoved[i]
-                if (c == '=' && i + 2 < softBreakRemoved.length) {
-                    val hex = softBreakRemoved.substring(i + 1, i + 3)
-                    val byteVal = hex.toIntOrNull(16)
-                    if (byteVal != null) {
-                        baos.write(byteVal)
-                        i += 3
-                        continue
+        private fun isPdfBytes(bytes: ByteArray): Boolean {
+            if (bytes.size < 5) return false
+            return bytes[0] == 0x25.toByte() && // '%'
+                bytes[1] == 0x50.toByte() && // 'P'
+                bytes[2] == 0x44.toByte() && // 'D'
+                bytes[3] == 0x46.toByte() && // 'F'
+                bytes[4] == 0x2D.toByte()    // '-'
+        }
+
+        private fun parseEmailDate(headerText: String): Long? {
+            try {
+                val dateMatch = Regex("""(?i)^Date:\s*(.*)$""", RegexOption.MULTILINE).find(headerText) ?: return null
+                var dateStr = dateMatch.groupValues[1].trim()
+                dateStr = dateStr.replace(Regex("""\([A-Za-z\s]+\)$"""), "").trim()
+
+                val formats = listOf(
+                    SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss Z", Locale.ENGLISH),
+                    SimpleDateFormat("dd MMM yyyy HH:mm:ss Z", Locale.ENGLISH),
+                    SimpleDateFormat("EEE, dd MMM yyyy HH:mm Z", Locale.ENGLISH),
+                    SimpleDateFormat("dd MMM yyyy HH:mm Z", Locale.ENGLISH)
+                )
+
+                for (fmt in formats) {
+                    try {
+                        fmt.isLenient = true
+                        val parsed = fmt.parse(dateStr)
+                        if (parsed != null) return parsed.time
+                    } catch (e: Exception) {
+                        Log.d(TAG, "Datumsformat ${fmt.toPattern()} passte nicht: ${e.message}")
                     }
                 }
-                baos.write(c.code)
-                i++
+            } catch (e: Exception) {
+                Log.d(TAG, "Fehler beim Parsen des E-Mail-Datums: ${e.message}")
             }
-            return try {
-                baos.toString(charsetName)
-            } catch (_: Exception) {
-                baos.toString("UTF-8")
+            return null
+        }
+
+        private fun decodeQuotedPrintable(input: String, charsetName: String): String {
+            try {
+                val baos = java.io.ByteArrayOutputStream()
+                val chars = input.toCharArray()
+                var i = 0
+                while (i < chars.size) {
+                    val c = chars[i]
+                    if (c == '=') {
+                        if (i + 2 < chars.size) {
+                            val hex = "" + chars[i + 1] + chars[i + 2]
+                            if (hex.equals("\r\n", ignoreCase = true) || hex.equals("\n", ignoreCase = true)) {
+                                i += 3
+                                continue
+                            }
+                            try {
+                                val b = hex.toInt(16).toByte()
+                                baos.write(b.toInt())
+                                i += 3
+                                continue
+                            } catch (e: Exception) {
+                                Log.d(TAG, "Ungültige Quoted-Printable-Sequenz: ${e.message}")
+                            }
+                        }
+                    }
+                    baos.write(c.code)
+                    i++
+                }
+                val cs = try {
+                    java.nio.charset.Charset.forName(charsetName)
+                } catch (e: Exception) {
+                    Log.d(TAG, "Unbekannter Zeichensatz $charsetName, nutze UTF-8: ${e.message}")
+                    Charsets.UTF_8
+                }
+                return String(baos.toByteArray(), cs)
+            } catch (e: Exception) {
+                Log.d(TAG, "Fehler bei decodeQuotedPrintable: ${e.message}")
+                return input
             }
         }
 
         private fun htmlToPlainText(html: String): String {
-            var text = html
-            text = text.replace(Regex("""(?is)<style.*?>.*?</style>"""), "")
-            text = text.replace(Regex("""(?is)<script.*?>.*?</script>"""), "")
-            text = text.replace(Regex("""(?i)<br\s*/?>"""), "\n")
-            text = text.replace(Regex("""(?i)</(p|tr|div|li|h[1-6])>"""), "\n")
-            text = text.replace(Regex("""<[^>]+>"""), " ")
-            text = text.replace("&nbsp;", " ")
-            text = text.replace("&euro;", "€")
-            text = text.replace("&amp;", "&")
-            text = text.replace("&auml;", "ä")
-            text = text.replace("&Auml;", "Ä")
-            text = text.replace("&ouml;", "ö")
-            text = text.replace("&Ouml;", "Ö")
-            text = text.replace("&uuml;", "ü")
-            text = text.replace("&Uuml;", "Ü")
-            text = text.replace("&szlig;", "ß")
-            return text.lines().map { it.trim() }.filter { it.isNotBlank() }.joinToString("\n")
-        }
-
-        private fun isPdfBytes(bytes: ByteArray): Boolean {
-            if (bytes.size < 4) return false
-            // Magic Bytes: %PDF (0x25, 0x50, 0x44, 0x46)
-            return bytes[0] == 0x25.toByte() &&
-                bytes[1] == 0x50.toByte() &&
-                bytes[2] == 0x44.toByte() &&
-                bytes[3] == 0x46.toByte()
-        }
-
-        private fun parseEmailDate(raw: String): Long? {
-            val dateMatch = Regex("""(?i)^Date:\s*(.*)$""", RegexOption.MULTILINE).find(raw)
-            if (dateMatch != null) {
-                val dateStr = dateMatch.groupValues[1].trim()
-                val formats = listOf(
-                    "EEE, d MMM yyyy HH:mm:ss Z",
-                    "d MMM yyyy HH:mm:ss Z",
-                    "EEE, d MMM yyyy HH:mm:ss"
-                )
-                for (fmt in formats) {
-                    try {
-                        val sdf = SimpleDateFormat(fmt, Locale.US)
-                        val d = sdf.parse(dateStr)
-                        if (d != null) return d.time
-                    } catch (_: Exception) {}
-                }
-            }
-            return null
+            return html
+                .replace(Regex("(?i)<br\\s*/?>"), "\n")
+                .replace(Regex("(?i)</p>"), "\n")
+                .replace(Regex("(?i)</tr>"), "\n")
+                .replace(Regex("(?i)</li>"), "\n")
+                .replace(Regex("<[^>]*>"), "")
+                .replace("&nbsp;", " ")
+                .replace("&amp;", "&")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .trim()
         }
     }
 }

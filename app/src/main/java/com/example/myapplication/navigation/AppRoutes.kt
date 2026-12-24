@@ -23,8 +23,9 @@ data class DetailRoute(val itemId: String) {
 @Serializable
 data object SettingsRoute
 
+// FIX: ReceiptScannerRoute um autoFetchEmails-Parameter für direkten E-Mail-Postfach-Abruf erweitert.
 @Serializable
-data object ReceiptScannerRoute
+data class ReceiptScannerRoute(val autoFetchEmails: Boolean = false)
 
 @Serializable
 data object OffersRoute

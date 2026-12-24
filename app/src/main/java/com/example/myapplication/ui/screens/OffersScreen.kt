@@ -1,3 +1,4 @@
+// FIX: Chefkoch-WebView zeigt passenden Rezept-Platzhalter ("Zutat auf Einkaufsliste hinzufügen...") statt Prospekt-Text.
 // FIX: Fehlende Märkte (Globus, Nahkauf, tegut, Norma, Marktkauf, HIT, Drogerien) ergänzt sowie direkte Angebotsbild-Vorschau, lokalen Prospekt-PDF-OCR-Scan und Chrome-Custom-Tabs-Fallback umgesetzt.
 package com.example.myapplication.ui.screens
 
@@ -273,6 +274,13 @@ fun ProspektWebViewDialog(
                         }
 
                         // Schnell-Merker Leiste
+                        val isRecipeWebView = storeName.contains("chefkoch", ignoreCase = true) ||
+                            url.contains("chefkoch", ignoreCase = true)
+                        val inputPlaceholder = if (isRecipeWebView) {
+                            "Zutat auf Einkaufsliste hinzufügen..."
+                        } else {
+                            "Artikel aus Prospekt auf Einkaufsliste..."
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -283,7 +291,7 @@ fun ProspektWebViewDialog(
                                 value = quickInputText,
                                 onValueChange = { quickInputText = it },
                                 modifier = Modifier.weight(1f),
-                                placeholder = { Text("Artikel aus Prospekt auf Einkaufsliste...", fontSize = 12.sp) },
+                                placeholder = { Text(inputPlaceholder, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(10.dp)
                             )

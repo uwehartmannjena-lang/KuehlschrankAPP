@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ExpandLess
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -104,6 +106,8 @@ fun HelpScreenContent(
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Alle") }
     var expandedTopicId by remember { mutableStateOf<String?>(null) }
+    var showEmailSetupGuide by remember { mutableStateOf(false) }
+    var zoomedImageRes by remember { mutableStateOf<Int?>(null) }
     val filteredTopics = AppHelpManager.searchHelp(searchQuery, selectedCategory)
 
     Scaffold(
@@ -279,6 +283,13 @@ fun HelpScreenContent(
                 ) {
                     items(filteredTopics, key = { it.id }) { topic ->
                         val isExpanded = expandedTopicId == topic.id
+                        val displayTitle = topic.titleRes?.let { stringResource(it) } ?: topic.title
+                        val displaySummary = topic.summaryRes?.let { stringResource(it) } ?: topic.summary
+                        val displaySteps = if (topic.stepResIds.isNotEmpty()) {
+                            topic.stepResIds.map { stringResource(it) }
+                        } else {
+                            topic.detailedSteps
+                        }
 
                         ElevatedCard(
                             modifier = Modifier.fillMaxWidth(),
@@ -311,13 +322,13 @@ fun HelpScreenContent(
 
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = topic.category.uppercase(),
+                                            text = getLocalizedHelpCategory(topic.category).uppercase(),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = topic.accentColor,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = topic.title,
+                                            text = displayTitle,
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
@@ -335,7 +346,7 @@ fun HelpScreenContent(
                                 Spacer(Modifier.height(6.dp))
 
                                 Text(
-                                    text = topic.summary,
+                                    text = displaySummary,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -348,39 +359,100 @@ fun HelpScreenContent(
                                     Column(modifier = Modifier.padding(top = 16.dp)) {
                                         HorizontalDivider()
 
-                                        Spacer(Modifier.height(12.dp))
+                                        if (topic.guideImageRes != null) {
+                                            Spacer(Modifier.height(12.dp))
+                                            // FIX: 6 bebilderte Handbuch-Grafiken mit Tipp-Zoom im In-App-Handbuch anzeigen
+                                            GuideGraphicCard(
+                                                imageRes = topic.guideImageRes,
+                                                contentDescription = displayTitle,
+                                                onClick = { zoomedImageRes = topic.guideImageRes }
+                                            )
+                                        }
 
-                                        Text(
-                                            "So funktioniert's:",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold
-                                        )
-
-                                        Spacer(Modifier.height(6.dp))
-
-                                        topic.detailedSteps.forEachIndexed { idx, step ->
-                                            Row(
-                                                modifier = Modifier.padding(vertical = 3.dp),
-                                                verticalAlignment = Alignment.Top
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(20.dp)
-                                                        .clip(CircleShape)
-                                                        .background(topic.accentColor.copy(alpha = 0.2f)),
-                                                    contentAlignment = Alignment.Center
+                                        if (topic.legendItems.isNotEmpty()) {
+                                            Spacer(Modifier.height(12.dp))
+                                            Text(
+                                                text = stringResource(R.string.manual_legend_title),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Spacer(Modifier.height(6.dp))
+                                            topic.legendItems.forEach { (dotColor, labelRes) ->
+                                                Row(
+                                                    modifier = Modifier.padding(vertical = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
                                                 ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(12.dp)
+                                                            .clip(CircleShape)
+                                                            .background(dotColor)
+                                                    )
+                                                    Spacer(Modifier.width(10.dp))
                                                     Text(
-                                                        "${idx + 1}",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = topic.accentColor,
-                                                        fontWeight = FontWeight.Bold
+                                                        text = stringResource(labelRes),
+                                                        style = MaterialTheme.typography.bodySmall
                                                     )
                                                 }
+                                            }
+                                        }
+
+                                        if (displaySteps.isNotEmpty()) {
+                                            Spacer(Modifier.height(12.dp))
+
+                                            Text(
+                                                text = stringResource(R.string.manual_how_it_works),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+
+                                            Spacer(Modifier.height(6.dp))
+
+                                            displaySteps.forEachIndexed { idx, step ->
+                                                Row(
+                                                    modifier = Modifier.padding(vertical = 3.dp),
+                                                    verticalAlignment = Alignment.Top
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(20.dp)
+                                                            .clip(CircleShape)
+                                                            .background(topic.accentColor.copy(alpha = 0.2f)),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(
+                                                            "${idx + 1}",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = topic.accentColor,
+                                                            fontWeight = FontWeight.Bold
+                                                        )
+                                                    }
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text(
+                                                        text = step,
+                                                        style = MaterialTheme.typography.bodySmall
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        if (topic.id == "email_receipt_setup") {
+                                            Spacer(Modifier.height(12.dp))
+                                            // FIX: Bebilderte E-Mail-Einrichtungshilfe direkt aus dem Handbuch-Kapitel öffnen
+                                            Button(
+                                                onClick = { showEmailSetupGuide = true },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = RoundedCornerShape(12.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
                                                 Spacer(Modifier.width(8.dp))
                                                 Text(
-                                                    text = step,
-                                                    style = MaterialTheme.typography.bodySmall
+                                                    text = stringResource(R.string.email_guide_open_illustrated_btn),
+                                                    fontWeight = FontWeight.Bold
                                                 )
                                             }
                                         }
@@ -428,5 +500,19 @@ fun HelpScreenContent(
                 }
             }
         }
+    }
+
+    // FIX: Zoom-Dialog und E-Mail-Einrichtungshilfe nach dem Scaffold rendern, damit sie zuverlässig über dem Handbuch liegen.
+    if (showEmailSetupGuide) {
+        EmailSetupGuideSheet(
+            onDismiss = { showEmailSetupGuide = false }
+        )
+    }
+
+    zoomedImageRes?.let { resId ->
+        GuideImageZoomDialog(
+            imageRes = resId,
+            onDismiss = { zoomedImageRes = null }
+        )
     }
 }

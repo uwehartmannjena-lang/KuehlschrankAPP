@@ -75,6 +75,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -234,6 +235,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.InputChip
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -390,7 +392,9 @@ fun MainScreenContent(
         context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("tutorial_completed", false)
     }
     var showTutorial by remember { mutableStateOf(!tutorialCompleted) }
+    // FIX: FAB auf Statistik und Plan/Reste ausgeblendet bzw. auf Heute kompakt, Budget-Anpassen & Filter/Sortieren-Chips ohne Abschneiden gelayoutet, Chefkoch-WebView mit ViewModel verknüpft.
     var selectedTab by rememberSaveable { mutableIntStateOf(initialTab) }
+    var planSubTab by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(initialTab) {
         selectedTab = initialTab
     }
@@ -400,6 +404,7 @@ fun MainScreenContent(
         com.example.myapplication.ui.screens.ProspektWebViewDialog(
             storeName = "Chefkoch.de",
             url = activeChefkochUrl,
+            viewModel = fridgeViewModel,
             onDismiss = { com.example.myapplication.data.ChefkochHelper.currentChefkochUrl.value = null }
         )
     }
@@ -407,6 +412,7 @@ fun MainScreenContent(
     var showMenu by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showReceiptScanner by remember { mutableStateOf(false) }
+    var showReceiptScannerAutoEmail by remember { mutableStateOf(false) }
     var showOffers by remember { mutableStateOf(false) }
     var showWebCompanion by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
@@ -421,8 +427,18 @@ fun MainScreenContent(
 
     LaunchedEffect(fridgeViewModel.shouldOpenReceiptScanner.value) {
         if (fridgeViewModel.shouldOpenReceiptScanner.value) {
+            showReceiptScannerAutoEmail = false
             showReceiptScanner = true
             fridgeViewModel.shouldOpenReceiptScanner.value = false
+        }
+    }
+
+    // FIX: App-Tour aus Einstellungen/Handbuch direkt auf dem Dashboard starten
+    LaunchedEffect(fridgeViewModel.shouldStartTour.value) {
+        if (fridgeViewModel.shouldStartTour.value) {
+            selectedTab = 0
+            showTutorial = true
+            fridgeViewModel.shouldStartTour.value = false
         }
     }
 
@@ -590,6 +606,7 @@ fun MainScreenContent(
 
     val dealAlertItem = fridgeViewModel.dealAlertItem.value
     var showFabSheet by remember { mutableStateOf(false) }
+    var isFabExpanded by remember { mutableStateOf(true) }
     var itemToEditForSheet by remember { mutableStateOf<FridgeItem?>(null) }
     var showItemSheet by remember { mutableStateOf(false) }
     // FIX: Automatisches Produktrückruf-Warnsystem (BVL) mit rotem Warndreieck und Detail-Dialog integriert.
@@ -630,8 +647,11 @@ fun MainScreenContent(
                         },
                         onOpenHelp = { showHelp = true },
                         onScanReceipt = {
-                            if (navController != null) navController.navigate(ReceiptScannerRoute)
-                            else showReceiptScanner = true
+                            if (navController != null) navController.navigate(ReceiptScannerRoute())
+                            else {
+                                showReceiptScannerAutoEmail = false
+                                showReceiptScanner = true
+                            }
                         }
                     )
                     BackgroundActivityBanner(state = backgroundState)
@@ -990,17 +1010,22 @@ fun MainScreenContent(
                 }
             },
             floatingActionButton = {
-                // FIX: Dreidimensionales "FoodRadar"-Branding mit Rotation, 3D-Kühlschrank, interaktiver Glow-Gesten für den Hinzufügen-Button und Performance-Gradients integriert.
-                // FIX: Haptisches Feedback (Haptic Glass) für 3D-Buttons integriert
-                if (selectedTab != 1) {
+                // FIX: FAB auf Statistik (Tab 3), Einkaufsliste (Tab 1) und Plan -> Reste (Tab 2/Sub 2) ausblenden; auf Plan -> Heute kompakt darstellen.
+                val showFab = selectedTab == 0 || (selectedTab == 2 && planSubTab != 2)
+                val fabExpanded = if (selectedTab == 2 && planSubTab == 0) false else isFabExpanded
+                if (showFab) {
                     FloatingAddButton(
-                        onClick = { showFabSheet = true }
+                        onClick = { showFabSheet = true },
+                        expanded = fabExpanded
                     )
                 }
             }
         ) { paddingValues ->
             Column(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
                 AnimatedContent(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
                     targetState = selectedTab,
                     transitionSpec = {
                         fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(180))
@@ -1010,14 +1035,39 @@ fun MainScreenContent(
                     when (tab) {
                     0 -> {
                         val listState = rememberLazyListState()
+                        val uiConfig = com.example.myapplication.data.LocalUiAppearanceConfig.current
+                        val allUnfilteredItems by fridgeViewModel.allFridgeItems.collectAsState(initial = emptyList())
                         val viewConfig = remember { ViewConfiguration.get(context) }
                         val touchSlop = remember { viewConfig.scaledTouchSlop.toFloat() }
                         val minFlingVelocity = remember { viewConfig.scaledMinimumFlingVelocity.toFloat() }
                         var accumulatedUpDrag by remember { mutableFloatStateOf(0f) }
+                        var filterHeaderVisible by remember { mutableStateOf(true) }
 
-                        val listSwipeUpConnection = remember(listState) {
+                        LaunchedEffect(uiConfig.autoCollapseFilterOnScroll) {
+                            if (!uiConfig.autoCollapseFilterOnScroll) {
+                                filterHeaderVisible = true
+                            }
+                        }
+
+                        LaunchedEffect(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) {
+                            isFabExpanded = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 60
+                            if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 24) {
+                                filterHeaderVisible = true
+                            }
+                        }
+
+                        val listSwipeUpConnection = remember(listState, uiConfig.autoCollapseFilterOnScroll) {
                             object : NestedScrollConnection {
                                 override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                                    if (uiConfig.autoCollapseFilterOnScroll) {
+                                        if (available.y < -16f && listState.firstVisibleItemIndex > 0) {
+                                            filterHeaderVisible = false
+                                        } else if (available.y > 12f) {
+                                            filterHeaderVisible = true
+                                        }
+                                    } else if (!filterHeaderVisible) {
+                                        filterHeaderVisible = true
+                                    }
                                     if (available.y > 0) {
                                         accumulatedUpDrag = 0f
                                     }
@@ -1045,15 +1095,31 @@ fun MainScreenContent(
                             }
                         }
 
+                        val effectiveHeaderVisible = !uiConfig.autoCollapseFilterOnScroll || filterHeaderVisible
+
                         Column(modifier = Modifier.fillMaxSize()) {
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .onGloballyPositioned { tutorialTargets["storage_tiles"] = Rect(it.positionInRoot(), it.size.toSize()) },
-                                tonalElevation = 1.dp,
-                                color = MaterialTheme.colorScheme.surface
+                            AnimatedVisibility(
+                                visible = effectiveHeaderVisible,
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut()
                             ) {
-                                FilterAndSortSection(fridgeViewModel)
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .onGloballyPositioned { tutorialTargets["storage_tiles"] = Rect(it.positionInRoot(), it.size.toSize()) },
+                                        tonalElevation = 1.dp,
+                                        color = MaterialTheme.colorScheme.surface
+                                    ) {
+                                        FilterAndSortSection(fridgeViewModel, displayedItems.size)
+                                    }
+                                    if (uiConfig.showUrgencySummaryCards) {
+                                        UrgencySummaryCardsRow(
+                                            allItems = allUnfilteredItems,
+                                            viewModel = fridgeViewModel
+                                        )
+                                    }
+                                }
                             }
                             Spacer(Modifier.height(4.dp))
                             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -1146,14 +1212,13 @@ fun MainScreenContent(
                                                 .fillMaxSize()
                                                 .padding(horizontal = 8.dp)
                                                 .nestedScroll(listSwipeUpConnection),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                                            contentPadding = PaddingValues(top = 4.dp, bottom = 140.dp)
                                         ) {
-                                            item { Spacer(Modifier.height(4.dp)) }
-                                            items(displayedItems, key = { it.id }) { item ->
+                                            items(displayedItems, key = { item -> "fridge_item_${item.id}" }) { item ->
                                                 val isFirst = (firstItemId == item.id)
                                                 Box(
                                                     modifier = Modifier
-                                                        .animateItem()
                                                         .then(
                                                             if (isFirst) Modifier.onGloballyPositioned { tutorialTargets["item_card"] = Rect(it.positionInRoot(), it.size.toSize()) }
                                                             else Modifier
@@ -1183,7 +1248,6 @@ fun MainScreenContent(
                                                     )
                                                 }
                                             }
-                                            item { Spacer(Modifier.height(140.dp)) }
                                         }
                                     }
                                 }
@@ -1193,7 +1257,12 @@ fun MainScreenContent(
                         }
                     }
                     1 -> ShoppingListScreen(viewModel = fridgeViewModel, items = shoppingItems)
-                    2 -> PlanScreen(fridgeViewModel, mealPlans, allItems)
+                    2 -> PlanScreen(
+                        viewModel = fridgeViewModel,
+                        plans = mealPlans,
+                        inventory = allItems,
+                        onSelectedSubTabChanged = { planSubTab = it }
+                    )
                     3 -> StatisticsView(fridgeViewModel, allItems, wastedItems, consumedItems)
                     }
                 }
@@ -1486,8 +1555,11 @@ fun MainScreenContent(
                 },
                 onReceiptEmail = {
                     showFabSheet = false
-                    if (navController != null) navController.navigate(ReceiptScannerRoute)
-                    else showReceiptScanner = true
+                    if (navController != null) navController.navigate(ReceiptScannerRoute(autoFetchEmails = true))
+                    else {
+                        showReceiptScannerAutoEmail = true
+                        showReceiptScanner = true
+                    }
                 },
                 onOpenOffers = {
                     showFabSheet = false
@@ -1591,36 +1663,29 @@ fun MainScreenContent(
         }
 
         if (showReceiptScanner) {
-            BackHandler { showReceiptScanner = false }
+            BackHandler {
+                showReceiptScanner = false
+                showReceiptScannerAutoEmail = false
+            }
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.background
             ) {
-                Scaffold(
-                    topBar = {
-                        TopAppBar(
-                            title = { Text("Kassenbon scannen", fontWeight = FontWeight.Bold) },
-                            navigationIcon = {
-                                IconButton(onClick = { showReceiptScanner = false }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
-                                }
-                            }
-                        )
+                ReceiptScannerScreen(
+                    autoFetchEmails = showReceiptScannerAutoEmail,
+                    onScanFinished = { products ->
+                        if (products.isNotEmpty()) {
+                            val contentHash = products.joinToString { it.name }.hashCode().toString()
+                            fridgeViewModel.handleScannedProducts(products, "SCAN_$contentHash")
+                        }
+                        showReceiptScanner = false
+                        showReceiptScannerAutoEmail = false
+                    },
+                    onDismiss = {
+                        showReceiptScanner = false
+                        showReceiptScannerAutoEmail = false
                     }
-                ) { padding ->
-                    Box(modifier = Modifier.padding(padding)) {
-                        ReceiptScannerScreen(
-                            onScanFinished = { products ->
-                                if (products.isNotEmpty()) {
-                                    val contentHash = products.joinToString { it.name }.hashCode().toString()
-                                    fridgeViewModel.handleScannedProducts(products, "SCAN_$contentHash")
-                                }
-                                showReceiptScanner = false
-                            },
-                            onDismiss = { showReceiptScanner = false }
-                        )
-                    }
-                }
+                )
             }
         }
 
@@ -2581,13 +2646,299 @@ fun WatchlistDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FilterAndSortSection(viewModel: FridgeViewModel) {
+fun UrgencySummaryCardsRow(
+    allItems: List<FridgeItem>,
+    viewModel: FridgeViewModel,
+    modifier: Modifier = Modifier
+) {
+    val (expiredCount, soonCount, totalCount) = remember(allItems) {
+        try {
+            val now = System.currentTimeMillis()
+            val threeDaysMs = TimeUnit.DAYS.toMillis(3)
+            var expired = 0
+            var soon = 0
+            for (item in allItems) {
+                val exp = item.expiryDate
+                if (exp != null) {
+                    if (exp < now) expired++
+                    else if (exp - now <= threeDaysMs) soon++
+                }
+            }
+            Triple(expired, soon, allItems.size)
+        } catch (_: Exception) {
+            Triple(0, 0, allItems.size)
+        }
+    }
+
+    val isExpiredSelected = viewModel.filterExpiryDays.intValue == -1
+    val isSoonSelected = viewModel.filterExpiryDays.intValue == 3
+    val isAllSelected = viewModel.filterExpiryDays.intValue == 0 &&
+        viewModel.filterLocation.value == null &&
+        viewModel.filterCategory.value == null &&
+        !viewModel.filterFavoritesOnly.value
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        UrgencyCounterCard(
+            label = stringResource(R.string.urgency_card_expired),
+            count = expiredCount,
+            accentColor = Color(0xFFD32F2F),
+            selected = isExpiredSelected,
+            onClick = {
+                if (isExpiredSelected) {
+                    viewModel.filterExpiryDays.intValue = 0
+                } else {
+                    viewModel.filterExpiryDays.intValue = -1
+                    if (viewModel.filterLocation.value == "BALD_ABLAUFEND") viewModel.filterLocation.value = null
+                }
+            },
+            modifier = Modifier.weight(1f)
+        )
+        UrgencyCounterCard(
+            label = stringResource(R.string.urgency_card_soon),
+            count = soonCount,
+            accentColor = Color(0xFFF57C00),
+            selected = isSoonSelected,
+            onClick = {
+                if (isSoonSelected) {
+                    viewModel.filterExpiryDays.intValue = 0
+                } else {
+                    viewModel.filterExpiryDays.intValue = 3
+                    if (viewModel.filterLocation.value == "BALD_ABLAUFEND") viewModel.filterLocation.value = null
+                }
+            },
+            modifier = Modifier.weight(1f)
+        )
+        UrgencyCounterCard(
+            label = stringResource(R.string.urgency_card_all),
+            count = totalCount,
+            accentColor = MaterialTheme.colorScheme.primary,
+            selected = isAllSelected,
+            onClick = {
+                viewModel.filterExpiryDays.intValue = 0
+                viewModel.filterLocation.value = null
+                viewModel.filterCategory.value = null
+                viewModel.filterFavoritesOnly.value = false
+            },
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun UrgencyCounterCard(
+    label: String,
+    count: Int,
+    accentColor: Color,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) accentColor.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) accentColor else accentColor.copy(alpha = 0.30f)
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = accentColor
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun FilterGroupsPanelContent(
+    viewModel: FridgeViewModel,
+    matchingCount: Int,
+    onResetAll: () -> Unit,
+    onApply: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Gruppe 1: Lagerort
+        Text(stringResource(R.string.filter_group_location), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(null to "Alle", "Kühlschrank" to "Kühlschrank", "Vorratskammer" to "Vorratskammer", "Gefrierfach" to "Gefrierfach").forEach { (locVal, label) ->
+                val selected = viewModel.filterLocation.value == locVal
+                FilterChip(
+                    selected = selected,
+                    onClick = { viewModel.filterLocation.value = locVal },
+                    label = { Text(label) }
+                )
+            }
+        }
+
+        // Gruppe 2: Haltbarkeit
+        Text(stringResource(R.string.filter_group_expiry), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(
+                selected = viewModel.filterExpiryDays.intValue == 0 && viewModel.filterLocation.value != "BALD_ABLAUFEND",
+                onClick = {
+                    viewModel.filterExpiryDays.intValue = 0
+                    if (viewModel.filterLocation.value == "BALD_ABLAUFEND") viewModel.filterLocation.value = null
+                },
+                label = { Text("Alle") }
+            )
+            FilterChip(
+                selected = viewModel.filterExpiryDays.intValue == -1,
+                onClick = { viewModel.filterExpiryDays.intValue = if (viewModel.filterExpiryDays.intValue == -1) 0 else -1 },
+                label = { Text("Abgelaufen") }
+            )
+            FilterChip(
+                selected = viewModel.filterExpiryDays.intValue == 3,
+                onClick = { viewModel.filterExpiryDays.intValue = if (viewModel.filterExpiryDays.intValue == 3) 0 else 3 },
+                label = { Text("< 3 Tage") }
+            )
+            FilterChip(
+                selected = viewModel.filterExpiryDays.intValue == 7,
+                onClick = { viewModel.filterExpiryDays.intValue = if (viewModel.filterExpiryDays.intValue == 7) 0 else 7 },
+                label = { Text("< 7 Tage") }
+            )
+            FilterChip(
+                selected = viewModel.filterLocation.value == "BALD_ABLAUFEND",
+                onClick = { viewModel.filterLocation.value = if (viewModel.filterLocation.value == "BALD_ABLAUFEND") null else "BALD_ABLAUFEND" },
+                label = { Text("Bald ablaufend") }
+            )
+        }
+
+        // Gruppe 3: Kategorie
+        Text(stringResource(R.string.filter_group_category), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(
+                selected = viewModel.filterCategory.value == null,
+                onClick = { viewModel.filterCategory.value = null },
+                label = { Text("Alle") }
+            )
+            FoodCategory.values().forEach { cat ->
+                FilterChip(
+                    selected = viewModel.filterCategory.value == cat.displayName,
+                    onClick = {
+                        viewModel.filterCategory.value = if (viewModel.filterCategory.value == cat.displayName) null else cat.displayName
+                    },
+                    label = { Text(cat.displayName) }
+                )
+            }
+        }
+
+        // Gruppe 4: Anzeige
+        Text(stringResource(R.string.filter_group_display), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(stringResource(R.string.filter_show_nutrition), style = MaterialTheme.typography.bodyMedium)
+            Switch(
+                checked = viewModel.showNutritionalDetails.value,
+                onCheckedChange = { viewModel.showNutritionalDetails.value = it }
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(stringResource(R.string.filter_only_favorites), style = MaterialTheme.typography.bodyMedium)
+            Switch(
+                checked = viewModel.filterFavoritesOnly.value,
+                onCheckedChange = { viewModel.filterFavoritesOnly.value = it }
+            )
+        }
+
+        if (matchingCount == 0) {
+            Text(
+                text = stringResource(R.string.filter_no_matches_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
+        HorizontalDivider()
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = onResetAll,
+                modifier = Modifier.weight(1.05f),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.filter_reset_all_btn),
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Button(
+                onClick = onApply,
+                modifier = Modifier.weight(1.15f),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.filter_show_count_btn, matchingCount),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun FilterAndSortSection(viewModel: FridgeViewModel, matchingCount: Int = 0) {
+    val uiConfig = com.example.myapplication.data.LocalUiAppearanceConfig.current
+    var showFilterSheet by rememberSaveable { mutableStateOf(false) }
+    var accordionExpanded by rememberSaveable { mutableStateOf(false) }
+    var lastToggleTimestamp by remember { mutableStateOf(0L) }
     var expandedSort by remember { mutableStateOf(false) }
-    var expandedCategory by remember { mutableStateOf(false) }
     var expandedViewMode by remember { mutableStateOf(false) }
-    
+
     val viewModes = listOf(
         "list" to Pair(Icons.AutoMirrored.Default.List, "Listenansicht"),
         "grid" to Pair(Icons.Default.GridView, "Kachelansicht"),
@@ -2599,143 +2950,271 @@ fun FilterAndSortSection(viewModel: FridgeViewModel) {
         "shelf" to Pair(Icons.Default.Kitchen, "Regal-Ansicht")
     )
 
-    Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
-        LazyRow(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+    val activeFilterCount = listOf(
+        viewModel.filterLocation.value != null,
+        viewModel.filterExpiryDays.intValue != 0,
+        viewModel.filterCategory.value != null,
+        viewModel.filterFavoritesOnly.value,
+        viewModel.showNutritionalDetails.value
+    ).count { it }
+
+    val sortLabel = when (viewModel.sortOrder.value) {
+        "expiry" -> "MHD"
+        "name" -> "Name"
+        "price" -> "Preis"
+        "location" -> "Lagerort"
+        else -> "MHD"
+    }
+
+    val resetAllFilters = {
+        viewModel.filterLocation.value = null
+        viewModel.filterCategory.value = null
+        viewModel.filterExpiryDays.intValue = 0
+        viewModel.filterFavoritesOnly.value = false
+        viewModel.showNutritionalDetails.value = false
+    }
+
+    LaunchedEffect(uiConfig.filterPresentationMode) {
+        if (uiConfig.filterPresentationMode == com.example.myapplication.data.FilterPresentationMode.ACCORDION) {
+            showFilterSheet = false
+        } else {
+            accordionExpanded = false
+        }
+    }
+
+    val onFilterButtonClick = {
+        val now = System.currentTimeMillis()
+        if (now - lastToggleTimestamp > 280L) {
+            lastToggleTimestamp = now
+            if (uiConfig.filterPresentationMode == com.example.myapplication.data.FilterPresentationMode.ACCORDION) {
+                accordionExpanded = !accordionExpanded
+            } else {
+                showFilterSheet = true
+            }
+        }
+    }
+
+    if (showFilterSheet && uiConfig.filterPresentationMode == com.example.myapplication.data.FilterPresentationMode.BOTTOM_SHEET) {
+        ModalBottomSheet(
+            onDismissRequest = { showFilterSheet = false },
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.filter_sheet_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    IconButton(onClick = { showFilterSheet = false }) {
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.email_guide_close))
+                    }
+                }
+
+                FilterGroupsPanelContent(
+                    viewModel = viewModel,
+                    matchingCount = matchingCount,
+                    onResetAll = resetAllFilters,
+                    onApply = { showFilterSheet = false }
+                )
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        // Kompakte 1-Zeilen-Steuerleiste: Filter (N) + Sortieren + optional Zurücksetzen-Icon + Ansicht
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            item {
-                Box {
-                    OutlinedButton(onClick = { expandedViewMode = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                        val currentIcon = viewModes.find { it.first == viewModel.viewMode.value }?.second?.first ?: Icons.AutoMirrored.Default.List
-                        Icon(currentIcon, null)
-                        Spacer(Modifier.width(4.dp))
-                        Icon(Icons.Default.ArrowDropDown, null)
+            FilledTonalButton(
+                onClick = onFilterButtonClick,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = if (activeFilterCount > 0) "${stringResource(R.string.filter_btn_label)} ($activeFilterCount)" else stringResource(R.string.filter_btn_label),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                if (uiConfig.filterPresentationMode == com.example.myapplication.data.FilterPresentationMode.ACCORDION) {
+                    Spacer(Modifier.width(2.dp))
+                    Icon(
+                        imageVector = if (accordionExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            Box(modifier = Modifier.weight(1f)) {
+                OutlinedButton(
+                    onClick = { expandedSort = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Default.Sort, contentDescription = stringResource(R.string.filter_sort_prefix), modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = if (activeFilterCount > 0) sortLabel else "${stringResource(R.string.filter_sort_prefix)}: $sortLabel",
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+                DropdownMenu(expanded = expandedSort, onDismissRequest = { expandedSort = false }) {
+                    DropdownMenuItem(text = { Text("Nach MHD") }, onClick = { viewModel.sortOrder.value = "expiry"; expandedSort = false })
+                    DropdownMenuItem(text = { Text("Nach Name") }, onClick = { viewModel.sortOrder.value = "name"; expandedSort = false })
+                    DropdownMenuItem(text = { Text("Nach Preis") }, onClick = { viewModel.sortOrder.value = "price"; expandedSort = false })
+                    DropdownMenuItem(text = { Text("Nach Lagerort") }, onClick = { viewModel.sortOrder.value = "location"; expandedSort = false })
+                }
+            }
+
+            if (activeFilterCount > 0) {
+                IconButton(
+                    onClick = resetAllFilters,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.filter_reset_btn),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            Box {
+                IconButton(
+                    onClick = { expandedViewMode = true },
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    val currentIcon = viewModes.find { it.first == viewModel.viewMode.value }?.second?.first ?: Icons.AutoMirrored.Default.List
+                    Icon(currentIcon, contentDescription = "Ansicht wechseln")
+                }
+                DropdownMenu(expanded = expandedViewMode, onDismissRequest = { expandedViewMode = false }) {
+                    viewModes.forEach { (key, info) ->
+                        DropdownMenuItem(
+                            text = { Text(info.second) },
+                            leadingIcon = { Icon(info.first, null) },
+                            onClick = { viewModel.viewMode.value = key; expandedViewMode = false }
+                        )
                     }
-                    DropdownMenu(expanded = expandedViewMode, onDismissRequest = { expandedViewMode = false }) {
-                        viewModes.forEach { (key, info) ->
-                            DropdownMenuItem(
-                                text = { Text(info.second) },
-                                leadingIcon = { Icon(info.first, null) },
-                                onClick = { viewModel.viewMode.value = key; expandedViewMode = false }
-                            )
+                }
+            }
+        }
+
+        // Aufklappbarer Filterblock direkt unter der Zeile, falls ACCORDION gewählt wurde
+        AnimatedVisibility(
+            visible = uiConfig.filterPresentationMode == com.example.myapplication.data.FilterPresentationMode.ACCORDION && accordionExpanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    FilterGroupsPanelContent(
+                        viewModel = viewModel,
+                        matchingCount = matchingCount,
+                        onResetAll = resetAllFilters,
+                        onApply = { accordionExpanded = false }
+                    )
+                }
+            }
+        }
+
+        // Aktive Filter als abwählbare Chips nur wenn mindestens ein Filter aktiv ist
+        if (activeFilterCount > 0) {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                viewModel.filterLocation.value?.let { loc ->
+                    item(key = "active_loc") {
+                        InputChip(
+                            selected = true,
+                            onClick = { viewModel.filterLocation.value = null },
+                            label = { Text(if (loc == "BALD_ABLAUFEND") "Bald ablaufend" else loc) },
+                            trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                        )
+                    }
+                }
+                if (viewModel.filterExpiryDays.intValue != 0) {
+                    item(key = "active_exp") {
+                        val expLabel = when (viewModel.filterExpiryDays.intValue) {
+                            -1 -> "Abgelaufen"
+                            else -> "< ${viewModel.filterExpiryDays.intValue} Tage"
                         }
+                        InputChip(
+                            selected = true,
+                            onClick = { viewModel.filterExpiryDays.intValue = 0 },
+                            label = { Text(expLabel) },
+                            trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                        )
                     }
                 }
-            }
-
-            item {
-                Box {
-                    OutlinedButton(onClick = { expandedSort = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                        Icon(Icons.AutoMirrored.Default.Sort, null)
-                        Spacer(Modifier.width(4.dp))
-                        Text(when (viewModel.sortOrder.value) {
-                            "expiry" -> "MHD"
-                            "name" -> "Name"
-                            "price" -> "Preis"
-                            else -> "Sort"
-                        })
-                    }
-                    DropdownMenu(expanded = expandedSort, onDismissRequest = { expandedSort = false }) {
-                        DropdownMenuItem(text = { Text("Nach MHD") }, onClick = { viewModel.sortOrder.value = "expiry"; expandedSort = false })
-                        DropdownMenuItem(text = { Text("Nach Name") }, onClick = { viewModel.sortOrder.value = "name"; expandedSort = false })
-                        DropdownMenuItem(text = { Text("Nach Preis") }, onClick = { viewModel.sortOrder.value = "price"; expandedSort = false })
+                viewModel.filterCategory.value?.let { cat ->
+                    item(key = "active_cat") {
+                        InputChip(
+                            selected = true,
+                            onClick = { viewModel.filterCategory.value = null },
+                            label = { Text(cat) },
+                            trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                        )
                     }
                 }
-            }
-
-            item {
-                Box {
-                    OutlinedButton(onClick = { expandedCategory = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                        Icon(Icons.Default.FilterList, null)
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (viewModel.filterCategory.value == null) "Kategorie" else viewModel.filterCategory.value!!.take(10) + "..")
-                    }
-                    DropdownMenu(expanded = expandedCategory, onDismissRequest = { expandedCategory = false }, modifier = Modifier.heightIn(max = 300.dp)) {
-                        DropdownMenuItem(text = { Text("Alle Kategorien") }, onClick = { viewModel.filterCategory.value = null; expandedCategory = false })
-                        FoodCategory.values().forEach { cat ->
-                            DropdownMenuItem(text = { Text(cat.displayName) }, onClick = { viewModel.filterCategory.value = cat.displayName; expandedCategory = false })
-                        }
+                if (viewModel.filterFavoritesOnly.value) {
+                    item(key = "active_fav") {
+                        InputChip(
+                            selected = true,
+                            onClick = { viewModel.filterFavoritesOnly.value = false },
+                            label = { Text("Favoriten") },
+                            trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                        )
                     }
                 }
-            }
-
-            item {
-                FilterChip(
-                    selected = viewModel.showNutritionalDetails.value,
-                    onClick = { viewModel.showNutritionalDetails.value = !viewModel.showNutritionalDetails.value },
-                    label = { Text("Nährwerte") },
-                    leadingIcon = { if (viewModel.showNutritionalDetails.value) Icon(Icons.Default.Check, null) }
-                )
-            }
-
-            item {
-                FilterChip(
-                    selected = viewModel.filterLocation.value == null && viewModel.filterCategory.value == null && viewModel.filterExpiryDays.intValue == 0,
-                    onClick = { 
-                        viewModel.filterLocation.value = null
-                        viewModel.filterCategory.value = null
-                        viewModel.filterExpiryDays.intValue = 0
-                    },
-                    label = { Text("Alle") }
-                )
-            }
-
-            item {
-                FilterChip(
-                    selected = viewModel.filterExpiryDays.intValue == 3,
-                    onClick = { 
-                        viewModel.filterExpiryDays.intValue = if (viewModel.filterExpiryDays.intValue == 3) 0 else 3 
-                    },
-                    label = { Text("< 3 Tage") },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFFFFEBEE))
-                )
-            }
-
-            item {
-                FilterChip(
-                    selected = viewModel.filterExpiryDays.intValue == 7,
-                    onClick = { 
-                        viewModel.filterExpiryDays.intValue = if (viewModel.filterExpiryDays.intValue == 7) 0 else 7 
-                    },
-                    label = { Text("< 7 Tage") },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFFFFF3E0))
-                )
-            }
-
-            item {
-                FilterChip(
-                    selected = viewModel.filterLocation.value == "BALD_ABLAUFEND",
-                    onClick = { viewModel.filterLocation.value = if (viewModel.filterLocation.value == "BALD_ABLAUFEND") null else "BALD_ABLAUFEND" },
-                    leadingIcon = { Icon(Icons.Outlined.WarningAmber, null, modifier = Modifier.size(16.dp)) },
-                    label = { Text("Bald ablaufend") },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFFFFF3E0))
-                )
-            }
-
-            item {
-                FilterChip(
-                    selected = viewModel.filterLocation.value == "Kühlschrank",
-                    onClick = { viewModel.filterLocation.value = if (viewModel.filterLocation.value == "Kühlschrank") null else "Kühlschrank" },
-                    label = { Text("Kühlschrank") }
-                )
-            }
-
-            item {
-                FilterChip(
-                    selected = viewModel.filterLocation.value == "Vorratskammer",
-                    onClick = { viewModel.filterLocation.value = if (viewModel.filterLocation.value == "Vorratskammer") null else "Vorratskammer" },
-                    label = { Text("Vorratskammer") }
-                )
-            }
-
-            item {
-                FilterChip(
-                    selected = viewModel.filterLocation.value == "Gefrierfach",
-                    onClick = { viewModel.filterLocation.value = if (viewModel.filterLocation.value == "Gefrierfach") null else "Gefrierfach" },
-                    label = { Text("Gefrierfach") }
-                )
+                if (viewModel.showNutritionalDetails.value) {
+                    item(key = "active_nutri") {
+                        InputChip(
+                            selected = true,
+                            onClick = { viewModel.showNutritionalDetails.value = false },
+                            label = { Text("Nährwerte") },
+                            trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                        )
+                    }
+                }
             }
         }
     }
@@ -2902,29 +3381,56 @@ fun ModernFridgeItemCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(indicatorColor))
-            Spacer(modifier = Modifier.width(12.dp))
-            ProductThumbnail(
-                imageUrl = item.imageUrl,
-                category = item.category,
-                itemName = item.name,
-                storageLocation = item.storageLocation,
-                modifier = Modifier.size(46.dp)
-            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Box(modifier = Modifier.size(50.dp)) {
+                ProductThumbnail(
+                    imageUrl = item.imageUrl,
+                    category = item.category,
+                    itemName = item.name,
+                    storageLocation = item.storageLocation,
+                    modifier = Modifier.fillMaxSize()
+                )
+                val nutriUpper = item.nutriScore.uppercase().trim()
+                if (nutriUpper.isNotBlank() && nutriUpper in listOf("A", "B", "C", "D", "E")) {
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = when (nutriUpper) {
+                            "A" -> Color(0xFF1B5E20)
+                            "B" -> Color(0xFF4CAF50)
+                            "C" -> Color(0xFFFFB300)
+                            "D" -> Color(0xFFF57C00)
+                            "E" -> Color(0xFFD32F2F)
+                            else -> Color.Gray
+                        },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(2.dp)
+                    ) {
+                        Text(
+                            text = nutriUpper,
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+            }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.Top) {
                     val activeRecalls by viewModel.activeProductRecalls.collectAsState()
                     val recall = activeRecalls[item.id]
                     if (item.hasRecall || recall != null) {
                         IconButton(
                             onClick = onRecallClick,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(24.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Warning,
                                 contentDescription = "Produktrückruf",
                                 tint = Color.Red,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(4.dp))
@@ -2933,56 +3439,47 @@ fun ModernFridgeItemCard(
                         text = item.name,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        maxLines = 3,
+                        softWrap = true,
+                        modifier = Modifier.weight(1f)
                     )
-                    val nutriUpper = item.nutriScore.uppercase().trim()
-                    if (nutriUpper.isNotBlank() && nutriUpper in listOf("A", "B", "C", "D", "E")) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = when (nutriUpper) {
-                                "A" -> Color(0xFF1B5E20)
-                                "B" -> Color(0xFF4CAF50)
-                                "C" -> Color(0xFFFFB300)
-                                "D" -> Color(0xFFF57C00)
-                                "E" -> Color(0xFFD32F2F)
-                                else -> Color.Gray
-                            }
-                        ) {
-                            Text(
-                                text = nutriUpper,
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                            )
-                        }
-                    }
                 }
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 val statusText = when {
                     item.openedDate != null -> "Geöffnet! Noch $daysLeft Tage"
-                    daysLeft == null -> "Kein Ablaufdatum"
+                    daysLeft == null -> "Ohne Datum"
                     daysLeft < 0 -> "Abgelaufen!"
                     daysLeft == 0 -> "Läuft heute ab"
-                    daysLeft <= 2 -> "Bald fällig (noch $daysLeft Tage)"
+                    daysLeft == 1 -> "Noch 1 Tag"
+                    daysLeft <= 3 -> "Bald fällig (noch $daysLeft Tage)"
                     else -> "Haltbar (noch $daysLeft Tage)"
                 }
+                Text(
+                    text = buildString {
+                        append(item.storageLocation)
+                        if (item.isFrozen) append(" (Fach ${item.freezerDrawer})")
+                        if (!item.brand.isNullOrBlank()) append(" • ${item.brand}")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    softWrap = true
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = indicatorColor.copy(alpha = 0.14f)
+                ) {
                     Text(
-                        text = buildString {
-                            append(item.storageLocation)
-                            if (item.isFrozen) append(" (Fach ${item.freezerDrawer})")
-                            append(" • $statusText")
-                            if (!item.brand.isNullOrBlank()) append(" • ${item.brand}")
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = statusText,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (daysLeft != null && daysLeft < 0) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
+                }
                     
+                    // FIX: Nährwerte mit deutschem Zahlenformat (Komma statt Punkt, z.B. "20,0 g") formatiert.
                     if (viewModel.showNutritionalDetails.value) {
                         Spacer(modifier = Modifier.height(2.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2993,17 +3490,17 @@ fun ModernFridgeItemCard(
                             }
                             if (item.protein > 0) {
                                 Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                    Text("${item.protein}g Protein", fontSize = 9.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                                    Text(String.format(Locale.GERMANY, "%.1f g Protein", item.protein), fontSize = 9.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
                                 }
                             }
                             if (item.sugar > 0) {
                                 Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                    Text("${item.sugar}g Zucker", fontSize = 9.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                                    Text(String.format(Locale.GERMANY, "%.1f g Zucker", item.sugar), fontSize = 9.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
                                 }
                             }
                             if (item.fat > 0) {
                                 Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                    Text("${item.fat}g Fett", fontSize = 9.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                                    Text(String.format(Locale.GERMANY, "%.1f g Fett", item.fat), fontSize = 9.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
                                 }
                             }
                         }
@@ -3028,10 +3525,13 @@ fun ModernFridgeItemCard(
                                 .height(4.dp)
                                 .clip(RoundedCornerShape(2.dp)),
                             color = barColor,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            gapSize = 0.dp,
+                            drawStopIndicator = {}
                         )
                     }
                 }
+                Spacer(modifier = Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.End) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Vorratsschutz-Icon
@@ -3062,7 +3562,12 @@ fun ModernFridgeItemCard(
                 }
                 if (item.price > 0.0) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = String.format(Locale.GERMANY, "%.2f €", item.price), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                        Text(
+                            text = String.format(Locale.GERMANY, "%.2f €", item.price),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textDecoration = androidx.compose.ui.text.style.TextDecoration.None
+                        )
                         if (item.lastPrice > 0.0) {
                             val currentUnit = if (item.quantity > 0) item.price / item.quantity else item.price
                             val diff = currentUnit - item.lastPrice
@@ -3353,7 +3858,7 @@ fun ItemModalBottomSheet(
     onConfirm: (FridgeItem) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    DisposableEffect(item) {
+    DisposableEffect(item?.id) {
         val activity = context as? androidx.fragment.app.FragmentActivity
         val dialog = EditItemBottomSheetDialogFragment(
             item = item,
@@ -3361,11 +3866,12 @@ fun ItemModalBottomSheet(
             onDismissCallback = onDismiss,
             onConfirmCallback = onConfirm
         )
-        if (activity != null) {
+        if (activity != null && !activity.supportFragmentManager.isStateSaved) {
             val existing = activity.supportFragmentManager.findFragmentByTag(EditItemBottomSheetDialogFragment.TAG)
-            if (existing == null) {
-                dialog.show(activity.supportFragmentManager, EditItemBottomSheetDialogFragment.TAG)
+            if (existing is androidx.fragment.app.DialogFragment) {
+                existing.dismissAllowingStateLoss()
             }
+            dialog.show(activity.supportFragmentManager, "${EditItemBottomSheetDialogFragment.TAG}_${item?.id ?: "new"}")
         }
         onDispose {
             if (dialog.isAdded) {
@@ -3650,7 +4156,13 @@ fun StatisticsView(
                             maxLines = 1,
                             softWrap = false
                         )
-                        Text("$totalCount Artikel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, maxLines = 1, softWrap = false)
+                        Text(
+                            text = "${items.size} Produkte • $totalCount Stk.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 
@@ -3728,13 +4240,23 @@ fun StatisticsView(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Monats-Budget ($formattedMonthYear)", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                        OutlinedButton(onClick = { showBudgetDialog = true }) {
-                            // FIX: maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis hinzugefügt, um Zeilenumbruch zu verhindern.
-                            Text("Anpassen", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            text = "Monats-Budget ($formattedMonthYear)",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedButton(
+                            onClick = { showBudgetDialog = true },
+                            modifier = Modifier.widthIn(min = 104.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text("Anpassen", maxLines = 1, softWrap = false)
                         }
                     }
 
@@ -3844,7 +4366,7 @@ fun StatisticsView(
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("Ø Protein", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-                            Text("${nutritionStats.averageProtein} g", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                            Text(String.format(Locale.GERMANY, "%.1f g", nutritionStats.averageProtein), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("Vegan %", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
@@ -4958,8 +5480,16 @@ fun WebCompanionDialog(
                             WebCompanionServer.startServer(context, viewModel)
                             val startIntent = Intent(context, com.example.myapplication.web.WebServerService::class.java)
                             try {
-                                context.startService(startIntent)
-                            } catch (_: Exception) {}
+                                androidx.core.content.ContextCompat.startForegroundService(context, startIntent)
+                            } catch (e: SecurityException) {
+                                com.example.myapplication.AppLogger.log(com.example.myapplication.AppLogger.Level.ERROR, com.example.myapplication.AppLogger.Category.UI, "WebServerService Start fehlgeschlagen (SecurityException)")
+                            } catch (e: Exception) {
+                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && e is android.app.ForegroundServiceStartNotAllowedException) {
+                                    com.example.myapplication.AppLogger.log(com.example.myapplication.AppLogger.Level.WARN, com.example.myapplication.AppLogger.Category.UI, "WebServerService Foreground-Start blockiert")
+                                } else {
+                                    com.example.myapplication.AppLogger.log(com.example.myapplication.AppLogger.Level.WARN, com.example.myapplication.AppLogger.Category.UI, "WebServerService Start fehlgeschlagen (${e.javaClass.simpleName})")
+                                }
+                            }
                             isServerRunning = true
                             ipAddress = WebCompanionServer.getLocalIpAddress(context)
                             pin = WebCompanionServer.currentPin

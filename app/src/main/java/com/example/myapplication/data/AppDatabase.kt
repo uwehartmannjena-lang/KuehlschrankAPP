@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     BudgetConfig::class, Receipt::class, CachedProduct::class, UserCorrection::class, UserLearnedCorrection::class,
     MarketProductEntry::class, MarketProductFts::class,
     PurchaseHistoryEntry::class, ProductRecall::class, ImportedReceiptEntity::class
-], version = 41, exportSchema = true)
+], version = 42, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun fridgeItemDao(): FridgeItemDao
     abstract fun userLearnedDao(): UserLearnedDao
@@ -159,9 +159,32 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_40_41 = object : Migration(40, 41) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 try {
-                    db.execSQL("ALTER TABLE fridge_items ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0")
+                    if ("isDeleted" !in columnNames(db, "fridge_items")) {
+                        db.execSQL("ALTER TABLE fridge_items ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0")
+                    }
                 } catch (e: Exception) {
                     Log.e("AppDatabase", "Migration 40_41 failed", e)
+                }
+            }
+        }
+
+        // FIX: Exakte Room-Indexnamen für fridge_items und UserLearnedCorrections in MIGRATION_41_42 ergänzt (behebt IllegalStateException beim App-Start).
+        val MIGRATION_41_42 = object : Migration(41, 42) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    db.execSQL("DROP INDEX IF EXISTS `idx_fridge_expiry_date`")
+                    db.execSQL("DROP INDEX IF EXISTS `idx_fridge_storage_location`")
+                    db.execSQL("DROP INDEX IF EXISTS `idx_fridge_barcode`")
+                    db.execSQL("DROP INDEX IF EXISTS `idx_fridge_is_deleted`")
+                    db.execSQL("DROP INDEX IF EXISTS `idx_fridge_household_id`")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `index_fridge_items_expiry_date` ON `fridge_items` (`expiry_date`)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `index_fridge_items_storage_location` ON `fridge_items` (`storage_location`)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `index_fridge_items_barcode` ON `fridge_items` (`barcode`)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `index_fridge_items_isDeleted` ON `fridge_items` (`isDeleted`)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `index_fridge_items_householdId` ON `fridge_items` (`householdId`)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `idx_user_learned_corrections_ean` ON `UserLearnedCorrections` (`eanCode`)")
+                } catch (e: Exception) {
+                    Log.e("AppDatabase", "Migration 41_42 failed", e)
                 }
             }
         }
@@ -278,7 +301,7 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                 .addMigrations(
                     MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37,
-                    MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41
+                    MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42
                 )
                 .addMigrations(
                     legacyMigrationTo41(1), legacyMigrationTo41(2), legacyMigrationTo41(3), legacyMigrationTo41(4),

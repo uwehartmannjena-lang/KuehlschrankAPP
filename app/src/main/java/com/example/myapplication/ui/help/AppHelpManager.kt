@@ -1,9 +1,13 @@
+// FIX: 6 bebilderte Handbuch-Grafiken (Kassenbon-Scan, Vorschau & Lernen, MHD-Ampel, Barcode/MHD-Scan, Lagerorte/Mindestbestand, Smarte Extras) mit Tipp-Zoom und kontextueller Kurz-Hilfe integriert.
 package com.example.myapplication.ui.help
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.myapplication.R
 
 data class FAQItem(
     val question: String,
@@ -19,7 +23,12 @@ data class HelpTopic(
     val faqs: List<FAQItem>,
     val icon: ImageVector,
     val accentColor: Color,
-    val targetKey: String? = null
+    val targetKey: String? = null,
+    @DrawableRes val guideImageRes: Int? = null,
+    @StringRes val titleRes: Int? = null,
+    @StringRes val summaryRes: Int? = null,
+    val stepResIds: List<Int> = emptyList(),
+    val legendItems: List<Pair<Color, Int>> = emptyList()
 )
 
 data class OnboardingStep(
@@ -44,6 +53,133 @@ object AppHelpManager {
     )
 
     val topics: List<HelpTopic> = listOf(
+        // BEBILDERTE HANDBUCH-KAPITEL (6 Grafiken)
+        HelpTopic(
+            id = "guide_receipt_scan",
+            title = "Kassenbon scannen & eBon teilen",
+            category = "Scannen & OCR",
+            summary = "So fotografierst du Papier-Kassenbons optimal oder teilst digitale eBons direkt als PDF.",
+            detailedSteps = emptyList(),
+            faqs = emptyList(),
+            icon = Icons.Default.DocumentScanner,
+            accentColor = Color(0xFF1E88E5),
+            targetKey = "scan_btn",
+            guideImageRes = R.drawable.guide_receipt_scan_tips,
+            titleRes = R.string.manual_ch_receipt_scan_title,
+            summaryRes = R.string.manual_ch_receipt_scan_summary,
+            stepResIds = listOf(
+                R.string.manual_ch_receipt_scan_step_1,
+                R.string.manual_ch_receipt_scan_step_2,
+                R.string.manual_ch_receipt_scan_step_3,
+                R.string.manual_ch_receipt_scan_step_4
+            )
+        ),
+
+        HelpTopic(
+            id = "guide_receipt_preview_learn",
+            title = "Vorschau prüfen & Lernen",
+            category = "Scannen & OCR",
+            summary = "Prüfe Summen, korrigiere Artikel per Vorschlagsliste und lass FoodRadar deine Anpassungen automatisch merken.",
+            detailedSteps = emptyList(),
+            faqs = emptyList(),
+            icon = Icons.Default.FactCheck,
+            accentColor = Color(0xFF00897B),
+            targetKey = "preview_help",
+            guideImageRes = R.drawable.guide_receipt_preview_learn,
+            titleRes = R.string.manual_ch_receipt_preview_title,
+            summaryRes = R.string.manual_ch_receipt_preview_summary,
+            stepResIds = listOf(
+                R.string.manual_ch_receipt_preview_step_1,
+                R.string.manual_ch_receipt_preview_step_2,
+                R.string.manual_ch_receipt_preview_step_3,
+                R.string.manual_ch_receipt_preview_step_4
+            )
+        ),
+
+        HelpTopic(
+            id = "guide_mhd_traffic_light",
+            title = "MHD-Ampel verstehen",
+            category = "Vorrat & Frische",
+            summary = "Erkenne auf einen Blick, welche Lebensmittel frisch sind, bald ablaufen oder geprüft werden sollten.",
+            detailedSteps = emptyList(),
+            faqs = emptyList(),
+            icon = Icons.Default.Traffic,
+            accentColor = Color(0xFF43A047),
+            targetKey = "mhd_ampel",
+            guideImageRes = R.drawable.guide_mhd_traffic_light,
+            titleRes = R.string.manual_ch_mhd_title,
+            summaryRes = R.string.manual_ch_mhd_summary,
+            legendItems = listOf(
+                Color(0xFF2E7D32) to R.string.manual_ch_mhd_green,
+                Color(0xFFF9A825) to R.string.manual_ch_mhd_yellow,
+                Color(0xFFD32F2F) to R.string.manual_ch_mhd_red,
+                Color(0xFF757575) to R.string.manual_ch_mhd_gray
+            )
+        ),
+
+        HelpTopic(
+            id = "guide_barcode_mhd_scan",
+            title = "Barcode & MHD direkt scannen",
+            category = "Scannen & OCR",
+            summary = "Erfasse EAN-Barcode und Mindesthaltbarkeitsdatum direkt von der Verpackung in 4 Schritten.",
+            detailedSteps = emptyList(),
+            faqs = emptyList(),
+            icon = Icons.Default.QrCode2,
+            accentColor = Color(0xFF00ACC1),
+            targetKey = "barcode_btn",
+            guideImageRes = R.drawable.guide_barcode_mhd_scan,
+            titleRes = R.string.manual_ch_barcode_mhd_title,
+            summaryRes = R.string.manual_ch_barcode_mhd_summary,
+            stepResIds = listOf(
+                R.string.manual_ch_barcode_mhd_step_1,
+                R.string.manual_ch_barcode_mhd_step_2,
+                R.string.manual_ch_barcode_mhd_step_3,
+                R.string.manual_ch_barcode_mhd_step_4
+            )
+        ),
+
+        HelpTopic(
+            id = "guide_locations_minstock",
+            title = "Lagerorte & Mindestbestand",
+            category = "Vorrat & Frische",
+            summary = "Sortiere Vorräte nach Kühlschrank, Gefrierfach und Vorratskammer und nutze automatische Einkaufslisten-Regeln.",
+            detailedSteps = emptyList(),
+            faqs = emptyList(),
+            icon = Icons.Default.Kitchen,
+            accentColor = Color(0xFFFB8C00),
+            targetKey = "storage_tiles",
+            guideImageRes = R.drawable.guide_locations_minstock,
+            titleRes = R.string.manual_ch_locations_title,
+            summaryRes = R.string.manual_ch_locations_summary,
+            stepResIds = listOf(
+                R.string.manual_ch_locations_step_1,
+                R.string.manual_ch_locations_step_2,
+                R.string.manual_ch_locations_step_3,
+                R.string.manual_ch_locations_step_4
+            )
+        ),
+
+        HelpTopic(
+            id = "guide_smart_features",
+            title = "Smarte Extras",
+            category = "Sparen & Rezepte",
+            summary = "Entdecke Angebotsradar, Mahlzeiten-Plan (MHD-Retter & Rezepte), Einkaufstour nach Markt sowie Statistik & Backup.",
+            detailedSteps = emptyList(),
+            faqs = emptyList(),
+            icon = Icons.Default.AutoAwesome,
+            accentColor = Color(0xFF8E24AA),
+            targetKey = "plan_tab",
+            guideImageRes = R.drawable.guide_smart_features,
+            titleRes = R.string.manual_ch_smart_title,
+            summaryRes = R.string.manual_ch_smart_summary,
+            stepResIds = listOf(
+                R.string.manual_ch_smart_step_1,
+                R.string.manual_ch_smart_step_2,
+                R.string.manual_ch_smart_step_3,
+                R.string.manual_ch_smart_step_4
+            )
+        ),
+
         // 1. BARCODE & MULTI-SCAN
         HelpTopic(
             id = "barcode_scan",
@@ -88,6 +224,30 @@ object AppHelpManager {
             icon = Icons.Default.ReceiptLong,
             accentColor = Color(0xFF1E88E5),
             targetKey = "scan_btn"
+        ),
+
+        // 2b. E-MAIL-KASSENBONS EINRICHTEN
+        // FIX: Komplette bebilderte E-Mail-Einrichtungshilfe (5 Grafiken, 5 Provider-Tabs mit Auto-Auswahl, Direkt-Links, OAuth2- und POP3-2027-Hinweis) in SettingsScreen.kt und In-App-Handbuch integriert.
+        HelpTopic(
+            id = "email_receipt_setup",
+            title = "E-Mail-Kassenbons einrichten",
+            category = "Scannen & OCR",
+            summary = "Verbinde dein E-Mail-Postfach (Gmail, T-Online, GMX, WEB.DE, iCloud, Yahoo, IONOS) per IMAP, um REWE- und Netto-eBons automatisch abzurufen.",
+            detailedSteps = listOf(
+                "Schritt 1: Öffne die Einstellungen und scrolle zum Bereich 'Digitalen Bon-Import (E-Mail)'.",
+                "Schritt 2: Gib deine E-Mail-Adresse ein – der passende IMAP-Server wird automatisch vorgeschlagen.",
+                "Schritt 3: Erstelle bei deinem Anbieter ein App-Passwort bzw. aktiviere IMAP (Gmail: 16-stelliges Google-App-Passwort; T-Online: Passwort für E-Mail-Programme; GMX/WEB.DE: POP3/IMAP erlauben).",
+                "Schritt 4: Nutze die bebilderte Schritt-für-Schritt-Anleitung direkt über den Button unten oder am Passwortfeld.",
+                "Schritt 5: Tipp: Bei automatischer Weiterleitung von T-Online, GMX, WEB.DE oder Outlook an Gmail reicht es, nur Gmail + Google-App-Passwort einzutragen."
+            ),
+            faqs = listOf(
+                FAQItem("Warum funktioniert mein normales Passwort bei Gmail oder T-Online nicht?", "Gmail verlangt ein 16-stelliges Google-App-Passwort (bei aktiver 2FA) und T-Online ein separates 'Passwort für E-Mail-Programme'."),
+                FAQItem("Was gilt für Outlook / Hotmail / Live?", "Microsoft erfordert für IMAP auf Privatkonten OAuth2 / Modern Authentication – ein Standard-Passwort wird dort nicht mehr unterstützt. Nutze alternativ eine Weiterleitung an Gmail."),
+                FAQItem("Warum Weiterleitung statt Gmail POP3-Abruf?", "Laut Google endet der POP3-Abruf ('Nachrichten von anderen Konten abrufen') im Gmail-Web im Januar 2027. Richte daher direkt eine automatische Weiterleitung im Quell-Postfach ein.")
+            ),
+            icon = Icons.Default.Email,
+            accentColor = Color(0xFF00796B),
+            targetKey = "email_setup"
         ),
 
         // 3. ANGEBOTSRADAR & PROSPEKTE

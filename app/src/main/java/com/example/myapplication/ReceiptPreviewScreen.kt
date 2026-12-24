@@ -49,6 +49,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
@@ -161,6 +162,14 @@ fun ReceiptPreviewScreen(
 
     val correctedIndices by viewModel.correctedProductIndices.collectAsState()
     var showCorrectionSummaryDialog by remember { mutableStateOf(false) }
+    var showQuickHelpSheet by remember { mutableStateOf(false) }
+
+    if (showQuickHelpSheet) {
+        com.example.myapplication.ui.help.ReceiptQuickHelpSheet(
+            onDismiss = { showQuickHelpSheet = false },
+            initialTab = 1
+        )
+    }
 
     val handleConfirmClick = {
         if (correctedIndices.isNotEmpty()) {
@@ -198,6 +207,13 @@ fun ReceiptPreviewScreen(
             TopAppBar(
                 title = { Text("Kassenbon Vorschau", fontWeight = FontWeight.Bold) },
                 actions = {
+                    // FIX: Kontextuelle Kurz-Hilfe für Kassenbon-Scan & Vorschau ohne Verlust des Scan-Zustands ergänzt
+                    IconButton(onClick = { showQuickHelpSheet = true }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                            contentDescription = stringResource(R.string.manual_quick_help_cd)
+                        )
+                    }
                     IconButton(onClick = handleConfirmClick, enabled = !isScanning && !isProcessing && scannedProducts.isNotEmpty()) {
                         Icon(Icons.Default.Check, contentDescription = "Übernehmen")
                     }

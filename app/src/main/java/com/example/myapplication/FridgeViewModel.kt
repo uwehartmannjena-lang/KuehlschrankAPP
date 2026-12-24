@@ -110,6 +110,7 @@ data class FridgeFilterCriteria(
     val filterExpiryDays: Int = 0,
     val filterCategory: String? = null,
     val filterLocation: String? = null,
+    val filterFavoritesOnly: Boolean = false,
     val sortOrder: String = "expiry"
 )
 
@@ -470,7 +471,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     val filterCategory = mutableStateOf<String?>(null)
     val filterLocation = mutableStateOf<String?>(null)
-    val sortOrder = mutableStateOf("expiry") // "name", "price", "expiry", "category"
+    val filterFavoritesOnly = mutableStateOf(false)
+    val sortOrder = mutableStateOf("expiry") // "name", "price", "expiry", "location", "category"
 
     // FIX: Komplexe Listen-Logik strikt ins ViewModel ausgelagert (AppState-Muster), um Compose-Lags und Recompositions zu verhindern.
     val displayedFridgeItems: StateFlow<List<FridgeItem>> = combine(
@@ -482,6 +484,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 filterExpiryDays = filterExpiryDays.intValue,
                 filterCategory = filterCategory.value,
                 filterLocation = filterLocation.value,
+                filterFavoritesOnly = filterFavoritesOnly.value,
                 sortOrder = sortOrder.value
             )
         }
@@ -510,11 +513,13 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             } else {
                 locFilter == null || item.storageLocation.equals(locFilter, ignoreCase = true)
             }
-            matchesHousehold && matchesSearch && matchesExpiry && matchesCategoryFilter && matchesLocation
+            val matchesFavorite = !criteria.filterFavoritesOnly || item.isFavorite
+            matchesHousehold && matchesSearch && matchesExpiry && matchesCategoryFilter && matchesLocation && matchesFavorite
         }.let { filtered ->
             when (criteria.sortOrder) {
                 "name" -> filtered.sortedBy { it.name.lowercase() }
                 "price" -> filtered.sortedByDescending { it.price }
+                "location" -> filtered.sortedBy { it.storageLocation.lowercase() }
                 "category" -> filtered.sortedBy { it.category }
                 "protein" -> filtered.sortedByDescending { it.protein }
                 else -> filtered.sortedBy { it.expiryDate ?: Long.MAX_VALUE }
@@ -559,9 +564,10 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         initialValue = emptyMap()
     )
 
-    // FIX: App Shortcuts (Quick Actions) für Kassenbon-Scan und Einkaufsliste via Manifest und Intent-Handling implementiert.
+    // FIX: App Shortcuts (Quick Actions) für Kassenbon-Scan und Einkaufsliste sowie App-Tour-Trigger implementiert.
     val targetSelectedTab = mutableStateOf<Int?>(null)
     val shouldOpenReceiptScanner = mutableStateOf(false)
+    val shouldStartTour = mutableStateOf(false)
 
     val viewMode = mutableStateOf("list") // "list", "grid", "gallery", "kanban", "calendar", "tree", "carousel"
     val showNutritionalDetails = mutableStateOf(false)
@@ -1520,7 +1526,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 )
             }
 
-            val validName = if (item.name.isBlank()) "Unbekannter Artikel" else item.name.trim()
+            val rawTrimmed = if (item.name.isBlank()) "Unbekannter Artikel" else item.name.trim()
+            val validName = InventoryCleanupHelper.normalizeInventoryName(rawTrimmed, learnedCorrections.toMap())
 
             dao.insertItem(item.copy(
                 name = validName,
@@ -2912,7 +2919,13 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                     this.normalizedY = p.normalizedY
                 }
 
-                val enriched = enrichItemWithSmartLogic(item, correctionsCopy).apply {
+                val enrichedRaw = enrichItemWithSmartLogic(item, correctionsCopy)
+                val normalizedEnrichedName = if (enrichedRaw.name == "___IGNORE___") {
+                    enrichedRaw.name
+                } else {
+                    InventoryCleanupHelper.normalizeInventoryName(enrichedRaw.name, correctionsCopy)
+                }
+                val enriched = enrichedRaw.copy(name = normalizedEnrichedName).apply {
                     this.isDuplicate = duplicate
                     this.confidence = p.confidence
                     this.pageIndex = p.pageIndex

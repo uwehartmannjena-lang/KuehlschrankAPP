@@ -1,3 +1,4 @@
+// FIX: Wochenplan-Buttons (Gekocht/Rezept) und Reste-Roulette einzeilig ohne Abschneiden gestaltet, Bottom-Padding für Heute-Tab erhöht und Sub-Tab-Callback für FAB-Steuerung ergänzt.
 package com.example.myapplication.ui
 
 // FIX: Alle verbliebenen deutschen UI-Texte entfernt und in allen 9 Sprachen (de, en, es, pt, fr, it, nl, pl, tr) inklusive Live-Audit auf dem Smartphone umgesetzt.
@@ -73,6 +74,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.example.myapplication.RescuePlanDay
@@ -106,10 +108,15 @@ fun PlanScreen(
     viewModel: FridgeViewModel,
     plans: List<MealPlan>,
     inventory: List<FridgeItem>,
-    mealPlanViewModel: MealPlanViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    mealPlanViewModel: MealPlanViewModel = androidx.lifecycle.viewmodel.compose.viewModel(),
+    onSelectedSubTabChanged: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(selectedTab) {
+        onSelectedSubTabChanged(selectedTab)
+    }
 
     // Filter expiring / overdue items sorted by urgency (<= 3 Tage oder abgelaufen)
     val expiringItems = remember(inventory) {
@@ -339,7 +346,7 @@ fun TodayPlanTab(
         modifier = Modifier
             .fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 168.dp)
     ) {
         // 3-Tage-MHD-Rettungsplan Card
         item {
@@ -565,21 +572,37 @@ fun TodayPlanTab(
                 OutlinedButton(
                     onClick = onTriggerRoulette,
                     shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Outlined.Casino, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.plan_what_to_cook), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Icon(Icons.Outlined.Casino, null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.plan_what_to_cook),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 Button(
                     onClick = onOpenPlanDialog,
                     shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Add, null, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.plan_meal_dialog_title))
+                    Text(
+                        text = stringResource(R.string.plan_meal_dialog_title),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -626,8 +649,8 @@ fun WeeklyPlanTab(
 ) {
     LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
+            .fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 148.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -668,8 +691,8 @@ fun ChefkochLeftoversTab(
 
     LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
+            .fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 148.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -698,21 +721,35 @@ fun ChefkochLeftoversTab(
                             },
                             enabled = selectedIngredients.isNotEmpty(),
                             shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Outlined.Search, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Chefkoch (${selectedIngredients.size})")
+                            Icon(Icons.Outlined.Search, null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "Chefkoch (${selectedIngredients.size})",
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
 
                         OutlinedButton(
                             onClick = onTriggerRoulette,
                             shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Outlined.Casino, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Reste-Roulette")
+                            Icon(Icons.Outlined.Casino, null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "Reste-Roulette",
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -782,7 +819,7 @@ fun ChefkochLeftoversTab(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(item.name, fontWeight = FontWeight.Bold)
-                        Text("${item.quantity} ${item.unit} • ${item.category}", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                        Text("${item.quantity} ${getLocalizedUnit(item.unit)} • ${item.category}", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                     }
                 }
             }
@@ -822,17 +859,25 @@ fun MealPlanCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Button(
                     onClick = onCooked,
                     shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.weight(1f).widthIn(min = 120.dp)
+                    modifier = Modifier.weight(1f)
                 ) {
                     Icon(Icons.Outlined.Check, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Gekocht", fontSize = 12.sp, maxLines = 1)
+                    Text(
+                        text = "Gekocht",
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 OutlinedButton(
@@ -844,14 +889,24 @@ fun MealPlanCard(
                         }
                     },
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f).widthIn(min = 120.dp)
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Icon(Icons.Outlined.MenuBook, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Rezept", fontSize = 12.sp, maxLines = 1)
+                    Text(
+                        text = "Rezept",
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
-                IconButton(onClick = onAddMissing) {
+                IconButton(
+                    onClick = onAddMissing,
+                    modifier = Modifier.size(40.dp)
+                ) {
                     Icon(Icons.Outlined.AddShoppingCart, "Einkaufsliste", tint = MaterialTheme.colorScheme.primary)
                 }
             }

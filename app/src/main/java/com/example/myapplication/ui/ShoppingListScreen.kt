@@ -1,3 +1,5 @@
+// FIX: Supermarkt-Tour-Kopfbereich komprimiert, Kassensturz-Text "im Wagen" / "Wagen:" zweizeilig getrennt und Einheiten über getLocalizedUnit ("Packung") normalisiert.
+// FIX: Einkaufsliste-Layout repariert (LazyColumn mit weight(1f) direkt unter Eingabefeld, Budget-/Smart-Stock-Karten scrollbar integriert) und EditShoppingItemDialog-States per remember(item.id) abgesichert.
 // FIX: Alle verbliebenen deutschen UI-Texte, 3-Punkte-Menü, FAB-Überlagerung und Bottom-Nav-Labels in allen 9 Sprachen umgesetzt.
 package com.example.myapplication.ui
 
@@ -244,7 +246,9 @@ fun ShoppingListScreen(
                 }
 
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 140.dp)
                 ) {
@@ -330,7 +334,7 @@ fun ShoppingListScreen(
                                         )
                                         val cat = CategoryDetector.detectCategory(item.name)
                                         Text(
-                                            text = "${item.quantity} ${item.unit} • ${cat.displayName}",
+                                            text = "${item.quantity} ${getLocalizedUnit(item.unit)} • ${cat.displayName}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -555,159 +559,101 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            if (!isSupermarketMode) {
+                Spacer(Modifier.height(8.dp))
 
-            // Quick Action Buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Mikrofon (Speech-to-Text)
-                IconButton(
-                    onClick = {
-                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-                            putExtra(RecognizerIntent.EXTRA_PROMPT, "Was möchtest du einkaufen?")
-                        }
-                        speechRecognizerLauncher.launch(intent)
-                    },
-                    modifier = Modifier.background(
-                        MaterialTheme.colorScheme.surfaceVariant,
-                        CircleShape
-                    )
+                // Quick Action Buttons (nur im Standard-Modus fixiert, damit Supermarkt-Tour maximalen Platz hat)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Mic, "Spracheingabe", tint = viewModel.themeColor.value)
-                }
-
-                // Schnelleingabe Button
-                IconButton(
-                    onClick = { showQuickInputDialog = true },
-                    modifier = Modifier.background(
-                        MaterialTheme.colorScheme.surfaceVariant,
-                        CircleShape
-                    )
-                ) {
-                    Icon(Icons.Default.Speed, "Schnelleingabe", tint = viewModel.themeColor.value)
-                }
-
-                // Messenger Teilen
-                IconButton(
-                    onClick = { viewModel.shareShoppingList(context, items) },
-                    modifier = Modifier.background(
-                        MaterialTheme.colorScheme.surfaceVariant,
-                        CircleShape
-                    )
-                ) {
-                    Icon(Icons.Default.Share, "Teilen", tint = viewModel.themeColor.value)
-                }
-
-                // Options / Aufräumen Menu
-                Box {
+                    // Mikrofon (Speech-to-Text)
                     IconButton(
-                        onClick = { showCleanupMenu = true },
+                        onClick = {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Was möchtest du einkaufen?")
+                            }
+                            speechRecognizerLauncher.launch(intent)
+                        },
                         modifier = Modifier.background(
                             MaterialTheme.colorScheme.surfaceVariant,
                             CircleShape
                         )
                     ) {
-                        Icon(Icons.Default.MoreVert, "Optionen")
+                        Icon(Icons.Default.Mic, "Spracheingabe", tint = viewModel.themeColor.value)
                     }
-                    DropdownMenu(
-                        expanded = showCleanupMenu,
-                        onDismissRequest = { showCleanupMenu = false }
+
+                    // Schnelleingabe Button
+                    IconButton(
+                        onClick = { showQuickInputDialog = true },
+                        modifier = Modifier.background(
+                            MaterialTheme.colorScheme.surfaceVariant,
+                            CircleShape
+                        )
                     ) {
-                        DropdownMenuItem(
-                            text = { Text("Abgehakte aufräumen") },
-                            onClick = {
-                                viewModel.clearCheckedShoppingItems()
-                                showCleanupMenu = false
-                            },
-                            leadingIcon = { Icon(Icons.Outlined.DeleteSweep, null) }
+                        Icon(Icons.Default.Speed, "Schnelleingabe", tint = viewModel.themeColor.value)
+                    }
+
+                    // Messenger Teilen
+                    IconButton(
+                        onClick = { viewModel.shareShoppingList(context, items) },
+                        modifier = Modifier.background(
+                            MaterialTheme.colorScheme.surfaceVariant,
+                            CircleShape
                         )
-                        DropdownMenuItem(
-                            text = { Text("Alle abgehakten einlagern") },
-                            onClick = {
-                                viewModel.transferAllCheckedShoppingItemsToInventory()
-                                showCleanupMenu = false
-                            },
-                            leadingIcon = { Icon(Icons.Outlined.Archive, null) }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("In Zwischenablage kopieren") },
-                            onClick = {
-                                viewModel.copyShoppingListToClipboard(context, items)
-                                showCleanupMenu = false
-                            },
-                            leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) }
-                        )
+                    ) {
+                        Icon(Icons.Default.Share, "Teilen", tint = viewModel.themeColor.value)
+                    }
+
+                    // Options / Aufräumen Menu
+                    Box {
+                        IconButton(
+                            onClick = { showCleanupMenu = true },
+                            modifier = Modifier.background(
+                                MaterialTheme.colorScheme.surfaceVariant,
+                                CircleShape
+                            )
+                        ) {
+                            Icon(Icons.Default.MoreVert, "Optionen")
+                        }
+                        DropdownMenu(
+                            expanded = showCleanupMenu,
+                            onDismissRequest = { showCleanupMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Abgehakte aufräumen") },
+                                onClick = {
+                                    viewModel.clearCheckedShoppingItems()
+                                    showCleanupMenu = false
+                                },
+                                leadingIcon = { Icon(Icons.Outlined.DeleteSweep, null) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Alle abgehakten einlagern") },
+                                onClick = {
+                                    viewModel.transferAllCheckedShoppingItemsToInventory()
+                                    showCleanupMenu = false
+                                },
+                                leadingIcon = { Icon(Icons.Outlined.Archive, null) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("In Zwischenablage kopieren") },
+                                onClick = {
+                                    viewModel.copyShoppingListToClipboard(context, items)
+                                    showCleanupMenu = false
+                                },
+                                leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) }
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // --- 2. LIVE-KASSENSTURZ & BUDGET CARD ---
-        LiveBudgetCard(
-            totalCost = totalCost,
-            openCost = openCost,
-            inCartCost = inCartCost,
-            checkedCount = checkedItems.size,
-            totalCount = items.size,
-            shoppingLimit = monthlyBudget?.limit,
-            missingPriceCount = missingPriceCount,
-            isSupermarketMode = isSupermarketMode,
-            themeColor = viewModel.themeColor.value
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        // --- 2b. INTELLIGENTE NACHKAUF-VORSCHLÄGE (SMART STOCK) ---
-        if (!isSupermarketMode && refillSuggestions.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Outlined.Lightbulb,
-                    contentDescription = null,
-                    tint = viewModel.themeColor.value,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.shop_smart_stock),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = viewModel.themeColor.value
-                )
-            }
-            Spacer(Modifier.height(4.dp))
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(refillSuggestions) { (suggestName, suggestUnit) ->
-                    SuggestionChip(
-                        onClick = {
-                            viewModel.addToShoppingList(ShoppingItem(name = suggestName, quantity = 1, unit = suggestUnit))
-                        },
-                        label = {
-                            Text(
-                                suggestName,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        icon = { Icon(Icons.Default.Add, null, modifier = Modifier.size(14.dp)) },
-                        colors = SuggestionChipDefaults.suggestionChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-
-        // --- 3. INPUT FIELD (If in standard mode) ---
+        // --- 2. INPUT FIELD (Pinned cleanly above list in standard mode) ---
         if (!isSupermarketMode) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -766,70 +712,63 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                     Icon(Icons.Default.Add, "Hinzufügen")
                 }
             }
+            Spacer(Modifier.height(8.dp))
         }
 
-        Spacer(Modifier.height(8.dp))
-
-        // --- 5. SHOPPING LIST MAIN CONTENT ---
-        // Begrüßungs-Banner Einkaufsliste
-        Card(
+        // --- 3. SCROLLABLE SHOPPING LIST MAIN CONTENT (Always visible & scrollable below input) ---
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(bottom = 140.dp),
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f))
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.shop_zettel_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                val remainingCount = items.count { !it.isChecked }
-                Text(
-                    text = if (items.isEmpty()) stringResource(R.string.shop_all_done) else stringResource(R.string.shop_items_left_fmt, remainingCount),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
-                )
-            }
-        }
-
-        if (items.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Premium3DIcon(
-                        R.drawable.ic_nav_einkauf,
-                        isSelected = false,
-                        modifier = Modifier.size(64.dp)
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        "Deine Einkaufsliste ist leer",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Füge Artikel oben ein oder wähle Nachfüll-Vorschläge.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+            if (isSupermarketMode) {
+                item(key = "live_budget_supermarket") {
+                    LiveBudgetCard(
+                        totalCost = totalCost,
+                        openCost = openCost,
+                        inCartCost = inCartCost,
+                        checkedCount = checkedItems.size,
+                        totalCount = items.size,
+                        shoppingLimit = monthlyBudget?.limit,
+                        missingPriceCount = missingPriceCount,
+                        isSupermarketMode = isSupermarketMode,
+                        themeColor = viewModel.themeColor.value
                     )
                 }
             }
-        } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 140.dp),
-                modifier = Modifier.weight(1f).fillMaxWidth()
-            ) {
+
+            if (items.isEmpty()) {
+                item(key = "empty_shopping_list") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 28.dp, horizontal = 16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Premium3DIcon(
+                                R.drawable.ic_nav_einkauf,
+                                isSelected = false,
+                                modifier = Modifier.size(64.dp)
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                "Deine Einkaufsliste ist leer",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Füge Artikel oben ein oder wähle Nachfüll-Vorschläge.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            } else {
                 // A) UNCHECKED ITEMS GROUPED BY AISLE/CATEGORY
                 var stationIndex = 1
                 groupedUnchecked.forEach { (category, categoryItems) ->
@@ -869,7 +808,7 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                 // B) CHECKED / COMPLETED ITEMS SECTION (COLLAPSIBLE)
                 if (checkedItems.isNotEmpty()) {
                     item(key = "checked_header") {
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(8.dp))
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -916,9 +855,75 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                         }
                     }
                 }
-
-                item { Spacer(Modifier.height(80.dp)) }
             }
+
+            // C) LIVE-KASSENSTURZ & BUDGET CARD (Scrollable inside LazyColumn in standard mode)
+            if (!isSupermarketMode) {
+                item(key = "live_budget_standard") {
+                    Spacer(Modifier.height(4.dp))
+                    LiveBudgetCard(
+                        totalCost = totalCost,
+                        openCost = openCost,
+                        inCartCost = inCartCost,
+                        checkedCount = checkedItems.size,
+                        totalCount = items.size,
+                        shoppingLimit = monthlyBudget?.limit,
+                        missingPriceCount = missingPriceCount,
+                        isSupermarketMode = isSupermarketMode,
+                        themeColor = viewModel.themeColor.value
+                    )
+                }
+            }
+
+            // D) INTELLIGENTE NACHKAUF-VORSCHLÄGE (SMART STOCK)
+            if (!isSupermarketMode && refillSuggestions.isNotEmpty()) {
+                item(key = "smart_stock_suggestions") {
+                    Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Outlined.Lightbulb,
+                                contentDescription = null,
+                                tint = viewModel.themeColor.value,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.shop_smart_stock),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = viewModel.themeColor.value
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(refillSuggestions) { (suggestName, suggestUnit) ->
+                                SuggestionChip(
+                                    onClick = {
+                                        viewModel.addToShoppingList(ShoppingItem(name = suggestName, quantity = 1, unit = suggestUnit))
+                                    },
+                                    label = {
+                                        Text(
+                                            suggestName,
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    icon = { Icon(Icons.Default.Add, null, modifier = Modifier.size(14.dp)) },
+                                    colors = SuggestionChipDefaults.suggestionChipColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "bottom_spacer") { Spacer(Modifier.height(80.dp)) }
         }
         }
 
@@ -1056,21 +1061,25 @@ fun LiveBudgetCard(
                 )
 
                 Spacer(Modifier.height(6.dp))
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        stringResource(R.string.shop_items_in_cart_fmt, checkedCount, totalCount, (progress * 100).toInt()),
+                        text = stringResource(R.string.shop_items_in_cart_fmt, checkedCount, totalCount, (progress * 100).toInt()),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
 
                     if (isSupermarketMode && totalCost > 0) {
                         Text(
-                            String.format(Locale.GERMANY, "Wagen: %.2f € | Offen: %.2f €", inCartCost, openCost),
+                            text = String.format(Locale.GERMANY, "Wagen: %.2f €  •  Offen: %.2f €", inCartCost, openCost),
                             style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -1288,7 +1297,7 @@ fun ModernShoppingItemCard(
 
                     if (item.quantity > 1 || item.unit != "Stk.") {
                         Text(
-                            "${item.quantity} ${item.unit}",
+                            "${item.quantity} ${getLocalizedUnit(item.unit)}",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.primary
@@ -1457,9 +1466,15 @@ fun EditShoppingItemDialog(
     viewModel: FridgeViewModel,
     onDismiss: () -> Unit
 ) {
-    var noteInput by remember { mutableStateOf(item.note ?: "") }
-    var priceInput by remember { mutableStateOf(if (item.priceEstimate > 0) String.format(Locale.US, "%.2f", item.priceEstimate) else "") }
-    var selectedUrgency by remember { mutableStateOf(item.urgency) }
+    var noteInput by remember(item.id) { mutableStateOf(item.note ?: "") }
+    var priceInput by remember(item.id) { mutableStateOf(if (item.priceEstimate > 0) String.format(Locale.US, "%.2f", item.priceEstimate) else "") }
+    var selectedUrgency by remember(item.id) { mutableStateOf(item.urgency) }
+
+    LaunchedEffect(item) {
+        noteInput = item.note ?: ""
+        priceInput = if (item.priceEstimate > 0) String.format(Locale.US, "%.2f", item.priceEstimate) else ""
+        selectedUrgency = item.urgency
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,

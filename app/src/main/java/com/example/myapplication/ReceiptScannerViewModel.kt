@@ -1,3 +1,4 @@
+// FIX: Status- und Fehler-StateFlows für E-Mail-Postfach-Import in ReceiptScannerViewModel ergänzt.
 // FIX: E-Mail-Postfach-Scan und PDF-Extraktion für automatisierte Kassenbon-Übernahme implementiert.
 package com.example.myapplication
 
@@ -102,19 +103,27 @@ class ReceiptScannerViewModel(
     val foundEmailReceipts = MutableStateFlow<List<EmailReceiptInfo>>(emptyList())
     val showEmailReceiptSelectionDialog = MutableStateFlow(false)
     val isImportingSelectedEmails = MutableStateFlow(false)
+    private val _emailStatusMessage = MutableStateFlow<String?>(null)
+    val emailStatusMessage: StateFlow<String?> = _emailStatusMessage.asStateFlow()
+    private val _emailErrorMessage = MutableStateFlow<String?>(null)
+    val emailErrorMessage: StateFlow<String?> = _emailErrorMessage.asStateFlow()
 
     fun searchEmailReceipts(context: Context, onError: ((String) -> Unit)? = null, onFound: ((List<EmailReceiptInfo>) -> Unit)? = null) {
         viewModelScope.launch(Dispatchers.IO) {
             _isFetchingEmails.value = true
+            _emailErrorMessage.value = null
+            _emailStatusMessage.value = "Verbinde mit E-Mail-Postfach und suche nach Kassenbons…"
             try {
                 AppLogger.log("ReceiptScannerViewModel: Suche E-Mail-Kassenbons...")
                 val receipts = EmailFetchWorker.discoverEmailReceipts(context)
                 withContext(Dispatchers.Main) {
                     foundEmailReceipts.value = receipts
                     if (receipts.isNotEmpty()) {
+                        _emailStatusMessage.value = "${receipts.size} Kassenbons im E-Mail-Postfach gefunden."
                         showEmailReceiptSelectionDialog.value = true
                         onFound?.invoke(receipts)
                     } else {
+                        _emailStatusMessage.value = "Keine neuen E-Mail-Kassenbons gefunden."
                         android.widget.Toast.makeText(context, "Keine neuen E-Mail-Kassenbons von REWE oder Netto gefunden", android.widget.Toast.LENGTH_SHORT).show()
                         onFound?.invoke(emptyList())
                     }
@@ -123,6 +132,8 @@ class ReceiptScannerViewModel(
                 val errorMsg = e.message ?: "E-Mail-Login fehlgeschlagen. Bitte Zugangsdaten prüfen."
                 AppLogger.log("ReceiptScannerViewModel Fehler: $errorMsg")
                 withContext(Dispatchers.Main) {
+                    _emailErrorMessage.value = errorMsg
+                    _emailStatusMessage.value = null
                     onError?.invoke(errorMsg)
                     android.widget.Toast.makeText(context, errorMsg, android.widget.Toast.LENGTH_LONG).show()
                 }

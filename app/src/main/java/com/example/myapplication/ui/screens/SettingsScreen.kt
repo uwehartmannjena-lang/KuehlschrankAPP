@@ -1,3 +1,5 @@
+// FIX: Settings-TopAppBar-Titel ("Aussehen & Design") und "Standard"-Button kompakt gelayoutet, damit nichts abgeschnitten wird.
+// FIX: Einstellungen komplett neu strukturiert (6 Themen-Kacheln mit Live-Status, globale Suchleiste mit Synonym-Index, Basis vs. Erweitert/Design-Studio, Akkordeon-Regel mit sticky Live-Vorschau, gebündelte Hilfe/Wartung und sichere Einzel-Resets pro Bereich).
 // FIX: App für Google Play Release vorbereitet und In-App-Billing (Abo-Modell/Paywall) integriert.
 // FIX: Datenschutzerklärungs-Link (GitHub Pages) und In-App-Disclaimer in den Einstellungen ergänzt.
 package com.example.myapplication.ui.screens
@@ -8,6 +10,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -28,10 +31,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -376,16 +381,191 @@ fun SettingsScreen(
         "Eco" to Icons.Default.Eco
     )
 
+    val savedEmailAddress by settingsViewModel.emailAddress.collectAsState()
+    val savedImapServer by settingsViewModel.imapServer.collectAsState()
+    val currentLanguageTag by settingsViewModel.appLanguageTag.collectAsState()
+
+    var selectedCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var expandedSectionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var highlightSectionId by remember { mutableStateOf<String?>(null) }
+    var pendingResetCategoryId by remember { mutableStateOf<String?>(null) }
+    var showInventoryCleanupDialog by remember { mutableStateOf(false) }
+    var showEmailGuideFromHelp by remember { mutableStateOf(false) }
+    var showGlobalDesignResetDialog by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+
+    BackHandler(enabled = selectedCategoryId != null) {
+        selectedCategoryId = null
+        expandedSectionId = null
+        highlightSectionId = null
+    }
+
+    LaunchedEffect(highlightSectionId) {
+        if (highlightSectionId != null) {
+            kotlinx.coroutines.delay(1800L)
+            highlightSectionId = null
+        }
+    }
+
+    val openCategory: (String, String?) -> Unit = { catId, subId ->
+        selectedCategoryId = catId
+        expandedSectionId = subId ?: when (catId) {
+            SettingsCategories.CAT_APPEARANCE -> SettingsCategories.SUB_THEME_ANIM
+            SettingsCategories.CAT_INVENTORY -> SettingsCategories.SUB_FILTER_MODE
+            SettingsCategories.CAT_NOTIFICATIONS -> SettingsCategories.SUB_MHD_HOUSEHOLD
+            SettingsCategories.CAT_DATA -> SettingsCategories.SUB_CLEANUP_BACKUP
+            else -> null
+        }
+        highlightSectionId = subId
+    }
+
+    if (showInventoryCleanupDialog) {
+        com.example.myapplication.ui.cleanup.InventoryCleanupDialog(
+            onDismiss = { showInventoryCleanupDialog = false },
+            onCompleted = { summary ->
+                showInventoryCleanupDialog = false
+                val msg = context.getString(
+                    R.string.cleanup_result_summary,
+                    summary.renamedCount,
+                    summary.mergedDuplicatesCount
+                )
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar(msg)
+                }
+            }
+        )
+    }
+
+    if (showEmailGuideFromHelp) {
+        com.example.myapplication.ui.help.EmailSetupGuideSheet(
+            onDismiss = { showEmailGuideFromHelp = false },
+            initialEmail = savedEmailAddress
+        )
+    }
+
+    if (pendingResetCategoryId != null) {
+        val targetCat = pendingResetCategoryId
+        val doneMsg = stringResource(R.string.set_reset_section_done)
+        AlertDialog(
+            onDismissRequest = { pendingResetCategoryId = null },
+            title = { Text(stringResource(R.string.set_reset_section_dialog_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.set_reset_section_dialog_msg)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingResetCategoryId = null
+                        try {
+                            when (targetCat) {
+                                SettingsCategories.CAT_APPEARANCE -> {
+                                    settingsViewModel.resetAppearanceSectionToDefault()
+                                    cornerRadius = 12
+                                    compactMode = false
+                                    viewModel?.setCardCornerRadius(12)
+                                    viewModel?.setCompactMode(false)
+                                    viewModel?.setAppDesignStyle(SettingsViewModel.DESIGN_STYLE_FRIDGE_3D)
+                                }
+                                SettingsCategories.CAT_INVENTORY -> {
+                                    settingsViewModel.resetInventoryFilterSectionToDefault()
+                                }
+                                SettingsCategories.CAT_NOTIFICATIONS -> {
+                                    settingsViewModel.resetNotificationSectionToDefault()
+                                    expiryDays = 3
+                                    householdSize = 1
+                                    viewModel?.setExpiryWarningDays(3)
+                                    viewModel?.setHouseholdSize(1)
+                                    viewModel?.setOfferPopupInterval("DAILY")
+                                }
+                            }
+                            AppLogger.log(AppLogger.Level.INFO, AppLogger.Category.UI, "Bereichs-Reset ausgeführt: $targetCat")
+                            coroutineScope.launch { snackbarHostState.showSnackbar(doneMsg) }
+                        } catch (e: Exception) {
+                            AppLogger.log(AppLogger.Level.ERROR, AppLogger.Category.UI, "Bereichs-Reset fehlgeschlagen: ${e.message}")
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.set_reset_btn))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingResetCategoryId = null }) {
+                    Text(stringResource(R.string.abbrechen))
+                }
+            }
+        )
+    }
+
+    if (showGlobalDesignResetDialog) {
+        val doneMsg = stringResource(R.string.set_reset_section_done)
+        AlertDialog(
+            onDismissRequest = { showGlobalDesignResetDialog = false },
+            title = { Text(stringResource(R.string.set_restore_default), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.set_reset_section_dialog_msg)) },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    onClick = {
+                        showGlobalDesignResetDialog = false
+                        try {
+                            settingsViewModel.resetAppearanceToDefault()
+                            cornerRadius = 12
+                            compactMode = false
+                            viewModel?.setCardCornerRadius(12)
+                            viewModel?.setCompactMode(false)
+                            coroutineScope.launch { snackbarHostState.showSnackbar(doneMsg) }
+                        } catch (_: Exception) {}
+                    }
+                ) {
+                    Text(stringResource(R.string.set_reset_btn))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGlobalDesignResetDialog = false }) {
+                    Text(stringResource(R.string.abbrechen))
+                }
+            }
+        )
+    }
+
+    val currentCategoryTitle = when (selectedCategoryId) {
+        SettingsCategories.CAT_APPEARANCE -> stringResource(R.string.set_cat_appearance_title)
+        SettingsCategories.CAT_INVENTORY -> stringResource(R.string.set_cat_inventory_title)
+        SettingsCategories.CAT_EMAIL -> stringResource(R.string.set_cat_email_title)
+        SettingsCategories.CAT_NOTIFICATIONS -> stringResource(R.string.set_cat_notifications_title)
+        SettingsCategories.CAT_DATA -> stringResource(R.string.set_cat_data_title)
+        SettingsCategories.CAT_HELP -> stringResource(R.string.set_cat_help_title)
+        else -> stringResource(R.string.einstellungen)
+    }
+
+    val isResettableCategory = selectedCategoryId in setOf(
+        SettingsCategories.CAT_APPEARANCE,
+        SettingsCategories.CAT_INVENTORY,
+        SettingsCategories.CAT_NOTIFICATIONS
+    )
+
+    val emailUnconfiguredStr = stringResource(R.string.set_email_status_unconfigured)
+    val emailLiveStatus = remember(savedEmailAddress, savedImapServer, emailUnconfiguredStr) {
+        formatEmailLiveStatus(
+            email = savedEmailAddress,
+            imapServer = savedImapServer,
+            notConfiguredText = emailUnconfiguredStr,
+            activeTemplate = { provider -> context.getString(R.string.set_email_status_active, provider) }
+        )
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        val isSubCategory = selectedCategoryId != null
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .size(if (isSubCategory) 30.dp else 36.dp)
+                                .clip(RoundedCornerShape(if (isSubCategory) 8.dp else 10.dp))
                                 .background(MaterialTheme.colorScheme.primaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
@@ -393,18 +573,22 @@ fun SettingsScreen(
                                 Icons.Outlined.Settings,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(if (isSubCategory) 17.dp else 20.dp)
                             )
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
+                        Spacer(Modifier.width(if (isSubCategory) 8.dp else 12.dp))
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
                             Text(
-                                stringResource(R.string.einstellungen),
+                                text = currentCategoryTitle,
                                 fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleLarge
+                                style = if (isSubCategory) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                                fontSize = if (isSubCategory) 17.sp else 20.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                stringResource(R.string.app_name),
+                                text = if (selectedCategoryId == null) stringResource(R.string.app_name) else stringResource(R.string.einstellungen),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -412,13 +596,38 @@ fun SettingsScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = {
+                            if (selectedCategoryId != null) {
+                                selectedCategoryId = null
+                                expandedSectionId = null
+                                highlightSectionId = null
+                            } else {
+                                onBack()
+                            }
+                        }
+                    ) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.zurueck))
                     }
                 },
                 actions = {
-                    IconButton(onClick = onOpenHelp) {
-                        Icon(Icons.Outlined.HelpOutline, contentDescription = "Hilfe")
+                    if (isResettableCategory) {
+                        TextButton(
+                            onClick = { pendingResetCategoryId = selectedCategoryId },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.set_reset_section_btn),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    } else {
+                        IconButton(onClick = onOpenHelp) {
+                            Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = stringResource(R.string.set_cat_help_title))
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -427,793 +636,1474 @@ fun SettingsScreen(
             )
         }
     ) { paddingValues ->
-        var expandedCategory by remember { mutableStateOf("Design & Darstellung") }
+        when (selectedCategoryId) {
+            null -> {
+                val filterModeShort = if (uiConfig.filterPresentationMode == com.example.myapplication.data.FilterPresentationMode.BOTTOM_SHEET) {
+                    stringResource(R.string.set_filter_mode_bottom_sheet)
+                } else {
+                    stringResource(R.string.set_filter_mode_accordion)
+                }
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // FIX: Akkordeon-Kategorien für Einstellungen, Live-Vorschau und 1-Klick-Design-Profile integriert.
-            item {
-                CollapsibleSettingsCategory(
-                    title = "Design & Darstellung",
-                    icon = Icons.Outlined.Palette,
-                    expanded = expandedCategory == "Design & Darstellung",
-                    onToggle = { expandedCategory = if (expandedCategory == "Design & Darstellung") "" else "Design & Darstellung" }
+                val searchResults = remember(searchQuery) {
+                    val q = searchQuery.trim().lowercase()
+                    if (q.isEmpty()) {
+                        emptyList()
+                    } else {
+                        SETTINGS_SEARCH_REGISTRY.filter { item ->
+                            val title = try { context.getString(item.titleRes).lowercase() } catch (_: Exception) { "" }
+                            val sub = try { context.getString(item.subtitleRes).lowercase() } catch (_: Exception) { "" }
+                            val cat = try { context.getString(item.categoryTitleRes).lowercase() } catch (_: Exception) { "" }
+                            title.contains(q) || sub.contains(q) || cat.contains(q) || item.keywords.any { it.contains(q) }
+                        }
+                    }
+                }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    UiDesignStudioLivePreviewCard(config = uiConfig)
-
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.set_theme_mode_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        items(AppThemeMode.entries) { mode ->
-                            FilterChip(
-                                selected = uiConfig.themeMode == mode,
-                                onClick = {
-                                    settingsViewModel.updateUiAppearance { it.copy(themeMode = mode) }
-                                },
-                                label = { Text(mode.displayName) }
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.setting_startup_animation),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        var animDropdownExpanded by remember { mutableStateOf(false) }
-                        Box(modifier = Modifier.weight(1f)) {
-                            OutlinedButton(
-                                onClick = { animDropdownExpanded = true },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(getLocalizedAnimStyleName(uiConfig.startupAnimationStyle))
-                                Spacer(Modifier.width(4.dp))
-                                Icon(Icons.Default.ArrowDropDown, null)
-                            }
-                            DropdownMenu(
-                                expanded = animDropdownExpanded,
-                                onDismissRequest = { animDropdownExpanded = false }
-                            ) {
-                                StartupAnimationStyle.entries.forEach { style ->
-                                    DropdownMenuItem(
-                                        text = { Text(getLocalizedAnimStyleName(style)) },
-                                        onClick = {
-                                            animDropdownExpanded = false
-                                            settingsViewModel.updateUiAppearance { it.copy(startupAnimationStyle = style) }
-                                        }
-                                    )
-                                }
-                            }
-                        }
-
-                        Button(
-                            onClick = {
-                                testPreviewAnimation = uiConfig.startupAnimationStyle
-                            }
-                        ) {
-                            Text(stringResource(R.string.setting_preview_animation))
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.set_design_profiles),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    val freshProfileStr = stringResource(R.string.profile_hell_frisch)
-                    val darkModernStr = stringResource(R.string.profile_dunkel_modern)
-                    val oledStr = stringResource(R.string.profile_oled_kontrast)
-                    val kompaktStr = stringResource(R.string.profile_kompakt_hell)
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(
-                            listOf(
-                                Triple(freshProfileStr, Color(0xFF426B4A), BackgroundPreset.FRESH_MINT),
-                                Triple(darkModernStr, Color(0xFFB4D5AF), BackgroundPreset.SLATE_DARK),
-                                Triple(oledStr, Color(0xFF00E676), BackgroundPreset.SLATE_DARK),
-                                Triple(kompaktStr, Color(0xFF9A5528), BackgroundPreset.WARM_LINEN)
-                            )
-                        ) { (profileName, tileColor, preset) ->
-                            ElevatedCard(
-                                modifier = Modifier
-                                    .width(130.dp)
-                                    .clickable {
-                                        when (profileName) {
-                                            freshProfileStr -> {
-                                                settingsViewModel.updateUiAppearance {
-                                                    it.copy(
-                                                        themeMode = AppThemeMode.LIGHT,
-                                                        backgroundPreset = preset,
-                                                        cardStyle = CardStyle.GLASSMORPHISM,
-                                                        accentPreset = AppAccentColor.SAGE
-                                                    )
-                                                }
-                                            }
-                                            darkModernStr -> {
-                                                settingsViewModel.updateUiAppearance {
-                                                    it.copy(
-                                                        themeMode = AppThemeMode.DARK,
-                                                        backgroundPreset = preset,
-                                                        cardStyle = CardStyle.ELEVATED_3D,
-                                                        accentPreset = AppAccentColor.SAGE
-                                                    )
-                                                }
-                                            }
-                                            oledStr -> {
-                                                settingsViewModel.updateUiAppearance {
-                                                    it.copy(
-                                                        themeMode = AppThemeMode.OLED_BLACK,
-                                                        backgroundPreset = preset,
-                                                        cardStyle = CardStyle.OUTLINED_FLAT,
-                                                        accentPreset = AppAccentColor.OCEAN
-                                                    )
-                                                }
-                                            }
-                                            kompaktStr -> {
-                                                settingsViewModel.updateUiAppearance {
-                                                    it.copy(
-                                                        themeMode = AppThemeMode.LIGHT,
-                                                        backgroundPreset = preset,
-                                                        cardStyle = CardStyle.OUTLINED_FLAT,
-                                                        layoutDensity = LayoutDensity.COMPACT,
-                                                        accentPreset = AppAccentColor.TERRACOTTA
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    },
-                                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(8.dp).fillMaxWidth(),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .clip(CircleShape)
-                                            .background(tileColor)
-                                    )
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        text = profileName,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    // SECTION 1: Hintergrund & Lichtstimmung
-                    Text(
-                        text = stringResource(R.string.set_bg_lighting_sec),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        items(BackgroundPreset.entries) { preset ->
-                            FilterChip(
-                                selected = uiConfig.backgroundPreset == preset,
-                                onClick = {
-                                    if (preset == BackgroundPreset.CUSTOM_IMAGE) {
-                                        photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                    } else {
-                                        settingsViewModel.updateUiAppearance { it.copy(backgroundPreset = preset) }
+                    // GLOBALE SUCHLEISTE
+                    item {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text(stringResource(R.string.set_search_placeholder)) },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                            trailingIcon = {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { searchQuery = "" }) {
+                                        Icon(Icons.Default.Close, contentDescription = null)
                                     }
-                                },
-                                label = { Text(preset.displayName) }
-                            )
-                        }
-                    }
-
-                    if (uiConfig.backgroundPreset == BackgroundPreset.CUSTOM_IMAGE) {
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = {
-                                photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                }
                             },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Outlined.Image, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.set_custom_bg_btn))
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    ModernSliderItem(
-                        title = stringResource(R.string.set_bg_blur_title),
-                        valueLabel = "${uiConfig.backgroundBlurDp.toInt()} px",
-                        icon = Icons.Outlined.BlurOn,
-                        value = uiConfig.backgroundBlurDp,
-                        onValueChange = { blurVal ->
-                            settingsViewModel.updateUiAppearance { it.copy(backgroundBlurDp = blurVal) }
-                        },
-                        valueRange = 0f..25f,
-                        minLabel = "0 px",
-                        maxLabel = "25 px",
-                        stepSize = 1f
-                    )
-
-                    Spacer(Modifier.height(8.dp))
-                    ModernSliderItem(
-                        title = stringResource(R.string.set_bg_dim_title),
-                        valueLabel = "${(uiConfig.backgroundDimAlpha * 100).toInt()} %",
-                        icon = Icons.Outlined.Brightness4,
-                        value = uiConfig.backgroundDimAlpha,
-                        onValueChange = { darkVal ->
-                            settingsViewModel.updateUiAppearance { it.copy(backgroundDimAlpha = darkVal) }
-                        },
-                        valueRange = 0f..0.7f,
-                        minLabel = "0 %",
-                        maxLabel = "70 %",
-                        stepSize = 0.05f
-                    )
-
-                    Spacer(Modifier.height(8.dp))
-                    ModernToggleRow(
-                        title = stringResource(R.string.set_auto_warm_title),
-                        subtitle = stringResource(R.string.set_auto_warm_sub),
-                        icon = Icons.Outlined.WbSunny,
-                        checked = uiConfig.autoWarmEveningFilter,
-                        onCheckedChange = { warm ->
-                            settingsViewModel.updateUiAppearance { it.copy(autoWarmEveningFilter = warm) }
-                        }
-                    )
-
-                    Spacer(Modifier.height(16.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    Spacer(Modifier.height(16.dp))
-
-                    // SECTION 2: Farben & Akzente
-                    Text(
-                        text = stringResource(R.string.set_colors_accents_sec),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = stringResource(R.string.set_select_accent_color),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        items(AppAccentColor.entries) { accent ->
-                            val isSelected = uiConfig.accentPreset == accent
-                            val color = Color(accent.colorHex)
-                            Surface(
-                                shape = CircleShape,
-                                color = color,
-                                border = BorderStroke(if (isSelected) 3.dp else 1.dp, if (isSelected) MaterialTheme.colorScheme.primary else Color.White),
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .clickable {
-                                        settingsViewModel.updateUiAppearance { it.copy(accentPreset = accent) }
-                                    }
-                            ) {
-                                if (isSelected) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.set_customize_loc_colors),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Kühlschrank", "Gefrierfach", "Vorratskammer", "Obstkorb").forEach { loc ->
-                            val currentColorInt = uiConfig.locationColors[loc] ?: 0xFFE0F2FE.toInt()
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(com.example.myapplication.ui.getLocalizedLocation(loc), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf(0xFFE0F2FE.toInt(), 0xFFD8B4FE.toInt(), 0xFFFEF08A.toInt(), 0xFFFED7AA.toInt(), 0xFFDCFCE7.toInt(), 0xFFFCE7F3.toInt()).forEach { hexInt ->
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = Color(hexInt),
-                                            border = BorderStroke(if (currentColorInt == hexInt) 2.dp else 1.dp, if (currentColorInt == hexInt) MaterialTheme.colorScheme.primary else Color.LightGray),
-                                            modifier = Modifier
-                                                .size(26.dp)
-                                                .clip(CircleShape)
-                                                .clickable {
-                                                    val updatedMap = uiConfig.locationColors.toMutableMap()
-                                                    updatedMap[loc] = hexInt
-                                                    settingsViewModel.updateUiAppearance { it.copy(locationColors = updatedMap) }
-                                                }
-                                        ) {}
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    Spacer(Modifier.height(16.dp))
-
-                    // SECTION 3: Karten, Glas & Symbole
-                    Text(
-                        text = stringResource(R.string.set_cards_glass_sec),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(CardStyle.entries) { style ->
-                            FilterChip(
-                                selected = uiConfig.cardStyle == style,
-                                onClick = {
-                                    settingsViewModel.updateUiAppearance { it.copy(cardStyle = style) }
-                                },
-                                label = { Text(style.displayName) }
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    ModernSliderItem(
-                        title = stringResource(R.string.set_card_opacity_title),
-                        valueLabel = "${(uiConfig.cardOpacity * 100).toInt()} %",
-                        icon = Icons.Outlined.Opacity,
-                        value = uiConfig.cardOpacity,
-                        onValueChange = { op ->
-                            settingsViewModel.updateUiAppearance { it.copy(cardOpacity = op) }
-                        },
-                        valueRange = 0.55f..1.0f,
-                        minLabel = "55 %",
-                        maxLabel = "100 %",
-                        stepSize = 0.05f
-                    )
-
-                    Spacer(Modifier.height(8.dp))
-                    ModernSliderItem(
-                        title = stringResource(R.string.set_corner_radius_title),
-                        valueLabel = "${uiConfig.cardCornerRadiusDp} dp",
-                        icon = Icons.Outlined.RoundedCorner,
-                        value = uiConfig.cardCornerRadiusDp.toFloat(),
-                        onValueChange = { rad ->
-                            val rInt = rad.toInt()
-                            cornerRadius = rInt
-                            viewModel?.setCardCornerRadius(rInt)
-                            settingsViewModel.updateUiAppearance { it.copy(cardCornerRadiusDp = rInt) }
-                        },
-                        valueRange = 8f..28f,
-                        minLabel = "8 dp",
-                        maxLabel = "28 dp",
-                        stepSize = 1f
-                    )
-
-                    Spacer(Modifier.height(16.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    Spacer(Modifier.height(16.dp))
-
-                    Text(
-                        text = stringResource(R.string.set_inventory_design_sec),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.height(8.dp))
-
-                    Button(
-                        onClick = {
-                            settingsViewModel.updateUiAppearance {
-                                it.copy(
-                                    inventoryCardStyle = com.example.myapplication.data.InventoryCardStyle.GLASSMORPHISM,
-                                    expiryIndicatorStyle = com.example.myapplication.data.ExpiryIndicatorStyle.RADIAL_RING
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                    ) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.preset_glass_tacho), fontWeight = FontWeight.Bold)
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    Text(text = stringResource(R.string.card_style_label), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(com.example.myapplication.data.InventoryCardStyle.entries) { st ->
-                            FilterChip(
-                                selected = uiConfig.inventoryCardStyle == st,
-                                onClick = { settingsViewModel.updateUiAppearance { it.copy(inventoryCardStyle = st) } },
-                                label = { Text(st.displayName) }
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-                    Text(text = stringResource(R.string.expiry_indicator_label), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(com.example.myapplication.data.ExpiryIndicatorStyle.entries) { ind ->
-                            FilterChip(
-                                selected = uiConfig.expiryIndicatorStyle == ind,
-                                onClick = { settingsViewModel.updateUiAppearance { it.copy(expiryIndicatorStyle = ind) } },
-                                label = { Text(ind.displayName) }
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-                    Text(text = stringResource(R.string.grouping_mode_label), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(com.example.myapplication.data.InventoryGroupingMode.entries) { grp ->
-                            FilterChip(
-                                selected = uiConfig.inventoryGroupingMode == grp,
-                                onClick = { settingsViewModel.updateUiAppearance { it.copy(inventoryGroupingMode = grp) } },
-                                label = { Text(grp.displayName) }
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(stringResource(R.string.stack_identical_items), style = MaterialTheme.typography.bodyMedium)
-                        Switch(
-                            checked = uiConfig.stackIdenticalItems,
-                            onCheckedChange = { checked -> settingsViewModel.updateUiAppearance { it.copy(stackIdenticalItems = checked) } }
                         )
                     }
 
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(stringResource(R.string.show_card_quick_actions), style = MaterialTheme.typography.bodyMedium)
-                        Switch(
-                            checked = uiConfig.showCardQuickActions,
-                            onCheckedChange = { checked -> settingsViewModel.updateUiAppearance { it.copy(showCardQuickActions = checked) } }
-                        )
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    Spacer(Modifier.height(16.dp))
-
-                    Text(
-                        text = stringResource(R.string.set_logo_variant_title),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        designStyles.forEach { (styleKey, styleTitle, pair) ->
-                            val (styleDesc, iconResId) = pair
-                            val isSelected = (currentDesignStyle == styleKey)
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                                border = BorderStroke(
-                                    if (isSelected) 2.dp else 1.dp,
-                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        settingsViewModel.setAppDesignStyle(styleKey)
-                                        viewModel?.setAppDesignStyle(styleKey)
-                                    }
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                    if (searchQuery.isNotBlank()) {
+                        if (searchResults.isEmpty()) {
+                            item {
+                                ElevatedCard(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp)
                                 ) {
-                                    Box(
+                                    Column(
                                         modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(MaterialTheme.colorScheme.surface),
-                                        contentAlignment = Alignment.Center
+                                            .fillMaxWidth()
+                                            .padding(24.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Icon(
-                                            painter = painterResource(id = iconResId),
-                                            contentDescription = styleTitle,
-                                            tint = Color.Unspecified,
-                                            modifier = Modifier.size(26.dp)
-                                        )
-                                    }
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = styleTitle,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            Icons.Default.SearchOff,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(32.dp)
                                         )
                                         Text(
-                                            text = styleDesc,
-                                            style = MaterialTheme.typography.bodySmall,
+                                            text = stringResource(R.string.set_search_no_results),
+                                            style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    RadioButton(
-                                        selected = isSelected,
-                                        onClick = {
-                                            settingsViewModel.setAppDesignStyle(styleKey)
-                                            viewModel?.setAppDesignStyle(styleKey)
-                                        },
-                                        colors = RadioButtonDefaults.colors(
-                                            selectedColor = MaterialTheme.colorScheme.primary
+                                }
+                            }
+                        } else {
+                            items(searchResults, key = { it.id }) { hit ->
+                                ElevatedCard(
+                                    onClick = {
+                                        searchQuery = ""
+                                        openCategory(hit.categoryId, hit.subSectionId)
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(hit.titleRes),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                text = "${stringResource(hit.categoryTitleRes)} · ${stringResource(hit.subtitleRes)}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Icon(
+                                            Icons.Default.ChevronRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
-                                    )
+                                    }
                                 }
                             }
                         }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    Spacer(Modifier.height(16.dp))
-
-                    // SECTION 4: Schrift, Größe & Lesbarkeit
-                    Text(
-                        text = stringResource(R.string.set_font_size_sec),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(LayoutDensity.entries) { density ->
-                            FilterChip(
-                                selected = uiConfig.layoutDensity == density,
-                                onClick = {
-                                    val isCompact = density == LayoutDensity.COMPACT
-                                    compactMode = isCompact
-                                    viewModel?.setCompactMode(isCompact)
-                                    settingsViewModel.updateUiAppearance { it.copy(layoutDensity = density) }
-                                },
-                                label = { Text(getLocalizedLayoutDensity(density)) }
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    ModernSliderItem(
-                        title = stringResource(R.string.set_font_scale_title),
-                        valueLabel = "${(uiConfig.appFontScale * 100).toInt()} %",
-                        icon = Icons.Outlined.TextFields,
-                        value = uiConfig.appFontScale,
-                        onValueChange = { scale ->
-                            settingsViewModel.updateUiAppearance { it.copy(appFontScale = scale) }
-                        },
-                        valueRange = 0.9f..1.3f,
-                        minLabel = "90 %",
-                        maxLabel = "130 %",
-                        stepSize = 0.05f
-                    )
-
-                    Spacer(Modifier.height(8.dp))
-                    ModernToggleRow(
-                        title = stringResource(R.string.set_high_contrast_title),
-                        subtitle = stringResource(R.string.set_high_contrast_sub),
-                        icon = Icons.Outlined.FormatBold,
-                        checked = uiConfig.highContrastText,
-                        onCheckedChange = { font ->
-                            settingsViewModel.updateUiAppearance { it.copy(highContrastText = font) }
-                        }
-                    )
-
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = stringResource(R.string.set_product_img_mode),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(ProductImageMode.entries) { imgMode ->
-                            FilterChip(
-                                selected = uiConfig.productImageMode == imgMode,
-                                onClick = {
-                                    settingsViewModel.updateUiAppearance { it.copy(productImageMode = imgMode) }
-                                },
-                                label = { Text(getLocalizedProductImageMode(imgMode)) }
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = stringResource(R.string.set_mhd_display_fmt),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(MhdDisplayFormat.entries) { mhdFmt ->
-                            FilterChip(
-                                selected = uiConfig.mhdDisplayMode == mhdFmt,
-                                onClick = {
-                                    settingsViewModel.updateUiAppearance { it.copy(mhdDisplayMode = mhdFmt) }
-                                },
-                                label = { Text(getLocalizedMhdDisplayFormat(mhdFmt)) }
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    Spacer(Modifier.height(16.dp))
-
-                    // SECTION 5: Navigation & Bewegung
-                    Text(
-                        text = stringResource(R.string.set_nav_motion_sec),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(NavBarStyle.entries) { navStyle ->
-                            FilterChip(
-                                selected = uiConfig.navBarStyle == navStyle,
-                                onClick = {
-                                    settingsViewModel.updateUiAppearance { it.copy(navBarStyle = navStyle) }
-                                },
-                                label = { Text(getLocalizedNavBarStyle(navStyle)) }
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-                    ModernToggleRow(
-                        title = stringResource(R.string.set_list_anim_title),
-                        subtitle = stringResource(R.string.set_list_anim_sub),
-                        icon = Icons.Outlined.Animation,
-                        checked = uiConfig.enableAnimations,
-                        onCheckedChange = { anim ->
-                            settingsViewModel.updateUiAppearance { it.copy(enableAnimations = anim) }
-                        }
-                    )
-
-                    Spacer(Modifier.height(8.dp))
-                    ModernToggleRow(
-                        title = stringResource(R.string.set_haptic_title),
-                        subtitle = stringResource(R.string.set_haptic_sub),
-                        icon = Icons.Outlined.Vibration,
-                        checked = uiConfig.enableHaptics,
-                        onCheckedChange = { hap ->
-                            settingsViewModel.updateUiAppearance { it.copy(enableHaptics = hap) }
-                        }
-                    )
-
-                    Spacer(Modifier.height(16.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    Spacer(Modifier.height(16.dp))
-
-                    Text(
-                        text = stringResource(R.string.set_save_share_design),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                val json = settingsViewModel.exportAppearanceJson()
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("UiAppearanceConfig", json))
-                                Toast.makeText(context, "Design-Code in Zwischenablage kopiert!", Toast.LENGTH_SHORT).show()
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.set_copy_design))
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                val clipText = clipboard.primaryClip?.getItemAt(0)?.text?.toString() ?: ""
-                                if (clipText.isNotBlank() && settingsViewModel.importAppearanceJson(clipText)) {
-                                    Toast.makeText(context, "Design erfolgreich importiert!", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    Toast.makeText(context, "Kein gültiges Design-Format", Toast.LENGTH_SHORT).show()
+                    } else {
+                        // BASIS (SCHNELLZUGRIFF)
+                        item {
+                            ModernSettingsCard(
+                                title = stringResource(R.string.set_basis_section_title),
+                                subtitle = stringResource(R.string.set_hub_appearance_sub_hint),
+                                icon = Icons.Outlined.Tune,
+                                iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                iconColor = MaterialTheme.colorScheme.primary
+                            ) {
+                                // 1) E-Mail-Bon-Abruf Schnellstatus
+                                Surface(
+                                    onClick = { openCategory(SettingsCategories.CAT_EMAIL, SettingsCategories.SUB_EMAIL_CONFIG) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.Email,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.set_basis_email_label),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                text = emailLiveStatus,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Icon(
+                                            Icons.Default.ChevronRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.set_paste_design))
-                        }
-                    }
 
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = {
-                            settingsViewModel.resetAppearanceToDefault()
-                            Toast.makeText(context, "Standard wiederhergestellt", Toast.LENGTH_SHORT).show()
-                        },
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Outlined.RestartAlt, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.set_restore_default))
+                                Spacer(Modifier.height(10.dp))
+
+                                // 2) MHD-Warntage Schnellwahl
+                                Text(
+                                    text = "${stringResource(R.string.set_basis_mhd_label)}: ${stringResource(R.string.set_from_days_fmt, expiryDays)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    listOf(1, 3, 5, 7).forEach { days ->
+                                        FilterChip(
+                                            selected = expiryDays == days,
+                                            onClick = {
+                                                expiryDays = days
+                                                viewModel?.setExpiryWarningDays(days)
+                                            },
+                                            label = {
+                                                Text(
+                                                    if (days == 1) stringResource(R.string.set_one_day)
+                                                    else stringResource(R.string.set_days_fmt, days)
+                                                )
+                                            }
+                                        )
+                                    }
+                                }
+
+                                Spacer(Modifier.height(10.dp))
+
+                                // 3) Hell / Dunkel / System
+                                Text(
+                                    text = stringResource(R.string.set_theme_mode_title),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    AppThemeMode.entries.forEach { mode ->
+                                        FilterChip(
+                                            selected = uiConfig.themeMode == mode,
+                                            onClick = {
+                                                settingsViewModel.updateUiAppearance { it.copy(themeMode = mode) }
+                                            },
+                                            label = { Text(mode.displayName) }
+                                        )
+                                    }
+                                }
+
+                                Spacer(Modifier.height(10.dp))
+
+                                // 4) Vorrat bereinigen & Duplikate prüfen
+                                FilledTonalButton(
+                                    onClick = { showInventoryCleanupDialog = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Outlined.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.cleanup_open_btn), fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+
+                        // 6 THEMEN-KACHELN MIT LIVE-STATUS
+                        item {
+                            SettingsCategoryTile(
+                                title = stringResource(R.string.set_cat_appearance_title),
+                                statusText = "${uiConfig.themeMode.displayName} · ${uiConfig.cardStyle.displayName} · ${uiConfig.cardCornerRadiusDp} dp",
+                                icon = Icons.Outlined.Palette,
+                                iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                iconColor = MaterialTheme.colorScheme.primary,
+                                onClick = { openCategory(SettingsCategories.CAT_APPEARANCE, null) }
+                            )
+                        }
+                        item {
+                            SettingsCategoryTile(
+                                title = stringResource(R.string.set_cat_inventory_title),
+                                statusText = "$filterModeShort · ${uiConfig.inventoryCardStyle.displayName}",
+                                icon = Icons.Outlined.ViewAgenda,
+                                iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                iconColor = MaterialTheme.colorScheme.secondary,
+                                onClick = { openCategory(SettingsCategories.CAT_INVENTORY, null) }
+                            )
+                        }
+                        item {
+                            SettingsCategoryTile(
+                                title = stringResource(R.string.set_cat_email_title),
+                                statusText = emailLiveStatus,
+                                icon = Icons.Outlined.Email,
+                                iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                iconColor = MaterialTheme.colorScheme.tertiary,
+                                onClick = { openCategory(SettingsCategories.CAT_EMAIL, SettingsCategories.SUB_EMAIL_CONFIG) }
+                            )
+                        }
+                        item {
+                            val householdLabel = if (householdSize == 1) stringResource(R.string.set_one_person) else stringResource(R.string.set_persons_fmt, householdSize)
+                            SettingsCategoryTile(
+                                title = stringResource(R.string.set_cat_notifications_title),
+                                statusText = "${stringResource(R.string.set_from_days_fmt, expiryDays)} · $householdLabel",
+                                icon = Icons.Outlined.NotificationsActive,
+                                iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                iconColor = MaterialTheme.colorScheme.secondary,
+                                onClick = { openCategory(SettingsCategories.CAT_NOTIFICATIONS, null) }
+                            )
+                        }
+                        item {
+                            SettingsCategoryTile(
+                                title = stringResource(R.string.set_cat_data_title),
+                                statusText = "Backup · ${learnedCorrections.size} ${stringResource(R.string.set_show_learned_terms)}",
+                                icon = Icons.Outlined.Storage,
+                                iconContainerColor = MaterialTheme.colorScheme.errorContainer,
+                                iconColor = MaterialTheme.colorScheme.error,
+                                onClick = { openCategory(SettingsCategories.CAT_DATA, null) }
+                            )
+                        }
+                        item {
+                            SettingsCategoryTile(
+                                title = stringResource(R.string.set_cat_help_title),
+                                statusText = "${stringResource(R.string.set_help_open_manual_btn)} · v${com.example.myapplication.BuildConfig.VERSION_NAME}",
+                                icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                                iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                iconColor = MaterialTheme.colorScheme.primary,
+                                onClick = { openCategory(SettingsCategories.CAT_HELP, null) }
+                            )
+                        }
                     }
                 }
             }
 
-            // FIX: Mehrsprachige App-Oberfläche (9 Sprachen + Systemstandard) mit In-App-Sprachumschalter in den Einstellungen integriert.
-            // SPRACHE / LANGUAGE SELECTION
-            item {
-                val currentLanguageTag by settingsViewModel.appLanguageTag.collectAsState()
+            // 1. AUSSEHEN & DESIGN (MIT FESTER LIVE-VORSCHAU & ERWEITERT / DESIGN-STUDIO)
+            SettingsCategories.CAT_APPEARANCE -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        UiDesignStudioLivePreviewCard(config = uiConfig)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.set_advanced_studio_badge),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // A) Theme, Start-Animation & Profile
+                        item {
+                            SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_THEME_ANIM) {
+                                CollapsibleSettingsCategory(
+                                    title = stringResource(R.string.set_sub_theme_anim_title),
+                                    icon = Icons.Outlined.Palette,
+                                    expanded = expandedSectionId == SettingsCategories.SUB_THEME_ANIM,
+                                    onToggle = {
+                                        expandedSectionId = if (expandedSectionId == SettingsCategories.SUB_THEME_ANIM) null else SettingsCategories.SUB_THEME_ANIM
+                                    }
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.set_theme_mode_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        AppThemeMode.entries.forEach { mode ->
+                                            FilterChip(
+                                                selected = uiConfig.themeMode == mode,
+                                                onClick = { settingsViewModel.updateUiAppearance { it.copy(themeMode = mode) } },
+                                                label = { Text(mode.displayName) }
+                                            )
+                                        }
+                                    }
+
+                                    Text(
+                                        text = stringResource(R.string.setting_startup_animation),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        var animDropdownExpanded by remember { mutableStateOf(false) }
+                                        Box(modifier = Modifier.weight(1.65f)) {
+                                            OutlinedButton(
+                                                onClick = { animDropdownExpanded = true },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                                            ) {
+                                                Text(
+                                                    text = getLocalizedAnimStyleName(uiConfig.startupAnimationStyle),
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    fontSize = 13.sp,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            }
+                                            DropdownMenu(
+                                                expanded = animDropdownExpanded,
+                                                onDismissRequest = { animDropdownExpanded = false }
+                                            ) {
+                                                StartupAnimationStyle.entries.forEach { style ->
+                                                    val isSelected = uiConfig.startupAnimationStyle == style
+                                                    DropdownMenuItem(
+                                                        text = {
+                                                            Text(
+                                                                text = getLocalizedAnimStyleName(style),
+                                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                            )
+                                                        },
+                                                        trailingIcon = if (isSelected) {
+                                                            { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+                                                        } else null,
+                                                        modifier = if (isSelected) {
+                                                            Modifier.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
+                                                        } else Modifier,
+                                                        onClick = {
+                                                            animDropdownExpanded = false
+                                                            AppLogger.log(AppLogger.Level.INFO, AppLogger.Category.UI, "Start-Animation geändert: ${style.name}")
+                                                            settingsViewModel.updateUiAppearance { it.copy(startupAnimationStyle = style) }
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Button(
+                                            onClick = {
+                                                AppLogger.log(AppLogger.Level.INFO, AppLogger.Category.UI, "Start-Animation Vorschau: ${uiConfig.startupAnimationStyle.name}")
+                                                testPreviewAnimation = uiConfig.startupAnimationStyle
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.setting_preview_animation),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                fontSize = 13.sp
+                                            )
+                                        }
+                                    }
+
+                                    Text(
+                                        text = stringResource(R.string.set_design_profiles),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    val freshProfileStr = stringResource(R.string.profile_hell_frisch)
+                                    val darkModernStr = stringResource(R.string.profile_dunkel_modern)
+                                    val oledStr = stringResource(R.string.profile_oled_kontrast)
+                                    val kompaktStr = stringResource(R.string.profile_kompakt_hell)
+                                    LazyRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        items(
+                                            listOf(
+                                                Triple(freshProfileStr, Color(0xFF426B4A), BackgroundPreset.FRESH_MINT),
+                                                Triple(darkModernStr, Color(0xFFB4D5AF), BackgroundPreset.SLATE_DARK),
+                                                Triple(oledStr, Color(0xFF00E676), BackgroundPreset.SLATE_DARK),
+                                                Triple(kompaktStr, Color(0xFF9A5528), BackgroundPreset.WARM_LINEN)
+                                            )
+                                        ) { (profileName, tileColor, preset) ->
+                                            ElevatedCard(
+                                                modifier = Modifier
+                                                    .width(130.dp)
+                                                    .clickable {
+                                                        when (profileName) {
+                                                            freshProfileStr -> settingsViewModel.updateUiAppearance {
+                                                                it.copy(
+                                                                    themeMode = AppThemeMode.LIGHT,
+                                                                    backgroundPreset = preset,
+                                                                    cardStyle = CardStyle.ELEVATED_3D,
+                                                                    accentPreset = AppAccentColor.SAGE
+                                                                )
+                                                            }
+                                                            darkModernStr -> settingsViewModel.updateUiAppearance {
+                                                                it.copy(
+                                                                    themeMode = AppThemeMode.DARK,
+                                                                    backgroundPreset = preset,
+                                                                    cardStyle = CardStyle.ELEVATED_3D,
+                                                                    accentPreset = AppAccentColor.SAGE
+                                                                )
+                                                            }
+                                                            oledStr -> settingsViewModel.updateUiAppearance {
+                                                                it.copy(
+                                                                    themeMode = AppThemeMode.OLED_BLACK,
+                                                                    backgroundPreset = preset,
+                                                                    cardStyle = CardStyle.OUTLINED_FLAT,
+                                                                    accentPreset = AppAccentColor.OCEAN
+                                                                )
+                                                            }
+                                                            kompaktStr -> settingsViewModel.updateUiAppearance {
+                                                                it.copy(
+                                                                    themeMode = AppThemeMode.LIGHT,
+                                                                    backgroundPreset = preset,
+                                                                    cardStyle = CardStyle.OUTLINED_FLAT,
+                                                                    layoutDensity = LayoutDensity.COMPACT,
+                                                                    accentPreset = AppAccentColor.TERRACOTTA
+                                                                )
+                                                            }
+                                                        }
+                                                    },
+                                                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(8.dp).fillMaxWidth(),
+                                                    horizontalAlignment = Alignment.CenterHorizontally
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(24.dp)
+                                                            .clip(CircleShape)
+                                                            .background(tileColor)
+                                                    )
+                                                    Spacer(Modifier.height(4.dp))
+                                                    Text(
+                                                        text = profileName,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // B) Hintergrund, Lichtstimmung & Farben
+                        item {
+                            SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_BG_COLORS) {
+                                CollapsibleSettingsCategory(
+                                    title = stringResource(R.string.set_sub_bg_colors_title),
+                                    icon = Icons.Outlined.ColorLens,
+                                    expanded = expandedSectionId == SettingsCategories.SUB_BG_COLORS,
+                                    onToggle = {
+                                        expandedSectionId = if (expandedSectionId == SettingsCategories.SUB_BG_COLORS) null else SettingsCategories.SUB_BG_COLORS
+                                    }
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.set_bg_lighting_sec),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        BackgroundPreset.entries.forEach { preset ->
+                                            FilterChip(
+                                                selected = uiConfig.backgroundPreset == preset,
+                                                onClick = {
+                                                    if (preset == BackgroundPreset.CUSTOM_IMAGE) {
+                                                        try {
+                                                            photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                                        } catch (_: Exception) {}
+                                                    } else {
+                                                        settingsViewModel.updateUiAppearance { it.copy(backgroundPreset = preset) }
+                                                    }
+                                                },
+                                                label = { Text(preset.displayName) }
+                                            )
+                                        }
+                                    }
+
+                                    ModernSliderItem(
+                                        title = stringResource(R.string.set_bg_blur_title),
+                                        valueLabel = "${uiConfig.backgroundBlurDp.toInt()} px",
+                                        icon = Icons.Outlined.BlurOn,
+                                        value = uiConfig.backgroundBlurDp,
+                                        onValueChange = { blurVal -> settingsViewModel.updateUiAppearance { it.copy(backgroundBlurDp = blurVal) } },
+                                        valueRange = 0f..25f,
+                                        minLabel = "0 px",
+                                        maxLabel = "25 px",
+                                        stepSize = 1f
+                                    )
+                                    ModernSliderItem(
+                                        title = stringResource(R.string.set_bg_dim_title),
+                                        valueLabel = "${(uiConfig.backgroundDimAlpha * 100).toInt()} %",
+                                        icon = Icons.Outlined.Brightness4,
+                                        value = uiConfig.backgroundDimAlpha,
+                                        onValueChange = { darkVal -> settingsViewModel.updateUiAppearance { it.copy(backgroundDimAlpha = darkVal) } },
+                                        valueRange = 0f..0.7f,
+                                        minLabel = "0 %",
+                                        maxLabel = "70 %",
+                                        stepSize = 0.05f
+                                    )
+                                    ModernToggleRow(
+                                        title = stringResource(R.string.set_auto_warm_title),
+                                        subtitle = stringResource(R.string.set_auto_warm_sub),
+                                        icon = Icons.Outlined.WbSunny,
+                                        checked = uiConfig.autoWarmEveningFilter,
+                                        onCheckedChange = { warm -> settingsViewModel.updateUiAppearance { it.copy(autoWarmEveningFilter = warm) } }
+                                    )
+
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                                    Text(
+                                        text = stringResource(R.string.set_select_accent_color),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        items(AppAccentColor.entries) { accent ->
+                                            val isSelected = uiConfig.accentPreset == accent
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = Color(accent.colorHex),
+                                                border = BorderStroke(if (isSelected) 3.dp else 1.dp, if (isSelected) MaterialTheme.colorScheme.primary else Color.White),
+                                                modifier = Modifier
+                                                    .size(40.dp)
+                                                    .clip(CircleShape)
+                                                    .clickable { settingsViewModel.updateUiAppearance { it.copy(accentPreset = accent) } }
+                                            ) {
+                                                if (isSelected) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Text(
+                                        text = stringResource(R.string.set_customize_loc_colors),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("Kühlschrank", "Gefrierfach", "Vorratskammer", "Obstkorb").forEach { loc ->
+                                            val currentColorInt = uiConfig.locationColors[loc] ?: 0xFFE0F2FE.toInt()
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(com.example.myapplication.ui.getLocalizedLocation(loc), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    listOf(0xFFE0F2FE.toInt(), 0xFFD8B4FE.toInt(), 0xFFFEF08A.toInt(), 0xFFFED7AA.toInt(), 0xFFDCFCE7.toInt(), 0xFFFCE7F3.toInt()).forEach { hexInt ->
+                                                        Surface(
+                                                            shape = CircleShape,
+                                                            color = Color(hexInt),
+                                                            border = BorderStroke(if (currentColorInt == hexInt) 2.dp else 1.dp, if (currentColorInt == hexInt) MaterialTheme.colorScheme.primary else Color.LightGray),
+                                                            modifier = Modifier
+                                                                .size(26.dp)
+                                                                .clip(CircleShape)
+                                                                .clickable {
+                                                                    val updatedMap = uiConfig.locationColors.toMutableMap()
+                                                                    updatedMap[loc] = hexInt
+                                                                    settingsViewModel.updateUiAppearance { it.copy(locationColors = updatedMap) }
+                                                                }
+                                                        ) {}
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // C) Karten, App-Icons & Favoriten-Symbole
+                        item {
+                            SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_CARDS_ICONS) {
+                                CollapsibleSettingsCategory(
+                                    title = stringResource(R.string.set_sub_cards_icons_title),
+                                    icon = Icons.Outlined.Style,
+                                    expanded = expandedSectionId == SettingsCategories.SUB_CARDS_ICONS,
+                                    onToggle = {
+                                        expandedSectionId = if (expandedSectionId == SettingsCategories.SUB_CARDS_ICONS) null else SettingsCategories.SUB_CARDS_ICONS
+                                    }
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.set_cards_glass_sec),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        CardStyle.entries.forEach { style ->
+                                            FilterChip(
+                                                selected = uiConfig.cardStyle == style,
+                                                onClick = { settingsViewModel.updateUiAppearance { it.copy(cardStyle = style) } },
+                                                label = { Text(style.displayName) }
+                                            )
+                                        }
+                                    }
+
+                                    ModernSliderItem(
+                                        title = stringResource(R.string.set_card_opacity_title),
+                                        valueLabel = "${(uiConfig.cardOpacity * 100).toInt()} %",
+                                        icon = Icons.Outlined.Opacity,
+                                        value = uiConfig.cardOpacity,
+                                        onValueChange = { op -> settingsViewModel.updateUiAppearance { it.copy(cardOpacity = op) } },
+                                        valueRange = 0.55f..1.0f,
+                                        minLabel = "55 %",
+                                        maxLabel = "100 %",
+                                        stepSize = 0.05f
+                                    )
+                                    ModernSliderItem(
+                                        title = stringResource(R.string.set_corner_radius_title),
+                                        valueLabel = "${uiConfig.cardCornerRadiusDp} dp",
+                                        icon = Icons.Outlined.RoundedCorner,
+                                        value = uiConfig.cardCornerRadiusDp.toFloat(),
+                                        onValueChange = { rad ->
+                                            val rInt = rad.toInt()
+                                            cornerRadius = rInt
+                                            viewModel?.setCardCornerRadius(rInt)
+                                            settingsViewModel.updateUiAppearance { it.copy(cardCornerRadiusDp = rInt) }
+                                        },
+                                        valueRange = 8f..28f,
+                                        minLabel = "8 dp",
+                                        maxLabel = "28 dp",
+                                        stepSize = 1f
+                                    )
+
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                                    Text(
+                                        text = stringResource(R.string.set_logo_variant_title),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        designStyles.forEach { (styleKey, styleTitle, pair) ->
+                                            val (styleDesc, iconResId) = pair
+                                            val isSelected = (currentDesignStyle == styleKey)
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                                border = BorderStroke(
+                                                    if (isSelected) 2.dp else 1.dp,
+                                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                                ),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .clickable {
+                                                        settingsViewModel.setAppDesignStyle(styleKey)
+                                                        viewModel?.setAppDesignStyle(styleKey)
+                                                    }
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(36.dp)
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .background(MaterialTheme.colorScheme.surface),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(
+                                                            painter = painterResource(id = iconResId),
+                                                            contentDescription = styleTitle,
+                                                            tint = Color.Unspecified,
+                                                            modifier = Modifier.size(26.dp)
+                                                        )
+                                                    }
+                                                    Spacer(Modifier.width(10.dp))
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = styleTitle,
+                                                            style = MaterialTheme.typography.titleSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                        )
+                                                        Text(
+                                                            text = styleDesc,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                    RadioButton(
+                                                        selected = isSelected,
+                                                        onClick = {
+                                                            settingsViewModel.setAppDesignStyle(styleKey)
+                                                            viewModel?.setAppDesignStyle(styleKey)
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        fifteenIcons.forEach { (iconKey, iconVec) ->
+                                            val isSelected = favoriteIconName.equals(iconKey, ignoreCase = true)
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                                border = BorderStroke(
+                                                    if (isSelected) 2.dp else 1.dp,
+                                                    if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
+                                                ),
+                                                modifier = Modifier
+                                                    .size(40.dp)
+                                                    .clip(CircleShape)
+                                                    .clickable {
+                                                        favoriteIconName = iconKey
+                                                        viewModel?.setFavoriteIcon(iconKey)
+                                                    }
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = iconVec,
+                                                        contentDescription = iconKey,
+                                                        tint = if (isSelected) favoriteIconColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // D) Schrift, Lesbarkeit & Navigation
+                        item {
+                            SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_FONT_NAV) {
+                                CollapsibleSettingsCategory(
+                                    title = stringResource(R.string.set_sub_font_nav_title),
+                                    icon = Icons.Outlined.TextFields,
+                                    expanded = expandedSectionId == SettingsCategories.SUB_FONT_NAV,
+                                    onToggle = {
+                                        expandedSectionId = if (expandedSectionId == SettingsCategories.SUB_FONT_NAV) null else SettingsCategories.SUB_FONT_NAV
+                                    }
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.set_font_size_sec),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        LayoutDensity.entries.forEach { density ->
+                                            FilterChip(
+                                                selected = uiConfig.layoutDensity == density,
+                                                onClick = {
+                                                    val isCompact = density == LayoutDensity.COMPACT
+                                                    compactMode = isCompact
+                                                    viewModel?.setCompactMode(isCompact)
+                                                    settingsViewModel.updateUiAppearance { it.copy(layoutDensity = density) }
+                                                },
+                                                label = { Text(getLocalizedLayoutDensity(density)) }
+                                            )
+                                        }
+                                    }
+
+                                    ModernSliderItem(
+                                        title = stringResource(R.string.set_font_scale_title),
+                                        valueLabel = "${(uiConfig.appFontScale * 100).toInt()} %",
+                                        icon = Icons.Outlined.TextFields,
+                                        value = uiConfig.appFontScale,
+                                        onValueChange = { scale -> settingsViewModel.updateUiAppearance { it.copy(appFontScale = scale) } },
+                                        valueRange = 0.9f..1.3f,
+                                        minLabel = "90 %",
+                                        maxLabel = "130 %",
+                                        stepSize = 0.05f
+                                    )
+                                    ModernToggleRow(
+                                        title = stringResource(R.string.set_high_contrast_title),
+                                        subtitle = stringResource(R.string.set_high_contrast_sub),
+                                        icon = Icons.Outlined.FormatBold,
+                                        checked = uiConfig.highContrastText,
+                                        onCheckedChange = { font -> settingsViewModel.updateUiAppearance { it.copy(highContrastText = font) } }
+                                    )
+
+                                    Text(
+                                        text = stringResource(R.string.set_product_img_mode),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        ProductImageMode.entries.forEach { imgMode ->
+                                            FilterChip(
+                                                selected = uiConfig.productImageMode == imgMode,
+                                                onClick = { settingsViewModel.updateUiAppearance { it.copy(productImageMode = imgMode) } },
+                                                label = { Text(getLocalizedProductImageMode(imgMode)) }
+                                            )
+                                        }
+                                    }
+
+                                    Text(
+                                        text = stringResource(R.string.set_mhd_display_fmt),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        MhdDisplayFormat.entries.forEach { mhdFmt ->
+                                            FilterChip(
+                                                selected = uiConfig.mhdDisplayMode == mhdFmt,
+                                                onClick = { settingsViewModel.updateUiAppearance { it.copy(mhdDisplayMode = mhdFmt) } },
+                                                label = { Text(getLocalizedMhdDisplayFormat(mhdFmt)) }
+                                            )
+                                        }
+                                    }
+
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                                    Text(
+                                        text = stringResource(R.string.set_nav_motion_sec),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        NavBarStyle.entries.forEach { navStyle ->
+                                            FilterChip(
+                                                selected = uiConfig.navBarStyle == navStyle,
+                                                onClick = { settingsViewModel.updateUiAppearance { it.copy(navBarStyle = navStyle) } },
+                                                label = { Text(getLocalizedNavBarStyle(navStyle)) }
+                                            )
+                                        }
+                                    }
+
+                                    ModernToggleRow(
+                                        title = stringResource(R.string.set_list_anim_title),
+                                        subtitle = stringResource(R.string.set_list_anim_sub),
+                                        icon = Icons.Outlined.Animation,
+                                        checked = uiConfig.enableAnimations,
+                                        onCheckedChange = { anim -> settingsViewModel.updateUiAppearance { it.copy(enableAnimations = anim) } }
+                                    )
+                                    ModernToggleRow(
+                                        title = stringResource(R.string.set_haptic_title),
+                                        subtitle = stringResource(R.string.set_haptic_sub),
+                                        icon = Icons.Outlined.Vibration,
+                                        checked = uiConfig.enableHaptics,
+                                        onCheckedChange = { hap -> settingsViewModel.updateUiAppearance { it.copy(enableHaptics = hap) } }
+                                    )
+                                }
+                            }
+                        }
+
+                        // E) Design exportieren / importieren & Komplett-Reset
+                        item {
+                            SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_DESIGN_BACKUP) {
+                                CollapsibleSettingsCategory(
+                                    title = stringResource(R.string.set_sub_design_backup_title),
+                                    icon = Icons.Outlined.ContentCopy,
+                                    expanded = expandedSectionId == SettingsCategories.SUB_DESIGN_BACKUP,
+                                    onToggle = {
+                                        expandedSectionId = if (expandedSectionId == SettingsCategories.SUB_DESIGN_BACKUP) null else SettingsCategories.SUB_DESIGN_BACKUP
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                try {
+                                                    val json = settingsViewModel.exportAppearanceJson()
+                                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                    clipboard.setPrimaryClip(ClipData.newPlainText("UiAppearanceConfig", json))
+                                                    Toast.makeText(context, "Design-Code in Zwischenablage kopiert!", Toast.LENGTH_SHORT).show()
+                                                } catch (_: Exception) {}
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(stringResource(R.string.set_copy_design))
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                try {
+                                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                    val clipText = clipboard.primaryClip?.getItemAt(0)?.text?.toString() ?: ""
+                                                    if (clipText.isNotBlank() && settingsViewModel.importAppearanceJson(clipText)) {
+                                                        Toast.makeText(context, "Design erfolgreich importiert!", Toast.LENGTH_SHORT).show()
+                                                    } else {
+                                                        Toast.makeText(context, "Kein gültiges Design-Format", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                } catch (_: Exception) {}
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(Icons.Outlined.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(stringResource(R.string.set_paste_design))
+                                        }
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = { showGlobalDesignResetDialog = true },
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(Icons.Outlined.RestartAlt, contentDescription = null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(stringResource(R.string.set_restore_default))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. VORRAT & FILTER
+            SettingsCategories.CAT_INVENTORY -> {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_FILTER_MODE) {
+                            CollapsibleSettingsCategory(
+                                title = stringResource(R.string.set_sub_filter_mode_title),
+                                icon = Icons.Outlined.FilterAlt,
+                                expanded = expandedSectionId == SettingsCategories.SUB_FILTER_MODE,
+                                onToggle = {
+                                    expandedSectionId = if (expandedSectionId == SettingsCategories.SUB_FILTER_MODE) null else SettingsCategories.SUB_FILTER_MODE
+                                }
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.set_filter_mode_label),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    com.example.myapplication.data.FilterPresentationMode.entries.forEach { mode ->
+                                        val modeLabel = if (mode == com.example.myapplication.data.FilterPresentationMode.BOTTOM_SHEET) {
+                                            stringResource(R.string.set_filter_mode_bottom_sheet)
+                                        } else {
+                                            stringResource(R.string.set_filter_mode_accordion)
+                                        }
+                                        FilterChip(
+                                            selected = uiConfig.filterPresentationMode == mode,
+                                            onClick = { settingsViewModel.updateUiAppearance { it.copy(filterPresentationMode = mode) } },
+                                            label = { Text(modeLabel) }
+                                        )
+                                    }
+                                }
+
+                                ModernToggleRow(
+                                    title = stringResource(R.string.set_show_urgency_cards_title),
+                                    subtitle = stringResource(R.string.set_show_urgency_cards_sub),
+                                    icon = Icons.Outlined.Dashboard,
+                                    checked = uiConfig.showUrgencySummaryCards,
+                                    onCheckedChange = { checked -> settingsViewModel.updateUiAppearance { it.copy(showUrgencySummaryCards = checked) } }
+                                )
+
+                                ModernToggleRow(
+                                    title = stringResource(R.string.set_auto_collapse_filter_title),
+                                    subtitle = stringResource(R.string.set_auto_collapse_filter_sub),
+                                    icon = Icons.Outlined.UnfoldLess,
+                                    checked = uiConfig.autoCollapseFilterOnScroll,
+                                    onCheckedChange = { checked -> settingsViewModel.updateUiAppearance { it.copy(autoCollapseFilterOnScroll = checked) } }
+                                )
+                            }
+                        }
+                    }
+
+                    item {
+                        SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_INVENTORY_CARDS) {
+                            CollapsibleSettingsCategory(
+                                title = stringResource(R.string.set_sub_inv_cards_title),
+                                icon = Icons.Outlined.ViewAgenda,
+                                expanded = expandedSectionId == SettingsCategories.SUB_INVENTORY_CARDS,
+                                onToggle = {
+                                    expandedSectionId = if (expandedSectionId == SettingsCategories.SUB_INVENTORY_CARDS) null else SettingsCategories.SUB_INVENTORY_CARDS
+                                }
+                            ) {
+                                Button(
+                                    onClick = {
+                                        settingsViewModel.updateUiAppearance {
+                                            it.copy(
+                                                inventoryCardStyle = com.example.myapplication.data.InventoryCardStyle.GLASSMORPHISM,
+                                                expiryIndicatorStyle = com.example.myapplication.data.ExpiryIndicatorStyle.RADIAL_RING
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                                ) {
+                                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.preset_glass_tacho), fontWeight = FontWeight.Bold)
+                                }
+
+                                Text(text = stringResource(R.string.card_style_label), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    com.example.myapplication.data.InventoryCardStyle.entries.forEach { st ->
+                                        FilterChip(
+                                            selected = uiConfig.inventoryCardStyle == st,
+                                            onClick = { settingsViewModel.updateUiAppearance { it.copy(inventoryCardStyle = st) } },
+                                            label = { Text(st.displayName) }
+                                        )
+                                    }
+                                }
+
+                                Text(text = stringResource(R.string.expiry_indicator_label), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    com.example.myapplication.data.ExpiryIndicatorStyle.entries.forEach { ind ->
+                                        FilterChip(
+                                            selected = uiConfig.expiryIndicatorStyle == ind,
+                                            onClick = { settingsViewModel.updateUiAppearance { it.copy(expiryIndicatorStyle = ind) } },
+                                            label = { Text(ind.displayName) }
+                                        )
+                                    }
+                                }
+
+                                Text(text = stringResource(R.string.grouping_mode_label), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    com.example.myapplication.data.InventoryGroupingMode.entries.forEach { grp ->
+                                        FilterChip(
+                                            selected = uiConfig.inventoryGroupingMode == grp,
+                                            onClick = { settingsViewModel.updateUiAppearance { it.copy(inventoryGroupingMode = grp) } },
+                                            label = { Text(grp.displayName) }
+                                        )
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(stringResource(R.string.stack_identical_items), style = MaterialTheme.typography.bodyMedium)
+                                    Switch(
+                                        checked = uiConfig.stackIdenticalItems,
+                                        onCheckedChange = { checked -> settingsViewModel.updateUiAppearance { it.copy(stackIdenticalItems = checked) } }
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(stringResource(R.string.show_card_quick_actions), style = MaterialTheme.typography.bodyMedium)
+                                    Switch(
+                                        checked = uiConfig.showCardQuickActions,
+                                        onCheckedChange = { checked -> settingsViewModel.updateUiAppearance { it.copy(showCardQuickActions = checked) } }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_UNITS_BUDGET) {
+                            CollapsibleSettingsCategory(
+                                title = stringResource(R.string.set_sub_units_budget_title),
+                                icon = Icons.Outlined.Inventory2,
+                                expanded = expandedSectionId == SettingsCategories.SUB_UNITS_BUDGET,
+                                onToggle = {
+                                    expandedSectionId = if (expandedSectionId == SettingsCategories.SUB_UNITS_BUDGET) null else SettingsCategories.SUB_UNITS_BUDGET
+                                }
+                            ) {
+                                Text(
+                                    stringResource(R.string.set_units_card_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = newUnitInput,
+                                        onValueChange = { newUnitInput = it },
+                                        label = { Text(stringResource(R.string.set_new_unit_label)) },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Button(
+                                        onClick = {
+                                            if (newUnitInput.isNotBlank()) {
+                                                settingsViewModel.addCustomUnit(newUnitInput)
+                                                newUnitInput = ""
+                                            }
+                                        },
+                                        enabled = newUnitInput.isNotBlank(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                                    ) {
+                                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(stringResource(R.string.set_new_unit_btn))
+                                    }
+                                }
+
+                                if (customUnits.isNotEmpty()) {
+                                    Text(stringResource(R.string.set_custom_units_title), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        customUnits.forEach { unit ->
+                                            InputChip(
+                                                selected = false,
+                                                onClick = { },
+                                                label = { Text(unit, fontWeight = FontWeight.Medium) },
+                                                trailingIcon = {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Close,
+                                                        contentDescription = stringResource(R.string.loeschen),
+                                                        modifier = Modifier
+                                                            .size(16.dp)
+                                                            .clickable { settingsViewModel.deleteCustomUnit(unit) },
+                                                        tint = MaterialTheme.colorScheme.error
+                                                    )
+                                                },
+                                                shape = RoundedCornerShape(8.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                                OutlinedTextField(
+                                    value = budgetInput,
+                                    onValueChange = { input ->
+                                        val digits = input.filter { it.isDigit() }
+                                        budgetInput = digits
+                                        digits.toIntOrNull()?.let { settingsViewModel.setBudgetLimit(it) }
+                                    },
+                                    label = { Text(stringResource(R.string.set_budget_limit_label)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.Euro, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. E-MAIL & BON-IMPORT
+            SettingsCategories.CAT_EMAIL -> {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_EMAIL_CONFIG) {
+                            EmailSettingsSection(
+                                viewModel = settingsViewModel,
+                                onNavigateToReceiptScanner = onNavigateToReceiptScanner
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 4. HALTBARKEIT & BENACHRICHTIGUNGEN
+            SettingsCategories.CAT_NOTIFICATIONS -> {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_MHD_HOUSEHOLD) {
+                            CollapsibleSettingsCategory(
+                                title = stringResource(R.string.set_pantry_shelf_life_card),
+                                icon = Icons.Outlined.Timer,
+                                expanded = expandedSectionId == SettingsCategories.SUB_MHD_HOUSEHOLD,
+                                onToggle = {
+                                    expandedSectionId = if (expandedSectionId == SettingsCategories.SUB_MHD_HOUSEHOLD) null else SettingsCategories.SUB_MHD_HOUSEHOLD
+                                }
+                            ) {
+                                ModernSliderItem(
+                                    title = stringResource(R.string.set_mhd_warning_title),
+                                    valueLabel = stringResource(R.string.set_from_days_fmt, expiryDays),
+                                    icon = Icons.Outlined.NotificationsActive,
+                                    value = expiryDays.toFloat(),
+                                    onValueChange = {
+                                        expiryDays = it.toInt()
+                                        viewModel?.setExpiryWarningDays(expiryDays)
+                                    },
+                                    valueRange = 1f..14f,
+                                    minLabel = stringResource(R.string.set_one_day),
+                                    maxLabel = stringResource(R.string.set_days_fmt, 14),
+                                    stepSize = 1f
+                                )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                                ModernSliderItem(
+                                    title = stringResource(R.string.set_household_size_title),
+                                    valueLabel = if (householdSize == 1) stringResource(R.string.set_one_person) else stringResource(R.string.set_persons_fmt, householdSize),
+                                    icon = Icons.Outlined.People,
+                                    value = householdSize.toFloat(),
+                                    onValueChange = {
+                                        householdSize = it.toInt()
+                                        viewModel?.setHouseholdSize(householdSize)
+                                    },
+                                    valueRange = 1f..10f,
+                                    minLabel = stringResource(R.string.set_one_person),
+                                    maxLabel = stringResource(R.string.set_persons_fmt, 10),
+                                    stepSize = 1f
+                                )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                                ModernSliderItem(
+                                    title = stringResource(R.string.set_shelf_life_after_opening),
+                                    valueLabel = if (openedShelfLife == 1) stringResource(R.string.set_one_day) else stringResource(R.string.set_days_fmt, openedShelfLife),
+                                    icon = Icons.Outlined.HourglassBottom,
+                                    value = openedShelfLife.toFloat(),
+                                    onValueChange = { settingsViewModel.setOpenedShelfLife(it.toInt()) },
+                                    valueRange = 1f..14f,
+                                    steps = 12,
+                                    minLabel = "1 Tag",
+                                    maxLabel = "14 Tage",
+                                    stepSize = 1f
+                                )
+                            }
+                        }
+                    }
+
+                    item {
+                        SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_AUTOMATION_AI) {
+                            CollapsibleSettingsCategory(
+                                title = stringResource(R.string.set_automation_ai_card),
+                                icon = Icons.Outlined.SmartToy,
+                                expanded = expandedSectionId == SettingsCategories.SUB_AUTOMATION_AI,
+                                onToggle = {
+                                    expandedSectionId = if (expandedSectionId == SettingsCategories.SUB_AUTOMATION_AI) null else SettingsCategories.SUB_AUTOMATION_AI
+                                }
+                            ) {
+                                ModernToggleRow(
+                                    title = stringResource(R.string.set_auto_cat_title),
+                                    subtitle = stringResource(R.string.set_auto_cat_sub),
+                                    icon = Icons.Outlined.Category,
+                                    checked = autoCategorization,
+                                    onCheckedChange = { settingsViewModel.setAutoCategorization(it) }
+                                )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                                ModernToggleRow(
+                                    title = stringResource(R.string.set_offline_ai_title),
+                                    subtitle = stringResource(R.string.set_offline_ai_sub),
+                                    icon = Icons.Outlined.CloudOff,
+                                    checked = forceOfflineAi,
+                                    onCheckedChange = { settingsViewModel.setForceOfflineAi(it) }
+                                )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                                ModernToggleRow(
+                                    title = stringResource(R.string.set_auto_clean_shop_title),
+                                    subtitle = stringResource(R.string.set_auto_clean_shop_sub),
+                                    icon = Icons.Outlined.AutoDelete,
+                                    checked = autoCleanShoppingList,
+                                    onCheckedChange = { settingsViewModel.setAutoCleanShoppingList(it) }
+                                )
+
+                                Text(
+                                    stringResource(R.string.set_offer_popup_freq),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    val currentOfferPopupLabel = when (viewModel?.offerPopupInterval?.value) {
+                                        "ALWAYS" -> stringResource(R.string.set_popup_always)
+                                        "DAILY" -> stringResource(R.string.set_popup_daily)
+                                        "WEEKLY" -> stringResource(R.string.set_popup_weekly)
+                                        "NEVER" -> stringResource(R.string.set_popup_never)
+                                        else -> stringResource(R.string.set_popup_daily)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { offerPopupDropdownExpanded = true },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.Campaign, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(currentOfferPopupLabel, modifier = Modifier.weight(1f))
+                                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                                    }
+                                    DropdownMenu(
+                                        expanded = offerPopupDropdownExpanded,
+                                        onDismissRequest = { offerPopupDropdownExpanded = false }
+                                    ) {
+                                        listOf(
+                                            "ALWAYS" to stringResource(R.string.set_popup_always),
+                                            "DAILY" to stringResource(R.string.set_popup_daily),
+                                            "WEEKLY" to stringResource(R.string.set_popup_weekly),
+                                            "NEVER" to stringResource(R.string.set_popup_never)
+                                        ).forEach { (key, label) ->
+                                            DropdownMenuItem(
+                                                text = { Text(label) },
+                                                onClick = {
+                                                    viewModel?.setOfferPopupInterval(key)
+                                                    offerPopupDropdownExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 5. DATEN & WARTUNG
+            SettingsCategories.CAT_DATA -> {
                 val languages = remember {
                     listOf(
                         Triple("system", "Systemstandard", "🌐"),
@@ -1229,403 +2119,215 @@ fun SettingsScreen(
                     )
                 }
 
-                ModernSettingsCard(
-                    title = stringResource(R.string.sprache_titel),
-                    subtitle = stringResource(R.string.sprache_untertitel),
-                    icon = Icons.Outlined.Language,
-                    iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    iconColor = MaterialTheme.colorScheme.tertiary
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        items(languages) { (tag, name, flag) ->
-                            val isSelected = (currentLanguageTag == tag) || (currentLanguageTag.isEmpty() && tag == "system")
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = {
-                                    settingsViewModel.setAppLanguage(tag, context)
-                                },
-                                label = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(flag, fontSize = 16.sp)
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(name, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
-                                    }
-                                },
-                                leadingIcon = if (isSelected) {
-                                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                } else null
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 2. VORRAT & HALTBARKEIT
-            item {
-                ModernSettingsCard(
-                    title = stringResource(R.string.set_pantry_shelf_life_card),
-                    subtitle = stringResource(R.string.set_pantry_shelf_life_sub),
-                    icon = Icons.Outlined.Timer,
-                    iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    iconColor = MaterialTheme.colorScheme.secondary
-                ) {
-                    ModernSliderItem(
-                        title = stringResource(R.string.set_mhd_warning_title),
-                        valueLabel = stringResource(R.string.set_from_days_fmt, expiryDays),
-                        icon = Icons.Outlined.NotificationsActive,
-                        value = expiryDays.toFloat(),
-                        onValueChange = {
-                            expiryDays = it.toInt()
-                            viewModel?.setExpiryWarningDays(expiryDays)
-                        },
-                        valueRange = 1f..14f,
-                        minLabel = stringResource(R.string.set_one_day),
-                        maxLabel = stringResource(R.string.set_days_fmt, 14),
-                        stepSize = 1f
-                    )
-
-                    Spacer(Modifier.height(8.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    Spacer(Modifier.height(8.dp))
-
-                    ModernSliderItem(
-                        title = stringResource(R.string.set_household_size_title),
-                        valueLabel = if (householdSize == 1) stringResource(R.string.set_one_person) else stringResource(R.string.set_persons_fmt, householdSize),
-                        icon = Icons.Outlined.People,
-                        value = householdSize.toFloat(),
-                        onValueChange = {
-                            householdSize = it.toInt()
-                            viewModel?.setHouseholdSize(householdSize)
-                        },
-                        valueRange = 1f..10f,
-                        minLabel = stringResource(R.string.set_one_person),
-                        maxLabel = stringResource(R.string.set_persons_fmt, 10),
-                        stepSize = 1f
-                    )
-
-                    Spacer(Modifier.height(8.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    Spacer(Modifier.height(8.dp))
-
-                    ModernSliderItem(
-                        title = stringResource(R.string.set_shelf_life_after_opening),
-                        valueLabel = if (openedShelfLife == 1) stringResource(R.string.set_one_day) else stringResource(R.string.set_days_fmt, openedShelfLife),
-                        icon = Icons.Outlined.HourglassBottom,
-                        value = openedShelfLife.toFloat(),
-                        onValueChange = {
-                            settingsViewModel.setOpenedShelfLife(it.toInt())
-                        },
-                        valueRange = 1f..14f,
-                        steps = 12,
-                        minLabel = "1 Tag",
-                        maxLabel = "14 Tage",
-                        stepSize = 1f
-                    )
-                }
-            }
-
-            // 3. AUTOMATISIERUNG & KI
-            item {
-                ModernSettingsCard(
-                    title = stringResource(R.string.set_automation_ai_card),
-                    subtitle = stringResource(R.string.set_automation_ai_sub),
-                    icon = Icons.Outlined.SmartToy,
-                    iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    iconColor = MaterialTheme.colorScheme.tertiary
-                ) {
-                    ModernToggleRow(
-                        title = stringResource(R.string.set_auto_cat_title),
-                        subtitle = stringResource(R.string.set_auto_cat_sub),
-                        icon = Icons.Outlined.Category,
-                        checked = autoCategorization,
-                        onCheckedChange = { settingsViewModel.setAutoCategorization(it) }
-                    )
-
-                    Spacer(Modifier.height(8.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    Spacer(Modifier.height(8.dp))
-
-                    ModernToggleRow(
-                        title = stringResource(R.string.set_offline_ai_title),
-                        subtitle = stringResource(R.string.set_offline_ai_sub),
-                        icon = Icons.Outlined.CloudOff,
-                        checked = forceOfflineAi,
-                        onCheckedChange = { settingsViewModel.setForceOfflineAi(it) }
-                    )
-
-                    Spacer(Modifier.height(8.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    Spacer(Modifier.height(8.dp))
-
-                    ModernToggleRow(
-                        title = stringResource(R.string.set_auto_clean_shop_title),
-                        subtitle = stringResource(R.string.set_auto_clean_shop_sub),
-                        icon = Icons.Outlined.AutoDelete,
-                        checked = autoCleanShoppingList,
-                        onCheckedChange = { settingsViewModel.setAutoCleanShoppingList(it) }
-                    )
-
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        stringResource(R.string.set_offer_popup_freq),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(6.dp))
-
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        val currentOfferPopupLabel = when (viewModel?.offerPopupInterval?.value) {
-                            "ALWAYS" -> stringResource(R.string.set_popup_always)
-                            "DAILY" -> stringResource(R.string.set_popup_daily)
-                            "WEEKLY" -> stringResource(R.string.set_popup_weekly)
-                            "NEVER" -> stringResource(R.string.set_popup_never)
-                            else -> stringResource(R.string.set_popup_daily)
-                        }
-                        OutlinedButton(
-                            onClick = { offerPopupDropdownExpanded = true },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Outlined.Campaign, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(currentOfferPopupLabel, modifier = Modifier.weight(1f))
-                            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                        }
-                        DropdownMenu(
-                            expanded = offerPopupDropdownExpanded,
-                            onDismissRequest = { offerPopupDropdownExpanded = false }
-                        ) {
-                            listOf(
-                                "ALWAYS" to stringResource(R.string.set_popup_always),
-                                "DAILY" to stringResource(R.string.set_popup_daily),
-                                "WEEKLY" to stringResource(R.string.set_popup_weekly),
-                                "NEVER" to stringResource(R.string.set_popup_never)
-                            ).forEach { (key, label) ->
-                                DropdownMenuItem(
-                                    text = { Text(label) },
-                                    onClick = {
-                                        viewModel?.setOfferPopupInterval(key)
-                                        offerPopupDropdownExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 4. VERPACKUNGSEINHEITEN VERWALTEN
-            item {
-                ModernSettingsCard(
-                    title = stringResource(R.string.set_units_card_title),
-                    subtitle = stringResource(R.string.set_units_card_sub),
-                    icon = Icons.Outlined.Inventory2,
-                    iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    iconColor = MaterialTheme.colorScheme.primary
-                ) {
-                    Text(
-                        stringResource(R.string.set_units_card_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = newUnitInput,
-                            onValueChange = { newUnitInput = it },
-                            label = { Text(stringResource(R.string.set_new_unit_label)) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f)
-                        )
-                        Button(
-                            onClick = {
-                                if (newUnitInput.isNotBlank()) {
-                                    settingsViewModel.addCustomUnit(newUnitInput)
-                                    newUnitInput = ""
+                    item {
+                        SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_CLEANUP_BACKUP) {
+                            CollapsibleSettingsCategory(
+                                title = stringResource(R.string.set_sub_cleanup_backup_title),
+                                icon = Icons.Outlined.Storage,
+                                expanded = expandedSectionId == SettingsCategories.SUB_CLEANUP_BACKUP,
+                                onToggle = {
+                                    expandedSectionId = if (expandedSectionId == SettingsCategories.SUB_CLEANUP_BACKUP) null else SettingsCategories.SUB_CLEANUP_BACKUP
                                 }
-                            },
-                            enabled = newUnitInput.isNotBlank(),
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.set_new_unit_btn))
+                            ) {
+                                FilledTonalButton(
+                                    onClick = { showInventoryCleanupDialog = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Outlined.CleaningServices, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.cleanup_open_btn), fontWeight = FontWeight.SemiBold)
+                                }
+
+                                FilledTonalButton(
+                                    onClick = {
+                                        try {
+                                            settingsViewModel.createFullJsonBackup(context)
+                                            onExportBackup()
+                                        } catch (_: Exception) {}
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Outlined.CloudDownload, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.set_export_json_backup), fontWeight = FontWeight.SemiBold)
+                                }
+
+                                FilledTonalButton(
+                                    onClick = { showLearnedDialog = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Outlined.School, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("${stringResource(R.string.set_show_learned_terms)} (${learnedCorrections.size})")
+                                }
+
+                                OutlinedButton(
+                                    onClick = { showClearLearnedDialog = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
+                                ) {
+                                    Icon(Icons.Outlined.DeleteSweep, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.set_reset_learned_knowledge), fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
 
-                    if (customUnits.isNotEmpty()) {
-                        Spacer(Modifier.height(12.dp))
-                        Text(stringResource(R.string.set_custom_units_title), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(6.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            customUnits.forEach { unit ->
-                                InputChip(
-                                    selected = false,
-                                    onClick = { },
-                                    label = { Text(unit, fontWeight = FontWeight.Medium) },
-                                    trailingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = stringResource(R.string.loeschen),
-                                            modifier = Modifier
-                                                .size(16.dp)
-                                                .clickable { settingsViewModel.deleteCustomUnit(unit) },
-                                            tint = MaterialTheme.colorScheme.error
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(8.dp)
+                    item {
+                        SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_LANGUAGE_SYNC) {
+                            CollapsibleSettingsCategory(
+                                title = stringResource(R.string.set_sub_language_sync_title),
+                                icon = Icons.Outlined.Language,
+                                expanded = expandedSectionId == SettingsCategories.SUB_LANGUAGE_SYNC,
+                                onToggle = {
+                                    expandedSectionId = if (expandedSectionId == SettingsCategories.SUB_LANGUAGE_SYNC) null else SettingsCategories.SUB_LANGUAGE_SYNC
+                                }
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.sprache_untertitel),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    languages.forEach { (tag, name, flag) ->
+                                        val isSelected = (currentLanguageTag == tag) || (currentLanguageTag.isEmpty() && tag == "system")
+                                        FilterChip(
+                                            selected = isSelected,
+                                            onClick = { settingsViewModel.setAppLanguage(tag, context) },
+                                            label = {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(flag, fontSize = 15.sp)
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text(name, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                                                }
+                                            },
+                                            leadingIcon = if (isSelected) {
+                                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                            } else null
+                                        )
+                                    }
+                                }
+
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                                Text(
+                                    text = stringResource(R.string.set_sync_card_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                FilledTonalButton(
+                                    onClick = {
+                                        try {
+                                            context.startActivity(
+                                                Intent(context, com.example.myapplication.data.QuickSharePairingActivity::class.java)
+                                            )
+                                        } catch (_: Exception) {}
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Devices, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.set_pair_device_btn), fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_BLE_SCALE) {
+                            CollapsibleSettingsCategory(
+                                title = stringResource(R.string.set_sub_ble_scale_title),
+                                icon = Icons.Outlined.Bluetooth,
+                                expanded = expandedSectionId == SettingsCategories.SUB_BLE_SCALE,
+                                onToggle = {
+                                    expandedSectionId = if (expandedSectionId == SettingsCategories.SUB_BLE_SCALE) null else SettingsCategories.SUB_BLE_SCALE
+                                }
+                            ) {
+                                BluetoothScaleSection()
                             }
                         }
                     }
                 }
             }
 
-            // 5. BUDGET & AUSGABEN
-            item {
-                ModernSettingsCard(
-                    title = stringResource(R.string.set_budget_card_title),
-                    subtitle = stringResource(R.string.set_budget_card_sub),
-                    icon = Icons.Outlined.Savings,
-                    iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    iconColor = MaterialTheme.colorScheme.secondary
+            // 6. HILFE & INFO
+            SettingsCategories.CAT_HELP -> {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    OutlinedTextField(
-                        value = budgetInput,
-                        onValueChange = { input ->
-                            val digits = input.filter { it.isDigit() }
-                            budgetInput = digits
-                            digits.toIntOrNull()?.let { settingsViewModel.setBudgetLimit(it) }
-                        },
-                        label = { Text(stringResource(R.string.set_budget_limit_label)) },
-                        leadingIcon = {
-                            Icon(Icons.Outlined.Euro, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-
-            // 6. DATENVERWALTUNG & LERN-SPEICHER
-            item {
-                ModernSettingsCard(
-                    title = stringResource(R.string.set_data_mgmt_card_title),
-                    subtitle = stringResource(R.string.set_data_mgmt_card_sub),
-                    icon = Icons.Outlined.Storage,
-                    iconContainerColor = MaterialTheme.colorScheme.errorContainer,
-                    iconColor = MaterialTheme.colorScheme.error
-                ) {
-                    FilledTonalButton(
-                        onClick = {
-                            settingsViewModel.createFullJsonBackup(context)
-                            onExportBackup()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Icons.Outlined.CloudDownload, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.set_export_json_backup), fontWeight = FontWeight.SemiBold)
+                    item {
+                        SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_MANUAL_GUIDE) {
+                            ModernSettingsCard(
+                                title = stringResource(R.string.set_cat_help_title),
+                                subtitle = stringResource(R.string.email_guide_open_btn),
+                                icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                                iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                iconColor = MaterialTheme.colorScheme.primary
+                            ) {
+                                FilledTonalButton(
+                                    onClick = onOpenHelp,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Outlined.MenuBook, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.set_help_open_manual_btn), fontWeight = FontWeight.SemiBold)
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                FilledTonalButton(
+                                    onClick = { showEmailGuideFromHelp = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Email, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.email_guide_open_btn), fontWeight = FontWeight.SemiBold)
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedButton(
+                                    onClick = onStartTour,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Explore, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.set_help_start_tour_btn))
+                                }
+                            }
+                        }
                     }
-
-                    Spacer(Modifier.height(10.dp))
-
-                    FilledTonalButton(
-                        onClick = { showLearnedDialog = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Icons.Outlined.School, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("${stringResource(R.string.set_show_learned_terms)} (${learnedCorrections.size})")
+                    item {
+                        SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_BETA_FEEDBACK) {
+                            BetaTesterFeedbackSection()
+                        }
                     }
-
-                    Spacer(Modifier.height(10.dp))
-
-                    OutlinedButton(
-                        onClick = { showClearLearnedDialog = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
-                    ) {
-                        Icon(Icons.Outlined.DeleteSweep, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.set_reset_learned_knowledge), fontWeight = FontWeight.Bold)
+                    item {
+                        SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_LEGAL) {
+                            LegalComplianceSection()
+                        }
                     }
                 }
-            }
-
-            // FIX: Sicherer Koppel-Ablauf für den vertrauenswürdigen Quick-Share-Sync integriert
-            item {
-                ModernSettingsCard(
-                    title = stringResource(R.string.set_sync_card_title),
-                    subtitle = stringResource(R.string.set_sync_card_sub),
-                    icon = Icons.Outlined.Sync,
-                    iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    iconColor = MaterialTheme.colorScheme.primary
-                ) {
-                    FilledTonalButton(
-                        onClick = {
-                            context.startActivity(
-                                Intent(context, com.example.myapplication.data.QuickSharePairingActivity::class.java)
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Icons.Outlined.Devices, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.set_pair_device_btn), fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-
-            // 7. DIGITALEN BON-IMPORT (E-MAIL) VERKNÜPFEN
-            item {
-                EmailSettingsSection(
-                    viewModel = settingsViewModel,
-                    onNavigateToReceiptScanner = onNavigateToReceiptScanner
-                )
-            }
-
-            // 8. BLUETOOTH-KÜCHENWAAGE & SENSOR (BLE)
-            item {
-                BluetoothScaleSection()
-            }
-
-            // 9. BETA-TESTER FEEDBACK & DIAGNOSE-BERICHT
-            item {
-                BetaTesterFeedbackSection()
-            }
-
-            // 10. RECHTLICHES & PLAY STORE COMPLIANCE (DATENSCHUTZ & NUTZUNGSBEDINGUNGEN)
-            item {
-                LegalComplianceSection()
-            }
-
-            item {
-                Spacer(Modifier.height(16.dp))
             }
         }
     }
@@ -2103,6 +2805,14 @@ fun EmailSettingsSection(
     var foundReceipts by remember { mutableStateOf<List<com.example.myapplication.EmailReceiptInfo>>(emptyList()) }
     var showSelectionDialog by remember { mutableStateOf(false) }
     var isImportingSelected by remember { mutableStateOf(false) }
+    var showEmailSetupGuide by remember { mutableStateOf(false) }
+
+    if (showEmailSetupGuide) {
+        com.example.myapplication.ui.help.EmailSetupGuideSheet(
+            onDismiss = { showEmailSetupGuide = false },
+            initialEmail = emailInput
+        )
+    }
 
     if (showSelectionDialog && foundReceipts.isNotEmpty()) {
         com.example.myapplication.EmailReceiptSelectionDialog(
@@ -2175,6 +2885,13 @@ fun EmailSettingsSection(
                     color = MaterialTheme.colorScheme.primary
                 )
             }
+            Spacer(Modifier.height(4.dp))
+            // FIX: Hinweis für Weiterleitungen (z. B. T-Online -> Gmail) in den E-Mail-Einstellungen ergänzt
+            Text(
+                text = "💡 Tipp: Bei E-Mail-Weiterleitung (z. B. von T-Online zu Gmail) reicht hier deine Gmail-Adresse + 16-stelliges Google-App-Passwort.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             Spacer(Modifier.height(10.dp))
 
@@ -2198,6 +2915,26 @@ fun EmailSettingsSection(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            Spacer(Modifier.height(6.dp))
+
+            // FIX: Komplette bebilderte E-Mail-Einrichtungshilfe (5 Grafiken, 5 Provider-Tabs mit Auto-Auswahl, Direkt-Links, OAuth2- und POP3-2027-Hinweis) in SettingsScreen.kt und In-App-Handbuch integriert.
+            OutlinedButton(
+                onClick = { showEmailSetupGuide = true },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.email_guide_open_btn),
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
 
             Spacer(Modifier.height(10.dp))
 
@@ -2589,12 +3326,8 @@ fun BetaTesterFeedbackSection(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val logs by AppLogger.logs.collectAsState()
 
-    val appVersion = remember(context) {
-        try {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0.0"
-        } catch (_: Exception) {
-            "1.0.0"
-        }
+    val appVersion = remember {
+        com.example.myapplication.BuildConfig.VERSION_NAME
     }
     val deviceModel = remember {
         "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim()

@@ -109,8 +109,16 @@ class QuickSharePairingActivity : ComponentActivity() {
 
     private fun startTrustedSync() {
         try {
-            startService(Intent(this, QuickShareSyncService::class.java))
-        } catch (_: Exception) {}
+            androidx.core.content.ContextCompat.startForegroundService(this, Intent(this, QuickShareSyncService::class.java))
+        } catch (e: SecurityException) {
+            com.example.myapplication.AppLogger.log(com.example.myapplication.AppLogger.Level.ERROR, com.example.myapplication.AppLogger.Category.DB, "QuickShare-Pairing Start fehlgeschlagen (SecurityException)")
+        } catch (e: Exception) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is android.app.ForegroundServiceStartNotAllowedException) {
+                com.example.myapplication.AppLogger.log(com.example.myapplication.AppLogger.Level.WARN, com.example.myapplication.AppLogger.Category.DB, "QuickShare-Pairing Foreground-Start blockiert")
+            } else {
+                com.example.myapplication.AppLogger.log(com.example.myapplication.AppLogger.Level.WARN, com.example.myapplication.AppLogger.Category.DB, "QuickShare-Pairing Start fehlgeschlagen (${e.javaClass.simpleName})")
+            }
+        }
     }
 
     private fun requestCompanionAssociation() {

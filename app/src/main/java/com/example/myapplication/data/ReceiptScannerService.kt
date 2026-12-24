@@ -54,10 +54,6 @@ class ReceiptScannerService(
         }
     }
 
-    /**
-     * Prüft die lokale NPU/AICore-Verfügbarkeit und benachrichtigt den Nutzer bei Delta-Updates oder Überlastung,
-     * bevor auf Gemini 2.5 Flash (Cloud-Fallback) ausgewichen wird.
-     */
     private fun checkNpuAndNotifyFallback(): NpuAvailabilityStatus {
         val npuStatus = geminiRepository.checkNpuAndModelAvailability(context)
         if (npuStatus == NpuAvailabilityStatus.DOWNLOADING_DELTA_UPDATE) {
@@ -78,14 +74,9 @@ class ReceiptScannerService(
     }
 
     companion object {
-        /**
-         * Stufe 1 (Pre-OCR): Kontrast- und Graustufen-Optimierung der Bitmap vor dem ML-Kit-OCR-Durchlauf.
-         * Abgesichert gegen OutOfMemoryError und Null-/Recycled-Bitmaps.
-         */
         fun preprocessBitmapForOcr(srcBitmap: Bitmap): Bitmap {
             if (srcBitmap.isRecycled || srcBitmap.width <= 0 || srcBitmap.height <= 0) return srcBitmap
             return try {
-                // Hochformat ist für Kassenbons robuster: quer fotografierte Bons werden vor OCR begradigt.
                 val upright = if (srcBitmap.width > srcBitmap.height) {
                     Bitmap.createBitmap(
                         srcBitmap,
@@ -130,9 +121,6 @@ class ReceiptScannerService(
             }
         }
 
-        /**
-         * Führt Stufe 1 (Pre-OCR Kontrast/Graustufen + ML Kit OCR) und Stufe 2 (Y-Zeilen-Merge + Parser) aus.
-         */
         suspend fun recognizeAndParseBitmap(
             srcBitmap: Bitmap,
             corrections: Map<String, String> = emptyMap()
@@ -152,14 +140,8 @@ class ReceiptScannerService(
         }
     }
 
-    /**
-     * 1. Bild-Vorverarbeitung: Graustufen & Kontrasterhöhung zur Beseitigung von Thermopapier-Rauschen
-     */
     fun processGrayscaleAndContrast(srcBitmap: Bitmap): Bitmap = preprocessBitmapForOcr(srcBitmap)
 
-    /**
-     * 2. Zweistufige KI-Namenskorrektur (Batch-Request für extrahierte Rohtexte)
-     */
     suspend fun correctRawProductNamesWithAi(rawNames: List<String>): Map<String, String> = withContext(Dispatchers.IO) {
         if (rawNames.isEmpty()) return@withContext emptyMap()
         val npuStatus = checkNpuAndNotifyFallback()
@@ -254,7 +236,9 @@ class ReceiptScannerService(
     }
 
     /**
-     * Verarbeitet einen E-Mail-Kassenbon (PDF-Anhang), extrahiert Produkte und fügt sie zur Bestätigung hinzu.
+     * Verarbeitet einen E-Mail-Kassenbon (PDF-Anhang), extrahiert Produkte und reicht sie über die Pipeline weiter.
+     * Der automatische Doppelimport in die Prüfliste (UnconfirmedReceiptsRepository) wurde entfernt,
+     * da die Artikel nun kontrolliert im Dialog bzw. per Direktimport übergeben werden.
      */
     suspend fun processEmailReceipt(
         context: Context,
@@ -293,24 +277,6 @@ class ReceiptScannerService(
             )
         }
         val products = com.example.myapplication.ReceiptImportSanitizer.runEightStagePipeline(context, productsWithMeta, apiKey)
-
-        if (products.isNotEmpty()) {
-            val unconfirmedItems = products.map { prod ->
-                UnconfirmedReceiptItem(
-                    rawText = prod.rawText?.ifBlank { prod.name } ?: prod.name,
-                    suggestedName = prod.name,
-                    price = prod.price,
-                    quantity = prod.quantity,
-                    category = prod.category,
-                    unit = prod.unit,
-                    sourceFile = pdfFile.name,
-                    purchaseDate = prod.purchaseDate ?: System.currentTimeMillis(), // FIX: Kaufdatum durchreichen
-                    supermarket = prod.supermarket // FIX: Supermarkt durchreichen
-                )
-            }
-            UnconfirmedReceiptsRepository.addItems(unconfirmedItems)
-        }
-
         products
     }
 

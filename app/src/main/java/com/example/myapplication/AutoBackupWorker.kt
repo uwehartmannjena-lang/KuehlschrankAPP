@@ -1,7 +1,9 @@
+// FIX: E-Mail & Worker gehärtet (Foreground-Services/Manifest/WifiLock Low-Latency, TLS-Zertifikats-/Hostname-Prüfung & getForegroundInfo in EmailFetchWorker, abbrechbares Sync-Overlay, sichere Share-Intents auf Dispatchers.IO und .tmp-Cleanup/AppLogger in AutoBackupWorker).
 // FIX: P0 OOM-Crash, Bitmap-Recycle, Locale.ROOT, Widget-Timeout/RemoteViews, Atomares Auto-Backup und CurrencyFormatter behoben.
 package com.example.myapplication
 
 import android.content.Context
+import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -27,6 +29,7 @@ class AutoBackupWorker(
 ) : CoroutineWorker(context, workerParams) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        var tempFile: File? = null
         try {
             val db = AppDatabase.getDatabase(context)
             val items = db.fridgeItemDao().getAllFridgeItems().first()
@@ -43,16 +46,23 @@ class AutoBackupWorker(
 
             val backupDir = File(context.filesDir, "autobackups").apply { mkdirs() }
             val dateStr = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.GERMANY).format(Date())
-            val tempFile = File(backupDir, "foodradar_backup_$dateStr.json.tmp")
+            val tmp = File(backupDir, "foodradar_backup_$dateStr.json.tmp")
+            tempFile = tmp
             val targetFile = File(backupDir, "foodradar_backup_$dateStr.json")
 
-            BufferedWriter(OutputStreamWriter(FileOutputStream(tempFile), Charsets.UTF_8)).use { writer ->
+            BufferedWriter(OutputStreamWriter(FileOutputStream(tmp), Charsets.UTF_8)).use { writer ->
                 Gson().toJson(backupPayload, writer)
             }
-            if (tempFile.exists()) {
-                val success = tempFile.renameTo(targetFile)
+            if (tmp.exists()) {
+                val success = tmp.renameTo(targetFile)
                 if (!success) {
-                    tempFile.delete()
+                    tmp.delete()
+                    AppLogger.log(
+                        AppLogger.Level.ERROR,
+                        AppLogger.Category.DB,
+                        "Auto-Backup fehlgeschlagen: Temporäre Datei konnte nicht umbenannt werden."
+                    )
+                    Log.e(TAG, "Auto-Backup: Umbenennen der temporären Backup-Datei fehlgeschlagen")
                     return@withContext Result.failure()
                 }
             }
@@ -61,7 +71,16 @@ class AutoBackupWorker(
                 ?.sortedByDescending { it.lastModified() } ?: emptyList()
             if (existingFiles.size > 3) {
                 for (i in 3 until existingFiles.size) {
-                    try { existingFiles[i].delete() } catch (_: Exception) {}
+                    try {
+                        existingFiles[i].delete()
+                    } catch (deleteErr: Exception) {
+                        AppLogger.log(
+                            AppLogger.Level.WARN,
+                            AppLogger.Category.DB,
+                            "Altes Auto-Backup konnte nicht entfernt werden (${deleteErr.javaClass.simpleName})"
+                        )
+                        Log.e(TAG, "Altes Backup konnte nicht gelöscht werden", deleteErr)
+                    }
                 }
             }
 
@@ -70,12 +89,46 @@ class AutoBackupWorker(
 
             Result.success()
         } catch (e: Exception) {
-            e.printStackTrace()
+            tempFile?.let { file ->
+                try {
+                    if (file.exists()) {
+                        file.delete()
+                    }
+                } catch (deleteErr: Exception) {
+                    AppLogger.log(
+                        AppLogger.Level.WARN,
+                        AppLogger.Category.DB,
+                        "Temporäre Backup-Datei konnte im Fehlerfall nicht gelöscht werden (${deleteErr.javaClass.simpleName})"
+                    )
+                    Log.e(TAG, "Temporäre Backup-Datei konnte nicht gelöscht werden", deleteErr)
+                }
+            }
+            AppLogger.log(
+                AppLogger.Level.ERROR,
+                AppLogger.Category.DB,
+                "Auto-Backup fehlgeschlagen (${e.javaClass.simpleName})"
+            )
+            Log.e(TAG, "Auto-Backup fehlgeschlagen", e)
             Result.failure()
+        } finally {
+            tempFile?.let { file ->
+                if (file.exists()) {
+                    try {
+                        file.delete()
+                    } catch (deleteErr: Exception) {
+                        AppLogger.log(
+                            AppLogger.Level.WARN,
+                            AppLogger.Category.DB,
+                            "Temporäre Backup-Datei konnte im finally-Block nicht entfernt werden (${deleteErr.javaClass.simpleName})"
+                        )
+                    }
+                }
+            }
         }
     }
 
     companion object {
+        private const val TAG = "AutoBackupWorker"
         private const val WORK_NAME = "AutoBackupWeeklyWork"
 
         fun schedule(context: Context, enabled: Boolean) {

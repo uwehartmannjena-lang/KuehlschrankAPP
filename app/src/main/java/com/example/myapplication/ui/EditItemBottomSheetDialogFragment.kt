@@ -1,3 +1,4 @@
+// FIX: Artikel-Bearbeiten-Dialog initialisiert alle Eingabe-States (Name, Menge, Einheit, Lagerort, MHD, Preis) per remember(item?.id) & LaunchedEffect(item) und nutzt legacyItem als Sofort-Fallback.
 // FIX: Alle verbliebenen deutschen UI-Texte entfernt und in allen 9 Sprachen (de, en, es, pt, fr, it, nl, pl, tr) inklusive Live-Audit auf dem Smartphone umgesetzt.
 // FIX: Ablauf-Benachrichtigungen mit hoher Priorität, Bündelung und WorkManager integriert
 package com.example.myapplication.ui
@@ -36,7 +37,9 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.FridgeViewModel
@@ -45,6 +48,9 @@ import com.example.myapplication.data.FridgeItem
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class EditItemBottomSheetDialogFragment() : BottomSheetDialogFragment() {
     constructor(
@@ -127,9 +133,9 @@ class EditItemBottomSheetDialogFragment() : BottomSheetDialogFragment() {
             setContent {
                 val viewModel: FridgeViewModel = legacyViewModel ?: androidx.lifecycle.viewmodel.compose.viewModel()
                 val allItems by viewModel.allFridgeItems.collectAsState(initial = emptyList())
-                // FIX: Artikel-ID über Fragment-Arguments übergeben und ViewModel / Item lifecycle-fest neu beziehen
-                val item = remember(itemId, allItems) {
-                    if (itemId != null) allItems.find { it.id == itemId } else legacyItem
+                // FIX: Artikel-ID über Fragment-Arguments übergeben und ViewModel / Item lifecycle-fest mit legacyItem-Fallback beziehen
+                val item = remember(itemId, allItems, legacyItem) {
+                    if (itemId != null) allItems.find { it.id == itemId } ?: legacyItem else legacyItem
                 }
 
                 com.example.myapplication.ui.theme.KuehlschrankProfiTheme {
@@ -161,14 +167,38 @@ fun ItemEditSheetContent(
     onConfirm: (FridgeItem) -> Unit
 ) {
     val context = LocalContext.current
-    var name by remember { mutableStateOf(item?.name ?: "") }
-    var quantity by remember { mutableIntStateOf(item?.quantity ?: 1) }
-    var unit by remember { mutableStateOf(item?.unit ?: "Stk.") }
-    var location by remember { mutableStateOf(item?.storageLocation ?: "Kühlschrank") }
-    var drawer by remember { mutableIntStateOf(item?.freezerDrawer ?: 0) }
-    var imageUrl by remember { mutableStateOf(item?.imageUrl) }
-    var barcode by remember { mutableStateOf(item?.barcode) }
+    val dateFormat = remember { SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).apply { isLenient = false } }
+
+    var name by remember(item?.id) { mutableStateOf(item?.name ?: "") }
+    var quantity by remember(item?.id) { mutableIntStateOf(item?.quantity ?: 1) }
+    var unit by remember(item?.id) { mutableStateOf(item?.unit?.ifBlank { "Stk." } ?: "Stk.") }
+    var location by remember(item?.id) { mutableStateOf(item?.storageLocation?.ifBlank { "Kühlschrank" } ?: "Kühlschrank") }
+    var drawer by remember(item?.id) { mutableIntStateOf(item?.freezerDrawer ?: 0) }
+    var expiryDateText by remember(item?.id) {
+        mutableStateOf(item?.expiryDate?.let { dateFormat.format(Date(it)) } ?: "")
+    }
+    var priceText by remember(item?.id) {
+        mutableStateOf(
+            if ((item?.price ?: 0.0) > 0.0) String.format(Locale.GERMANY, "%.2f", item!!.price) else ""
+        )
+    }
+    var imageUrl by remember(item?.id) { mutableStateOf(item?.imageUrl) }
+    var barcode by remember(item?.id) { mutableStateOf(item?.barcode) }
     var pendingSavedItem by remember { mutableStateOf<FridgeItem?>(null) }
+
+    LaunchedEffect(item) {
+        if (item != null) {
+            name = item.name
+            quantity = item.quantity
+            unit = item.unit.ifBlank { "Stk." }
+            location = item.storageLocation.ifBlank { "Kühlschrank" }
+            drawer = item.freezerDrawer
+            expiryDateText = item.expiryDate?.let { dateFormat.format(Date(it)) } ?: ""
+            priceText = if (item.price > 0.0) String.format(Locale.GERMANY, "%.2f", item.price) else ""
+            imageUrl = item.imageUrl
+            barcode = item.barcode
+        }
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -266,6 +296,28 @@ fun ItemEditSheetContent(
             ) {
                 QuantityStepper(quantity) { quantity = it }
                 UnitSelector(unit) { unit = it }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = expiryDateText,
+                    onValueChange = { expiryDateText = it },
+                    label = { Text("MHD (TT.MM.JJJJ)") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = priceText,
+                    onValueChange = { priceText = it },
+                    label = { Text("Preis (€)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             LocationTileSelector(location) { location = it }
@@ -369,12 +421,28 @@ fun ItemEditSheetContent(
 
             Button(
                 onClick = {
+                    val trimmedExpiry = expiryDateText.trim()
+                    val parsedExpiry = when {
+                        trimmedExpiry.isBlank() -> null
+                        else -> try {
+                            dateFormat.parse(trimmedExpiry)?.time ?: item?.expiryDate
+                        } catch (_: Exception) {
+                            item?.expiryDate
+                        }
+                    }
+                    val trimmedPrice = priceText.trim()
+                    val parsedPrice = when {
+                        trimmedPrice.isBlank() -> 0.0
+                        else -> trimmedPrice.replace(',', '.').toDoubleOrNull() ?: (item?.price ?: 0.0)
+                    }
                     val updatedItem = (item ?: FridgeItem(name = name)).copy(
                         name = name.trim(),
                         quantity = quantity,
                         unit = unit,
                         storageLocation = location,
                         freezerDrawer = if (location == "Gefrierfach") drawer else 0,
+                        expiryDate = parsedExpiry,
+                        price = parsedPrice,
                         barcode = barcode ?: item?.barcode,
                         imageUrl = imageUrl ?: item?.imageUrl
                     )

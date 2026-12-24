@@ -1,3 +1,5 @@
+// FIX: Nährwerte in FridgeItemCard mit deutschem Zahlenformat (Komma, z.B. "20,0 g") ergänzt; Titelspalte verbreitert mit LineBreak.Heading + Hyphens.Auto.
+// FIX: Produkt-Titelspalte verbreitert, sauberen Wortumbruch (LineBreak.Heading + Hyphens.Auto) aktiviert und Einheit über getLocalizedUnit normalisiert.
 // FIX: Konfigurierbare Vorrats-Kacheln (Glasmorphismus, rundes Ablauf-Tachometer, Ticket, 2-Spalten-Raster, Gruppierung, Stapel & Schnell-Aktionen) im Design-Studio umgesetzt.
 package com.example.myapplication.ui.components
 
@@ -18,6 +20,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,6 +61,7 @@ fun FridgeItemCard(
     hasRecall: Boolean = item.hasRecall,
     onRecallClick: () -> Unit = {},
     isFetchingImages: Boolean = false,
+    showNutritionalDetails: Boolean = false,
     onExtendExpiry: () -> Unit = {},
     onAddToShoppingList: () -> Unit = {}
 ) {
@@ -219,14 +224,14 @@ fun FridgeItemCard(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(if (isCompact) 8.dp else 12.dp)
+                    .padding(horizontal = if (isCompact) 8.dp else 10.dp, vertical = if (isCompact) 8.dp else 11.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Top
                 ) {
                     if (config.productImageMode != com.example.myapplication.data.ProductImageMode.HIDDEN) {
-                        val imgSize = if (config.productImageMode == com.example.myapplication.data.ProductImageMode.SMALL_THUMB || isCompact) 42.dp else 56.dp
+                        val imgSize = if (config.productImageMode == com.example.myapplication.data.ProductImageMode.SMALL_THUMB || isCompact) 42.dp else 52.dp
                         Box(
                             modifier = Modifier
                                 .size(imgSize)
@@ -261,7 +266,7 @@ fun FridgeItemCard(
                                 )
                             }
                         }
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(8.dp))
                     }
 
                     Column(modifier = Modifier.weight(1f)) {
@@ -286,6 +291,11 @@ fun FridgeItemCard(
                             }
                             Text(
                                 text = item.name,
+                                style = LocalTextStyle.current.copy(
+                                    lineBreak = LineBreak.Heading,
+                                    hyphens = Hyphens.Auto,
+                                    lineHeight = if (isCompact) 18.sp else 20.sp
+                                ),
                                 fontWeight = if (config.highContrastText) FontWeight.ExtraBold else FontWeight.Bold,
                                 fontSize = if (isCompact) 14.sp else 16.sp,
                                 maxLines = Int.MAX_VALUE,
@@ -295,13 +305,13 @@ fun FridgeItemCard(
                             )
                             IconButton(
                                 onClick = onToggleFav,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(28.dp)
                             ) {
                                 Icon(
                                     imageVector = if (item.isFavorite) favIcon else favIconBorder,
                                     contentDescription = null,
                                     tint = if (item.isFavorite) Color(0xFFFFB300) else Color.Gray,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
                         }
@@ -379,7 +389,7 @@ fun FridgeItemCard(
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
                         ) {
                             Text(
-                                text = "${item.quantity} ${item.unit}",
+                                text = "${item.quantity} ${com.example.myapplication.ui.getLocalizedUnit(item.unit)}",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.primary,
@@ -398,8 +408,45 @@ fun FridgeItemCard(
                             text = CurrencyFormatter.formatPrice(item.price),
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textDecoration = androidx.compose.ui.text.style.TextDecoration.None
                         )
+                    }
+                }
+
+                if (showNutritionalDetails && (item.protein > 0.0 || item.sugar > 0.0 || item.fat > 0.0)) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (item.protein > 0.0) {
+                            Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Text(
+                                    text = String.format(java.util.Locale.GERMANY, "%.1f g Protein", item.protein),
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        if (item.sugar > 0.0) {
+                            Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Text(
+                                    text = String.format(java.util.Locale.GERMANY, "%.1f g Zucker", item.sugar),
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        if (item.fat > 0.0) {
+                            Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Text(
+                                    text = String.format(java.util.Locale.GERMANY, "%.1f g Fett", item.fat),
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -418,7 +465,9 @@ fun FridgeItemCard(
                                 .height(4.dp)
                                 .clip(RoundedCornerShape(2.dp)),
                             color = statusColor,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            gapSize = 0.dp,
+                            drawStopIndicator = {}
                         )
                         Box(modifier = Modifier.wrapContentWidth()) {
                             ExpiryLabel(item.expiryDate ?: 0L, householdSize)

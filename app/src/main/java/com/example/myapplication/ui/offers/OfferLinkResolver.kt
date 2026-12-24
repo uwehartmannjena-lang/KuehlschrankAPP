@@ -1,3 +1,4 @@
+// FIX: kaufDA-Suchbegriff nutzt nun cleanProspektProductName statt ReceiptImportSanitizer, damit "(20x0,5L Kasten)" und "g.g.A." sauber entfernt werden.
 // FIX: OfferLinkResolver mit 3-stufiger Direktlink-Kette, UTF-8-Suchbereinigung, Gültigkeits-Check, Cooldown/Try-Catch, Zuletzt-angesehen-Leiste und optimierten Angebotskarten in OffersScreen.kt eingebaut.
 package com.example.myapplication.ui.offers
 
@@ -5,8 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import com.example.myapplication.ReceiptImportSanitizer
 import com.example.myapplication.data.StoreOffer
+import com.example.myapplication.data.cleanProspektProductName
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
@@ -25,11 +26,9 @@ object OfferLinkResolver {
         }
 
         // 2) Automatische, bereinigte Produktsuche via kaufda.de
-        val cleanName = ReceiptImportSanitizer.cleanReceiptText(offer.title)
-            .replace(Regex("""\b(\d+g|\d+kg|\d+ml|\d+l|\d+stk)\b""", RegexOption.IGNORE_CASE), "")
-            .trim()
+        val cleanName = cleanProspektProductName(offer.title)
         val encodedQuery = try {
-            URLEncoder.encode(cleanName.ifBlank { offer.title }, StandardCharsets.UTF_8.toString())
+            URLEncoder.encode(cleanName.ifBlank { offer.title }, StandardCharsets.UTF_8.toString()).replace("+", "%20")
         } catch (_: Exception) {
             offer.title
         }

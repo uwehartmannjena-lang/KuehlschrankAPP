@@ -1,3 +1,4 @@
+// FIX: ReceiptScannerScreen mit Scaffold, TopAppBar, Zurück-Button, WindowInsets, automatischem E-Mail-Postfach-Abruf und Status-/Fehleranzeige ausgestattet.
 // FIX: Entwickler-Logs aus UI entfernt und alle Kassenbon-Import-Optionen in einem kompakten Material 3 ModalBottomSheet gebündelt.
 // FIX: CameraX Pipeline optimiert und speicherschonend an On-Device KI (Gemini Nano) angebunden.
 // FIX: E-Mail-Postfach-Scan und PDF-Extraktion für automatisierte Kassenbon-Übernahme implementiert.
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.CameraAlt
@@ -73,6 +75,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun ReceiptScannerScreen(
     viewModel: ReceiptScannerViewModel = viewModel(),
+    autoFetchEmails: Boolean = false,
     onScanFinished: (List<Product>) -> Unit = {},
     onDismiss: () -> Unit = {}
 ) {
@@ -82,6 +85,8 @@ fun ReceiptScannerScreen(
     var detectedProducts by remember { mutableStateOf<List<Product>>(emptyList()) }
     val itemsToConfirm by viewModel.itemsToConfirm.collectAsState()
     val isFetchingEmails by viewModel.isFetchingEmails.collectAsState()
+    val emailStatusMessage by viewModel.emailStatusMessage.collectAsState()
+    val emailErrorMessage by viewModel.emailErrorMessage.collectAsState()
     var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
     var showImportBottomSheet by remember { mutableStateOf(false) }
 
@@ -93,6 +98,12 @@ fun ReceiptScannerScreen(
     val showEmailDialog by viewModel.showEmailReceiptSelectionDialog.collectAsState()
     val foundReceipts by viewModel.foundEmailReceipts.collectAsState()
     val isImportingSelected by viewModel.isImportingSelectedEmails.collectAsState()
+
+    LaunchedEffect(autoFetchEmails) {
+        if (autoFetchEmails) {
+            viewModel.searchEmailReceipts(context)
+        }
+    }
 
     if (showEmailDialog && foundReceipts.isNotEmpty()) {
         EmailReceiptSelectionDialog(
@@ -471,34 +482,186 @@ fun ReceiptScannerScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Button(
-            onClick = { showImportBottomSheet = true },
-            enabled = !isProcessing,
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = if (autoFetchEmails) "E-Mail-Postfach" else "Beleg importieren",
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Zurück"
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+        },
+        contentWindowInsets = WindowInsets.safeDrawing
+    ) { innerPadding ->
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp)
-                .testTag("ReceiptScannerButton_Import"),
-            shape = RoundedCornerShape(14.dp),
-            contentPadding = PaddingValues(vertical = 14.dp)
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.ReceiptLong,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = "Beleg importieren",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-        }
+            // Übersichtskarte für E-Mail-Postfach & Beleg-Import
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.elevatedCardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (autoFetchEmails) Icons.Outlined.Email else Icons.AutoMirrored.Outlined.ReceiptLong,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (autoFetchEmails) "Digitale eBons aus deinem Postfach" else "Kassenbon oder eBon importieren",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "REWE, PENNY, Netto & METRO Belege direkt abrufen oder scannen.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = { viewModel.searchEmailReceipts(context) },
+                        enabled = !isProcessing && !isFetchingEmails && !isImportingSelected,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ReceiptScannerButton_FetchEmailsPrimary"),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Email,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (isFetchingEmails) "Suche läuft…" else "E-Mail-Postfach abrufen",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = { showImportBottomSheet = true },
+                        enabled = !isProcessing,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ReceiptScannerButton_Import"),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ReceiptLong,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Beleg importieren (Foto / PDF)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
+            emailErrorMessage?.let { errMsg ->
+                Spacer(Modifier.height(10.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = errMsg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            }
+
+            emailStatusMessage?.let { statusMsg ->
+                if (!isFetchingEmails && emailErrorMessage == null) {
+                    Spacer(Modifier.height(10.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Email,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = statusMsg,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                }
+            }
 
         sharpnessHint?.let { hint ->
             Spacer(Modifier.height(10.dp))
@@ -689,6 +852,7 @@ fun ReceiptScannerScreen(
                     )
                 }
             }
+        }
         }
     }
 }

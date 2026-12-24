@@ -78,7 +78,10 @@ data class UserCorrection(
 )
 
 @Keep
-@Entity(tableName = "UserLearnedCorrections")
+@Entity(
+    tableName = "UserLearnedCorrections",
+    indices = [Index(value = ["eanCode"], name = "idx_user_learned_corrections_ean")]
+)
 data class UserLearnedCorrection(
     @PrimaryKey
     @ColumnInfo(name = "receipt_raw_text") val receiptRawText: String,

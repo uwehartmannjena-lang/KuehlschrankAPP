@@ -99,6 +99,12 @@ enum class StartupAnimationStyle(val displayName: String) {
     DATA_STREAMS("Datenströme")
 }
 
+// FIX: Filter-BottomSheet (Nr. 2), Dringlichkeits-Karten (Nr. 4) und Auto-Einklappen beim Scrollen (Nr. 6) crashsicher in FridgeScreen.kt umgesetzt, persistent in SettingsScreen.kt/UiAppearanceConfig integriert und Akkordeon-Logik für übersichtlichere Einstellungen ergänzt.
+enum class FilterPresentationMode(val displayName: String) {
+    BOTTOM_SHEET("BottomSheet"),
+    ACCORDION("Aufklappbar")
+}
+
 data class UiAppearanceConfig(
     val backgroundPreset: BackgroundPreset = BackgroundPreset.WARM_LINEN,
     val customBackgroundUri: String? = null,
@@ -126,6 +132,10 @@ data class UiAppearanceConfig(
     val inventoryGroupingMode: InventoryGroupingMode = InventoryGroupingMode.NONE,
     val stackIdenticalItems: Boolean = false,
     val showCardQuickActions: Boolean = false,
+
+    val filterPresentationMode: FilterPresentationMode = FilterPresentationMode.BOTTOM_SHEET,
+    val showUrgencySummaryCards: Boolean = true,
+    val autoCollapseFilterOnScroll: Boolean = true,
 
     val layoutDensity: LayoutDensity = LayoutDensity.STANDARD,
     val appFontScale: Float = 1.0f,
