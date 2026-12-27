@@ -44,12 +44,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -671,12 +673,18 @@ fun ReceiptQuickHelpSheet(
     initialTab: Int = 1
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
     var zoomedImageRes by remember { mutableStateOf<Int?>(null) }
+    var showEmailSetup by remember { mutableStateOf(false) }
+    if (showEmailSetup) {
+        EmailSetupGuideSheet(onDismiss = { showEmailSetup = false })
+        return
+    }
 
     val tabs = listOf(
         stringResource(R.string.manual_quick_help_tab_scan),
-        stringResource(R.string.manual_quick_help_tab_preview)
+        stringResource(R.string.manual_quick_help_tab_preview),
+        stringResource(R.string.help_quick_import_tab)
     )
 
     ModalBottomSheet(
@@ -749,7 +757,7 @@ fun ReceiptQuickHelpSheet(
                     GuideStepRow(2, stringResource(R.string.manual_ch_receipt_scan_step_2))
                     GuideStepRow(3, stringResource(R.string.manual_ch_receipt_scan_step_3))
                     GuideStepRow(4, stringResource(R.string.manual_ch_receipt_scan_step_4))
-                } else {
+                } else if (selectedTab == 1) {
                     GuideGraphicCard(
                         imageRes = R.drawable.guide_receipt_preview_learn,
                         contentDescription = stringResource(R.string.manual_ch_receipt_preview_title),
@@ -759,6 +767,23 @@ fun ReceiptQuickHelpSheet(
                     GuideStepRow(2, stringResource(R.string.manual_ch_receipt_preview_step_2))
                     GuideStepRow(3, stringResource(R.string.manual_ch_receipt_preview_step_3))
                     GuideStepRow(4, stringResource(R.string.manual_ch_receipt_preview_step_4))
+                } else {
+                    GuideGraphicCard(
+                        imageRes = R.drawable.guide_receipt_scan_tips,
+                        contentDescription = stringResource(R.string.help_quick_import_tab),
+                        onClick = { zoomedImageRes = R.drawable.guide_receipt_scan_tips }
+                    )
+                    GuideStepRow(1, stringResource(R.string.help_quick_pdf_step_1))
+                    GuideStepRow(2, stringResource(R.string.help_quick_pdf_step_2))
+                    Text(stringResource(R.string.help_quick_email_hint), style = MaterialTheme.typography.bodyMedium)
+                }
+                OutlinedButton(onClick = { showEmailSetup = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.help_quick_email_button))
+                }
+                if (selectedTab != 2) {
+                    TextButton(onClick = { selectedTab = 2 }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.help_quick_pdf_button))
+                    }
                 }
             }
         }

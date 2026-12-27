@@ -1457,6 +1457,8 @@ fun EmailReceiptSelectionDialog(
     onImportAllDirectly: ((List<EmailReceiptInfo>) -> Unit)? = null,
     onImportSingleDirectly: ((EmailReceiptInfo) -> Unit)? = null
 ) {
+    var market by remember(receipts) { mutableStateOf("Alle") }
+    val visible = receipts.filter { market == "Alle" || it.supermarket == market }
     val selectedMap = remember(receipts) {
         mutableStateMapOf<String, Boolean>().apply {
             receipts.forEach { put(it.id, !it.isAlreadyImported) }
@@ -1494,12 +1496,21 @@ fun EmailReceiptSelectionDialog(
                 )
                 Spacer(Modifier.height(8.dp))
 
+                Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    (listOf("Alle") + receipts.map { it.supermarket }.distinct().sorted()).forEach { label ->
+                        androidx.compose.material3.FilterChip(
+                            selected = market == label,
+                            onClick = { market = label },
+                            label = { Text(label) }
+                        )
+                    }
+                }
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    items(receipts.size) { index ->
-                        val receipt = receipts[index]
+                    items(visible.size) { index ->
+                        val receipt = visible[index]
                         val isChecked = selectedMap[receipt.id] ?: !receipt.isAlreadyImported
                         Card(
                             colors = CardDefaults.cardColors(
@@ -1547,8 +1558,9 @@ fun EmailReceiptSelectionDialog(
                                     }
                                     Text(
                                         text = receipt.subject,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 1,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 4,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     if (receipt.isAlreadyImported) {
@@ -1569,7 +1581,7 @@ fun EmailReceiptSelectionDialog(
                                                 )
                                                 Spacer(Modifier.width(4.dp))
                                                 Text(
-                                                    text = "Bereits importiert (${receipt.importedAtDate ?: "dd.MM.yyyy"})",
+                                                    text = "Bereits importierte Positionen vorhanden",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = Color(0xFFE65100),
                                                     fontWeight = FontWeight.Bold
@@ -1595,11 +1607,11 @@ fun EmailReceiptSelectionDialog(
             }
         },
         confirmButton = {
-            val selectedCount = receipts.count { selectedMap[it.id] == true }
+            val selectedCount = visible.count { selectedMap[it.id] == true }
             Column(modifier = Modifier.fillMaxWidth()) {
                 Button(
                     onClick = {
-                        val toImport = receipts.filter { selectedMap[it.id] == true }
+                        val toImport = visible.filter { selectedMap[it.id] == true }
                         if (onImportAllDirectly != null) {
                             onImportAllDirectly(toImport)
                         } else {
@@ -1625,7 +1637,7 @@ fun EmailReceiptSelectionDialog(
                     Spacer(Modifier.height(4.dp))
                     OutlinedButton(
                         onClick = {
-                            val toImport = receipts.filter { selectedMap[it.id] == true }
+                            val toImport = visible.filter { selectedMap[it.id] == true }
                             onImportSelected(toImport)
                         },
                         enabled = !isImporting && selectedCount > 0,

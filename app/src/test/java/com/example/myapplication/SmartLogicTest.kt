@@ -37,9 +37,10 @@ class SmartLogicTest {
         val products = KassenzettelParser.parseReceiptText(text)
         assertEquals(1, products.size)
         assertEquals("Thüringer Waldquell Medium", products[0].name)
-        assertEquals(2, products[0].quantity)
+        // Der Bon nennt keine Menge. Der Zeilenpreis ist kein Beleg für zwei Kisten.
+        assertEquals(1, products[0].quantity)
         assertEquals("Kiste", products[0].unit)
-        assertEquals(4.99, products[0].price, 0.01)
+        assertEquals(9.98, products[0].price, 0.01)
     }
 
     @Test

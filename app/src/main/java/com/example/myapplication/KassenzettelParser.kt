@@ -40,7 +40,7 @@ object KassenzettelParser {
     private val gson = Gson()
     private var supermarketProfiles: List<SupermarketProfile> = emptyList()
 
-    private val PRICE_REGEX = Regex("""(-?\d+[,.]\d{2})\s*[AB12*#€]?""")
+    private val PRICE_REGEX = Regex("""(?<![\d.,])(-?\d+[,.]\d{2})(?!\d)\s*[AB12*#€]?""")
     private val TAX_SUFFIX_REGEX = Regex("""\s+(?:[AB12*#€]\s*|\d\s*)*$""")
     private val MULTIPLIER_REGEX = Regex("""^(\d+(?:[,.]\d+)?)\s*(?:kg|g|l|ml|stk|stück)?\s*[*xX]\s*(\d+[,.]\d{2})""", RegexOption.IGNORE_CASE)
     private val WEIGHING_REGEX = Regex("""^(\d+[,.]\d+)\s*(kg|g)\s*[*xXvV]\s*(\d+[,.]\d{2})\s*(?:€/kg|EUR/kg|€|EUR)?(?:\s+(-?\d+[,.]\d{2}))?""", RegexOption.IGNORE_CASE)
@@ -1062,7 +1062,11 @@ object KassenzettelParser {
 
     fun parseReceiptDetailed(text: String, corrections: Map<String, String> = emptyMap(), filename: String? = null): ParseResult {
         val normalizedText = normalizeText(text)
-        val allRawLines = normalizedText.lines()
+        // Keine Teiltreffer aus überlangen OCR-Zahlen als gültigen Preis lesen.
+        val invalidAmount = Regex("""(?<!\d)\d{6,}[.,]\d{2}\s*€?\s*$""")
+        val allRawLines = normalizedText.lines().filterNot { line ->
+            invalidAmount.containsMatchIn(line) || (line.length > 1024 && line.all { it == line.first() })
+        }
         val upperText = normalizedText.uppercase()
 
         val supermarket = detectSupermarket(allRawLines.take(8).joinToString("\n").uppercase(), filename)
@@ -1240,6 +1244,8 @@ object KassenzettelParser {
         val nameBuffer = StringBuilder()
         var tempQty = 1
         var pendingDeposit = false
+        var pendingDepositIsReturn = false
+        var afterSubtotal = false
         var pendingQty = 1
         var pendingUnitPrice: Double? = null
         val supermarket = "Kaufland"
@@ -1248,6 +1254,14 @@ object KassenzettelParser {
             val line = rawLine.trim()
             if (line.isBlank()) continue
             val upper = line.uppercase()
+
+            if (upper.startsWith("ZWISCHENSUMME") || upper.startsWith("CWISCHENSUMME")) {
+                afterSubtotal = true
+                nameBuffer.clear()
+                pendingDeposit = false
+                tempQty = 1
+                continue
+            }
 
             // Harter Schnitt (Cut-off): Sobald Wörter wie "Summe", "Zahlbetrag", "Cwischensumme", "Zwischensumme", "Los(e)" oder "Gespart" auftauchen, breche das Parsen SOFORT ab
             val isKauflandCutOff = upper.contains("SUMME") || upper.contains("ZAHLBETRAG") || upper.contains("GESPART") ||
@@ -1267,6 +1281,7 @@ object KassenzettelParser {
             }
 
             if (isDepositLine(upper)) {
+                pendingDepositIsReturn = upper.contains("LEERGUT") || upper.contains("RÜCK") || upper.contains("RUECK")
                 val inlineMult = KAUFLAND_INLINE_MULT.find(line) ?: MULTIPLIER_REGEX.find(line)
                 if (inlineMult != null) {
                     val isKauflandMult = inlineMult == KAUFLAND_INLINE_MULT.find(line)
@@ -1281,8 +1296,8 @@ object KassenzettelParser {
                 }
                 val pfandMatch = PRICE_REGEX.findAll(line).lastOrNull()
                 if (pfandMatch != null) {
-                    val pfandVal = abs(pfandMatch.groupValues[1].replace(',', '.').toDoubleOrNull() ?: 0.0)
-                    depositSum += pfandVal
+                    val amount = pfandMatch.groupValues[1].replace(',', '.').toDoubleOrNull() ?: 0.0
+                    depositSum += if (pendingDepositIsReturn || amount < 0) -abs(amount) else abs(amount)
                     pendingDeposit = false
                 } else {
                     pendingDeposit = true
@@ -1302,11 +1317,29 @@ object KassenzettelParser {
                 continue
             }
 
+            if (pendingDeposit) {
+                val pfandMatch = PRICE_REGEX.findAll(line).lastOrNull()
+                if (pfandMatch != null) {
+                    val amount = pfandMatch.groupValues[1].replace(',', '.').toDoubleOrNull() ?: 0.0
+                    val pfandVal = abs(amount)
+                    val totPfand = if (pendingQty > 1 && pendingUnitPrice != null && abs(pfandVal - pendingUnitPrice) < 0.05) {
+                        pendingQty * pendingUnitPrice
+                    } else pfandVal
+                    depositSum += if (pendingDepositIsReturn || amount < 0) -abs(totPfand) else abs(totPfand)
+                }
+                pendingDeposit = false
+                pendingQty = 1
+                pendingUnitPrice = null
+                nameBuffer.clear()
+                tempQty = 1
+                continue
+            }
+
             if (upper.contains("RABATT") || upper.contains("SPAREN") || upper.contains("MENGENRABATT") || line.startsWith("-")) {
                 val discountMatch = PRICE_REGEX.find(line)
                 if (discountMatch != null) {
                     val discountVal = abs(discountMatch.groupValues[1].replace(',', '.').toDoubleOrNull() ?: 0.0)
-                    if (items.isNotEmpty()) {
+                    if (items.isNotEmpty() && !afterSubtotal) {
                         val last = items.last()
                         items[items.lastIndex] = last.copy(
                             price = Math.max(0.01, Math.round((last.price - discountVal) * 100.0) / 100.0)
@@ -1320,22 +1353,7 @@ object KassenzettelParser {
                 continue
             }
 
-            if (pendingDeposit) {
-                val pfandMatch = PRICE_REGEX.findAll(line).lastOrNull()
-                if (pfandMatch != null) {
-                    val pfandVal = abs(pfandMatch.groupValues[1].replace(',', '.').toDoubleOrNull() ?: 0.0)
-                    val totPfand = if (pendingQty > 1 && pendingUnitPrice != null && abs(pfandVal - pendingUnitPrice) < 0.05) {
-                        pendingQty * pendingUnitPrice
-                    } else pfandVal
-                    depositSum += totPfand
-                }
-                pendingDeposit = false
-                pendingQty = 1
-                pendingUnitPrice = null
-                nameBuffer.clear()
-                tempQty = 1
-                continue
-            }
+            if (afterSubtotal) continue
 
             val multRegex = Regex("""(?:\b|^)(\d+)\s*[*xX]\s*(\d+[,.]\d{2})""")
             val multMatch = multRegex.find(line)
@@ -1961,13 +1979,6 @@ object KassenzettelParser {
             extractedUnit
         } else {
             smartUnit
-        }
-
-        if (finalUnit == "Kiste" || finalName.lowercase().contains("wasser") || finalName.lowercase().contains("waldquell")) {
-            if (finalPrice >= 7.00 && finalQty == 1) {
-                finalQty = round(finalPrice / 4.99).toInt().coerceAtLeast(2)
-                finalPrice = Math.round((finalPrice / finalQty) * 100.0) / 100.0
-            }
         }
 
         // FIX: Automatische MHD-Schätzung (Smart Expiry) basierend auf Produktkategorien integriert.

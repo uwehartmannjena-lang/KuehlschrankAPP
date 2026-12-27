@@ -172,6 +172,7 @@ object PdfReceiptHelper {
                     Bitmap.createBitmap(1000, (1000 / aspectRatio).toInt().coerceAtLeast(1), Bitmap.Config.RGB_565)
                 }
             }
+            bitmap.eraseColor(android.graphics.Color.WHITE)
             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
             bitmap
         } catch (e: Throwable) {
@@ -221,24 +222,11 @@ object PdfReceiptHelper {
             }
 
             // 1. Einmaliges Auslesen des eingebetteten Textes und der Seiteninhalte
-            val (embeddedText, pageTexts) = extractEmbeddedTextAndPages(pdfFile)
-            if (embeddedText.isNotBlank()) {
-                val parsedProducts = try {
-                    KassenzettelParser.parseReceiptText(embeddedText, corrections, effectiveFilename)
-                } catch (e: Throwable) {
-                    emptyList()
-                }
-                if (parsedProducts.isNotEmpty()) {
-                    val uiPreviewBitmap = renderPageBitmap(pdfFile, 0)
-                    val withCoords = attachPdfTextPageCoordinates(parsedProducts, pageTexts)
-                    val productsWithUri = withCoords.map { it.copy(receiptUri = it.receiptUri ?: pdfFile.toURI().toString()) }
-                    return Pair(productsWithUri, uiPreviewBitmap)
-                }
-            }
-
+            val (_, pageTexts) = extractEmbeddedTextAndPages(pdfFile)
             // 2. OCR-Fallback für bildbasierte Bons mit Fortschrittsanzeige („Seite X von Y“)
             val uiPreviewBitmap = renderPageBitmap(pdfFile, 0)
             val ocrTextChunks = mutableListOf<String>()
+            val allPageProducts = mutableListOf<Product>()
 
             var pfd: ParcelFileDescriptor? = null
             var renderer: PdfRenderer? = null
@@ -257,6 +245,17 @@ object PdfReceiptHelper {
                         var page: PdfRenderer.Page? = null
                         var fullPageBitmap: Bitmap? = null
                         try {
+                            val embeddedPage = pageTexts.getOrNull(i).orEmpty()
+                            val textProducts = if (embeddedPage.isNotBlank()) {
+                                KassenzettelParser.parseReceiptText(embeddedPage, corrections, effectiveFilename)
+                            } else emptyList()
+                            if (textProducts.isNotEmpty()) {
+                                allPageProducts.addAll(attachPdfTextPageCoordinates(textProducts, listOf(embeddedPage)).map {
+                                    it.copy(pageIndex = i, receiptUri = it.receiptUri ?: pdfFile.toURI().toString())
+                                })
+                                continue
+                            }
+                            val pageChunks = mutableListOf<String>()
                             page = renderer.openPage(i)
                             val aspectRatio = page.width.toFloat() / page.height.toFloat()
                             val maxWidth = 1600
@@ -280,7 +279,37 @@ object PdfReceiptHelper {
                                 }
                             }
 
+                            fullPageBitmap.eraseColor(android.graphics.Color.WHITE)
                             page.render(fullPageBitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                            val scan = requireNotNull(fullPageBitmap)
+                            val bounds = ReceiptContentBounds.detect(scan.width, scan.height) { x, y ->
+                                val pixel = scan.getPixel(x, y)
+                                android.graphics.Color.alpha(pixel) > 32 &&
+                                    (android.graphics.Color.red(pixel) * 299 +
+                                     android.graphics.Color.green(pixel) * 587 +
+                                     android.graphics.Color.blue(pixel) * 114) < 200_000
+                            }
+                            if (bounds != null &&
+                                (bounds.width < scan.width * 0.8 || bounds.height < scan.height * 0.8)) {
+                                val (w, h) = ReceiptContentBounds.targetSize(bounds.width, bounds.height)
+                                val zoomed = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                                zoomed.eraseColor(android.graphics.Color.WHITE)
+                                try {
+                                    val zoom = minOf(w.toFloat() / bounds.width, h.toFloat() / bounds.height)
+                                    val pdfPage = requireNotNull(page)
+                                    val matrix = android.graphics.Matrix().apply {
+                                        setScale(scan.width.toFloat() / pdfPage.width * zoom,
+                                            scan.height.toFloat() / pdfPage.height * zoom)
+                                        postTranslate(-bounds.left * zoom, -bounds.top * zoom)
+                                    }
+                                    pdfPage.render(zoomed, null, matrix, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                                    fullPageBitmap = zoomed
+                                    scan.recycle()
+                                } catch (e: Exception) {
+                                    zoomed.recycle()
+                                    Log.w(TAG, "Vergrößerter Textausschnitt konnte nicht gerendert werden", e)
+                                }
+                            }
 
                             val chunkHeightMax = CHUNK_MAX_HEIGHT
                             var y = 0
@@ -294,7 +323,7 @@ object PdfReceiptHelper {
                                     val image = InputImage.fromBitmap(chunkBitmap, 0)
                                     val visionText = Tasks.await(recognizer.process(image))
                                     if (visionText != null && visionText.text.isNotBlank()) {
-                                        ocrTextChunks.add(visionText.text)
+                                        pageChunks.add(visionText.text)
                                     }
                                 } catch (e: Throwable) {
                                     Log.e(TAG, "Fehler bei OCR-Chunk y=$y auf Seite $i", e)
@@ -302,6 +331,14 @@ object PdfReceiptHelper {
                                     try { chunkBitmap?.recycle() } catch (_: Exception) {}
                                 }
                                 y += currentChunkHeight
+                            }
+                            val pageText = pageChunks.joinToString("\n")
+                            ocrTextChunks.add(pageText)
+                            if (pageText.isNotBlank()) {
+                                val parsedPage = KassenzettelParser.parseReceiptText(pageText, corrections, effectiveFilename)
+                                allPageProducts.addAll(parsedPage.map {
+                                    it.copy(pageIndex = i, receiptUri = it.receiptUri ?: pdfFile.toURI().toString())
+                                })
                             }
                         } catch (t: Throwable) {
                             Log.e(TAG, "Fehler bei OCR-Verarbeitung von PDF-Seite $i", t)
@@ -319,14 +356,14 @@ object PdfReceiptHelper {
             }
 
             val fullOcrText = ocrTextChunks.joinToString("\n")
-            val ocrProducts = if (fullOcrText.isNotBlank()) {
+            val ocrProducts = if (allPageProducts.isEmpty() && fullOcrText.isNotBlank()) {
                 val parsed = KassenzettelParser.parseReceiptText(fullOcrText, corrections, effectiveFilename)
                 parsed.map { it.copy(receiptUri = it.receiptUri ?: pdfFile.toURI().toString()) }
             } else {
                 emptyList()
             }
 
-            Pair(ocrProducts, uiPreviewBitmap)
+            Pair(allPageProducts.ifEmpty { ocrProducts }, uiPreviewBitmap)
         } catch (e: Throwable) {
             Log.e(TAG, "Unerwarteter Fehler bei processPdf", e)
             Pair(emptyList(), null)

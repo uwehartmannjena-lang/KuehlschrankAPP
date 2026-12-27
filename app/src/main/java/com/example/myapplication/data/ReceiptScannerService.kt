@@ -77,19 +77,7 @@ class ReceiptScannerService(
         fun preprocessBitmapForOcr(srcBitmap: Bitmap): Bitmap {
             if (srcBitmap.isRecycled || srcBitmap.width <= 0 || srcBitmap.height <= 0) return srcBitmap
             return try {
-                val upright = if (srcBitmap.width > srcBitmap.height) {
-                    Bitmap.createBitmap(
-                        srcBitmap,
-                        0,
-                        0,
-                        srcBitmap.width,
-                        srcBitmap.height,
-                        Matrix().apply { postRotate(90f) },
-                        true
-                    )
-                } else {
-                    srcBitmap
-                }
+                val upright = srcBitmap
                 val bitmap = Bitmap.createBitmap(upright.width, upright.height, Bitmap.Config.ARGB_8888)
                 val canvas = Canvas(bitmap)
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)

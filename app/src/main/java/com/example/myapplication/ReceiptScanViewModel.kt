@@ -137,8 +137,8 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                 val itemCount = products.size
                 val fingerprint = com.example.myapplication.data.buildReceiptFingerprint(supermarket, purchaseDate, totalAmount, itemCount)
 
-                val existing = dao.findImportedReceiptByFingerprint(fingerprint)
-                    ?: dao.findImportedReceiptByMarketAndDate(supermarket, purchaseDate)
+                val existing = if (products.any { it.mailImportHash != null }) null
+                    else dao.findImportedReceiptByFingerprint(fingerprint)
 
                 duplicateReceiptWarning.value = existing
             } catch (e: Exception) {
@@ -238,7 +238,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
             }
             try {
                 AppLogger.log("ReceiptScanViewModel: Importiere ${selectedReceipts.size} ausgewählte Bons...")
-                val products = EmailFetchWorker.fetchAndProcessSelectedReceipts(context, selectedReceipts)
+                val products = EmailFetchWorker.fetchAndProcessSelectedReceipts(context, selectedReceipts, enqueueForReview = false)
                 if (products.isNotEmpty()) {
                     val sanitized = ReceiptImportSanitizer.runFourStageCascade(context, products)
                     withContext(Dispatchers.Main) {
@@ -288,7 +288,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
             }
             try {
                 AppLogger.log("ReceiptScanViewModel: Direkt-Import von ${receipts.size} E-Mail-Bons...")
-                val products = EmailFetchWorker.fetchAndProcessSelectedReceipts(context, receipts)
+                val products = EmailFetchWorker.fetchAndProcessSelectedReceipts(context, receipts, enqueueForReview = false)
                 if (products.isNotEmpty()) {
                     val sanitized = ReceiptImportSanitizer.runFourStageCascade(context, products)
                     saveImportedReceiptFingerprint(sanitized, sourceType = "EMAIL_DIRECT")
@@ -311,7 +311,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                             }
 
                             val item = FridgeItem(
-                                name = p.name, price = p.price, quantity = p.quantity, barcode = p.barcode,
+                            importHash = p.mailImportHash, name = p.name, price = p.price, quantity = p.quantity, barcode = p.barcode,
                                 imageUrl = p.imageUrl, allergens = p.allergens, kcal = p.kcal,
                                 notes = itemNotes, purchaseDate = purchaseDateMillis,
                                 storageLocation = defaultStorageLoc,

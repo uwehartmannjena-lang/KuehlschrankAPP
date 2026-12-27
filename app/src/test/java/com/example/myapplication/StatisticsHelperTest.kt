@@ -3,6 +3,7 @@ package com.example.myapplication
 import com.example.myapplication.data.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.util.concurrent.TimeUnit
 
@@ -99,7 +100,8 @@ class StatisticsHelperTest {
             freshnessScore = 90
         )
 
-        assertTrue(report.contains("FrischeRadar"))
+        assertTrue(report.startsWith("FoodRadar – Statistikbericht (Dieser Monat)"))
+        assertFalse(report.contains("FrischeRadar"))
         assertTrue(report.contains("Dieser Monat"))
         assertTrue(report.contains("35,50 €"))
         assertTrue(report.contains("90 %"))

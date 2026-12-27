@@ -380,6 +380,15 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     val importProgress = MutableStateFlow(0f)
     val importStatusText = MutableStateFlow("")
     val recognizedCount = mutableIntStateOf(0)
+    val isPreparingImport = mutableStateOf(false)
+    val importFailureMessage = mutableStateOf<String?>(null)
+    val canRetryReceiptImport = mutableStateOf(false)
+    private var retryReceiptImport: (() -> Unit)? = null
+
+    fun retryReceiptRecognition() {
+        if (!isSyncing.value && !isPreparingImport.value) retryReceiptImport?.invoke()
+    }
+
     val receiptBitmap = mutableStateOf<Bitmap?>(null)
     val receiptPageBitmaps = mutableStateOf<List<Bitmap>>(emptyList())
     val detectedReceiptTotal = mutableStateOf(0.0)
@@ -1455,12 +1464,12 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                     val itemsType = object : TypeToken<List<FridgeItem>>() {}.type
                     val items: List<FridgeItem> = Gson().fromJson(itemsJson, itemsType)
 
-                    items.forEach { dao.insertItem(it) }
-
+                    val restored = dao.restoreInventory(items)
+                    val status = "$restored Artikel wiederhergestellt, ${items.size - restored} Konflikte übersprungen"
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "${items.size} Artikel importiert!", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, status, Toast.LENGTH_LONG).show()
                     }
-                    com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Datensicherung erfolgreich wiederhergestellt")
+                    com.example.myapplication.data.BackgroundTaskMonitor.finishTask(status)
                 }
             } catch (e: Exception) {
                 Log.e("FridgeViewModel", "Backup Fehler", e)
@@ -1752,7 +1761,12 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     // Feature 7: Teilmengen-Verbrauch (Teilmengen-Abbuchung)
     fun consumePartialQuantity(item: FridgeItem, consumedAmount: Double) {
-        if (consumedAmount <= 0.0) return
+        if (!consumedAmount.isFinite() || consumedAmount <= 0.0 ||
+            consumedAmount > item.quantity || consumedAmount % 1.0 != 0.0
+        ) {
+            AppLogger.log("Verbrauch abgebrochen – nur ganze verfügbare Einheiten möglich")
+            return
+        }
         viewModelScope.launch {
             val currentQty = item.quantity.toDouble()
             val pattern = dao.getConsumptionPattern(item.name) ?: ConsumptionPattern(itemName = item.name, unit = item.unit)
@@ -2099,6 +2113,12 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
 
     fun importFromImage(context: Context, uri: Uri, isFridgePhoto: Boolean = false) {
+        retryReceiptImport = { importFromImage(context.applicationContext, uri, isFridgePhoto) }
+        canRetryReceiptImport.value = true
+        importFailureMessage.value = null
+        importCandidates.value = emptyList()
+        recognizedCount.intValue = 0
+        selectedItems.value = emptySet()
         viewModelScope.launch(Dispatchers.IO) {
             withContext(Dispatchers.Main) {
                 isSyncing.value = true
@@ -2130,7 +2150,19 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 }
 
                 val bitmap = if (tempFile.exists() && tempFile.length() > 0) {
-                    BitmapFactory.decodeFile(tempFile.absolutePath)
+                    BitmapFactory.decodeFile(tempFile.absolutePath)?.let { decoded ->
+                        val orientation = try {
+                            androidx.exifinterface.media.ExifInterface(tempFile.absolutePath).getAttributeInt(
+                                androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
+                                androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL
+                            )
+                        } catch (_: Exception) {
+                            androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL
+                        }
+                        val rotated = ReceiptImagePreprocessor.rotateBitmap(decoded, orientation)
+                        if (rotated !== decoded) decoded.recycle()
+                        rotated
+                    }
                 } else null
 
                 if (bitmap == null) {
@@ -2161,7 +2193,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         handleScannedProducts(products, "FRIDGE_SCAN_" + System.currentTimeMillis())
                         importProgress.value = 1.0f
                     }
-                    com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Import abgeschlossen: ${products.size} Artikel erkannt")
+                    com.example.myapplication.data.BackgroundTaskMonitor.updateTask("${products.size} Artikel erkannt. Katalogabgleich läuft...", "", null)
                 } else {
                     val corrections = dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
                     var products: List<Product> = emptyList()
@@ -2196,7 +2228,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                                 detectedDepositSum.value = visionRes.depositSum
                                 detectedDiscountSum.value = visionRes.discountSum
                             }
-                            visionRes.products
+                            visionRes.products.ifEmpty {
+                                KassenzettelParser.parseReceiptText(visionText.text, corrections, fileName)
+                            }
                         } catch (e: Exception) {
                             emptyList()
                         }
@@ -2209,7 +2243,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         handleScannedProducts(products, fileName)
                         importProgress.value = 1.0f
                     }
-                    com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Import abgeschlossen: ${products.size} Artikel erkannt")
+                    com.example.myapplication.data.BackgroundTaskMonitor.updateTask("${products.size} Artikel erkannt. Katalogabgleich läuft...", "", null)
                 }
             } catch (oom: OutOfMemoryError) {
                 Log.e("FridgeViewModel", "OutOfMemoryError beim Bild-Import", oom)
@@ -2248,6 +2282,12 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     }
 
     fun importFromPdf(context: Context, uri: Uri, autoConfirm: Boolean = false) {
+        retryReceiptImport = { importFromPdf(context.applicationContext, uri, autoConfirm = false) }
+        canRetryReceiptImport.value = true
+        importFailureMessage.value = null
+        importCandidates.value = emptyList()
+        recognizedCount.intValue = 0
+        selectedItems.value = emptySet()
         viewModelScope.launch(Dispatchers.IO) {
             withContext(Dispatchers.Main) {
                 isSyncing.value = true
@@ -2292,7 +2332,12 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 val detailedPdf = if (embeddedPdfText.isNotBlank()) {
                     KassenzettelParser.parseReceiptDetailed(embeddedPdfText, corrections, fileName)
                 } else null
-                val (pdfProducts, previewBmp) = KassenzettelParser.processPdf(context, tempFile, recognizer, corrections, originalFileName = fileName)
+                val (pdfProducts, previewBmp) = PdfReceiptHelper.processPdf(
+                    context, tempFile, recognizer, corrections, originalFileName = fileName,
+                    onProgressUpdate = { status ->
+                        com.example.myapplication.data.BackgroundTaskMonitor.updateTask(status, "", null)
+                    }
+                )
 
                 withContext(Dispatchers.Main) {
                     val pages = if (allPdfPages.isNotEmpty()) allPdfPages else listOfNotNull(previewBmp)
@@ -2314,7 +2359,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         confirmAndImport()
                     }
                 }
-                com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Import abgeschlossen: ${finalProducts.size} Artikel erkannt")
+                com.example.myapplication.data.BackgroundTaskMonitor.updateTask("${finalProducts.size} Artikel erkannt. Katalogabgleich läuft...", "", null)
             } catch (oom: OutOfMemoryError) {
                 // FIX: ML Kit Document Scanner API integriert und OCR-Bildverarbeitung asynchron gegen OOM-Crashes abgesichert.
                 Log.e("FridgeViewModel", "OutOfMemoryError beim PDF-Import", oom)
@@ -2335,6 +2380,12 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     }
 
     fun importMultipleFiles(context: Context, uris: List<Uri>) {
+        retryReceiptImport = { importMultipleFiles(context.applicationContext, uris.toList()) }
+        canRetryReceiptImport.value = true
+        importFailureMessage.value = null
+        importCandidates.value = emptyList()
+        recognizedCount.intValue = 0
+        selectedItems.value = emptySet()
         if (uris.isEmpty()) return
         viewModelScope.launch(Dispatchers.IO) {
             withContext(Dispatchers.Main) {
@@ -2435,7 +2486,10 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                                     if (vRes.detectedTotal > 0.0) multiDetectedTotal = vRes.detectedTotal
                                     multiDepositSum += vRes.depositSum
                                     multiDiscountSum += vRes.discountSum
-                                    vRes.products
+                                    vRes.products.ifEmpty {
+                                        KassenzettelParser.parseReceiptText(visionText.text, corrections, fileName)
+                                            .map { it.copy(pageIndex = pageIdx) }
+                                    }
                                 } catch (e: Exception) {
                                     emptyList()
                                 }
@@ -2811,14 +2865,6 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         }
         var quantity = item.quantity
 
-        // TWQ / Kisten Logik: Wenn Gesamtpreis z.B. 9.98 € ist und 1 Kiste ca. 4.99 € kostet -> 2 Kisten à 4,99 €!
-        if (unit == "Kiste" || lower.contains("wasser") || lower.contains("waldquell")) {
-            if (item.price >= 7.00 && quantity == 1) {
-                quantity = round(item.price / 4.99).toInt().coerceAtLeast(2)
-                unit = "Kiste"
-            }
-        }
-
         val isVegan = lower.contains("vegan") || lower.contains("soja") || lower.contains("hafer")
         val protein = if (detectedCat == com.example.myapplication.data.FoodCategory.FLEISCH_FISCH) 20.0 else item.protein
         val sugar = if (lower.contains("cola") || lower.contains("limo")) 10.0 else item.sugar
@@ -2848,7 +2894,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     }
 
     fun handleScannedProducts(rawProducts: List<Product>, sourceId: String = "SCAN") {
+        isPreparingImport.value = true
         viewModelScope.launch(Dispatchers.IO) {
+            try {
             ReceiptImportSanitizer.loadDictionaryFromAssets(applicationContext)
             
             val fullText = rawProducts.joinToString(" ") { it.rawText ?: "" }
@@ -2856,9 +2904,18 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             MarketDictionaryHelper.loadDictionaries(applicationContext)
 
             // Strikte 4-Stufen-Kaskade mit Gemini-Batch & validiertem OFF-Abgleich
-            val products = ReceiptImportSanitizer.runFourStageCascade(applicationContext, rawProducts)
+            val products = ReceiptImportSanitizer.runFourStageCascade(
+                applicationContext, rawProducts,
+                onProgressUpdate = { message ->
+                    com.example.myapplication.data.BackgroundTaskMonitor.updateTask(message, "", null)
+                }
+            )
             if (products.isEmpty()) {
                 withContext(Dispatchers.Main) {
+                    importCandidates.value = emptyList()
+                    recognizedCount.intValue = 0
+                    selectedItems.value = emptySet()
+                    importFailureMessage.value = "Keine Artikel erkannt. Bitte erneut einlesen oder einen schärferen Originalbeleg wählen."
                     Toast.makeText(applicationContext, "Keine gültigen Artikel auf dem Bon gefunden.", Toast.LENGTH_LONG).show()
                 }
                 return@launch
@@ -2887,7 +2944,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             val correctionsCopy = learnedCorrections.toMap()
 
             val newItems = products.mapNotNull { p ->
-                val hash = generateImportHash(sourceId, p.name)
+                val hash = p.mailImportHash ?: generateImportHash(sourceId, p.name)
                 val duplicate = existingHashes.contains(hash)
 
                 val purchaseDateMillis = p.purchaseDate ?: System.currentTimeMillis()
@@ -2955,6 +3012,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
             withContext(Dispatchers.Main) {
                 importCandidates.value = newItems
+                isPreparingImport.value = false
+                com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Vorschau bereit: ${newItems.size} Artikel")
                 recognizedCount.intValue = newItems.size
                 // Select all scanned items by default
                 selectedItems.value = newItems.map { it.id }.toSet()
@@ -2967,7 +3026,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 }
                 Log.d("RECEIPT_AUDIT", "==================================================")
 
-                if (newItems.all { it.isDuplicate }) {
+                if (newItems.isNotEmpty() && newItems.all { it.isDuplicate }) {
                     Toast.makeText(applicationContext, "Bereits importiert. Du kannst den Beleg zur Korrektur überschreiben.", Toast.LENGTH_LONG).show()
                 }
             }
@@ -2999,6 +3058,18 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                             this.normalizedY = current.normalizedY
                         }
                     } else current
+                }
+            }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("FridgeViewModel", "Artikelaufbereitung fehlgeschlagen", e)
+                withContext(Dispatchers.Main) {
+                    importFailureMessage.value = "Die Artikel konnten nicht aufbereitet werden. Bitte erneut einlesen."
+                }
+            } finally {
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
+                    isPreparingImport.value = false
                 }
             }
         }

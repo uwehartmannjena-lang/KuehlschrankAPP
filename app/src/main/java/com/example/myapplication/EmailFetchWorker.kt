@@ -682,6 +682,12 @@ class EmailFetchWorker(
             return Triple(verifiedSocket, reader, writer)
         }
 
+        internal fun mailKey(host: String, user: String, validity: Long, uid: Long): String {
+            val scope = listOf(host.trim().lowercase(), user.trim(), "INBOX", validity.toString()).joinToString("\u0000")
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(scope.toByteArray())
+            return "imap:" + digest.joinToString("") { "%02x".format(it) } + ":$uid"
+        }
+
         suspend fun discoverEmailReceipts(
             context: Context,
             host: String? = null,
@@ -906,8 +912,8 @@ class EmailFetchWorker(
                             val blockLines = headerText.lines()
                             val envelopeUid = uidRegex.find(blockLines.firstOrNull().orEmpty())?.groupValues?.get(1)
                                 ?: uidRegex.find(blockLines.lastOrNull { it.isNotBlank() }.orEmpty())?.groupValues?.get(1)
-                                ?: uidRegex.find(headerText)?.groupValues?.get(1)
-                            val stableUid = envelopeUid ?: seqId
+                            val uid = envelopeUid?.toLongOrNull()?.takeIf { it in 1L..4294967295L } ?: continue
+                            val stableUid = mailKey(finalHost, finalUser, folder.uidValidity, uid)
 
                             val detectedSupermarket = when {
                                 mailSender.contains("penny", ignoreCase = true) || mailSubject.contains("penny", ignoreCase = true) || attachmentNames.any { it.contains("penny", ignoreCase = true) } -> "PENNY"
@@ -933,19 +939,11 @@ class EmailFetchWorker(
                 }
 
                 results.sortByDescending { it.date }
-                try {
-                    val dao = com.example.myapplication.data.AppDatabase.getDatabase(context).fridgeItemDao()
-                    val sdfDisplay = SimpleDateFormat("dd.MM.yyyy", Locale.GERMAN)
-                    for (info in results) {
-                        val match = dao.findImportedReceiptByMarketAndDate(info.supermarket, info.date)
-                        if (match != null) {
-                            info.isAlreadyImported = true
-                            info.importedAtDate = sdfDisplay.format(Date(match.importedAt))
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.w(TAG, "Abgleich bereits importierter E-Mail-Bons fehlgeschlagen: ${maskSensitiveData(e.message)}", e)
-                }
+                // Nur tatsächlich gespeicherte Positionen desselben Postfachs zählen.
+                val importedMail = com.example.myapplication.data.AppDatabase.getDatabase(context)
+                    .fridgeItemDao().getImportHashes().asSequence().filter { it.startsWith("imap:") }
+                    .map { it.substringBeforeLast(':') }.toSet()
+                results.forEach { it.isAlreadyImported = it.id in importedMail }
                 sendImapCommand(w, "A99 LOGOUT")
                 succeeded = true
             } catch (e: Exception) {
@@ -1018,7 +1016,17 @@ class EmailFetchWorker(
                 folder.open(Folder.READ_ONLY)
 
                 for ((index, receipt) in selectedReceipts.withIndex()) {
-                    val uid = receipt.id
+                    val uid = receipt.id.substringAfterLast(':').toLongOrNull()
+                    check(uid != null && uid in 1L..4294967295L &&
+                        receipt.id == mailKey(finalHost, finalUser, folder.uidValidity, uid)) {
+                        "Postfach geändert. Bitte Bons erneut suchen."
+                    }
+                    receipt.extractedProducts = emptyList()
+                    receipt.importFailed = false
+                    receipt.failureReason = null
+                    fun identify(lines: List<Product>): List<Product> = lines.mapIndexed { indexInReceipt, product ->
+                        product.copy(mailImportHash = "${receipt.id}:$indexInReceipt")
+                    }
                     try {
                         AppLogger.log("Lade Inhalt für Bon UID $uid (${receipt.subject})...")
                         val fetchTag = "F${index + 1}"
@@ -1032,23 +1040,24 @@ class EmailFetchWorker(
                             line = r.readLine()
                         }
 
+                        check(line?.startsWith("$fetchTag OK", ignoreCase = true) == true) { "IMAP-Abruf fehlgeschlagen" }
                         val rawText = emailContent.toString()
                         val pdfAttachment = extractPdfAttachmentFromRawEmail(rawText)
                         if (pdfAttachment != null) {
                             AppLogger.log("Gefundener Anhang: ${pdfAttachment.filename}")
-                            val tempFile = File(context.cacheDir, "email_receipt_uid_${uid}_${pdfAttachment.filename}")
+                            val tempFile = File.createTempFile("email_receipt_", ".pdf", context.cacheDir)
                             FileOutputStream(tempFile).use { fos ->
                                 fos.write(pdfAttachment.bytes)
                             }
 
                             val emailDate = parseEmailDate(rawText) ?: receipt.date
-                            val imported = scannerService.processEmailReceipt(
+                            val imported = try { identify(scannerService.processEmailReceipt(
                                 context = context,
                                 pdfFile = tempFile,
                                 emailSender = pdfAttachment.sender ?: receipt.sender,
                                 emailSubject = pdfAttachment.subject ?: receipt.subject,
                                 emailDate = emailDate
-                            )
+                            )) } finally { tempFile.delete() }
                             AppLogger.log("Kassenbon UID $uid (${pdfAttachment.filename}): ${imported.size} Artikel erkannt")
                             products.addAll(imported)
                             receipt.extractedProducts = imported
@@ -1066,23 +1075,7 @@ class EmailFetchWorker(
                                             rawText = prod.rawText?.ifBlank { prod.name } ?: prod.name
                                         )
                                     }
-                                    val sanitized = ReceiptImportSanitizer.prepareForImport(context, productsWithMeta)
-                                    if (enqueueForReview) {
-                                        val unconfirmedItems = sanitized.map { prod ->
-                                            UnconfirmedReceiptItem(
-                                                rawText = prod.rawText?.ifBlank { prod.name } ?: prod.name,
-                                                suggestedName = prod.name,
-                                                price = prod.price,
-                                                quantity = prod.quantity,
-                                                category = prod.category,
-                                                unit = prod.unit,
-                                                sourceFile = "Email_UID_${uid}_${receipt.supermarket}.txt",
-                                                purchaseDate = prod.purchaseDate ?: receipt.date,
-                                                supermarket = prod.supermarket
-                                            )
-                                        }
-                                        UnconfirmedReceiptsRepository.addItems(unconfirmedItems)
-                                    }
+                                    val sanitized = identify(ReceiptImportSanitizer.prepareForImport(context, productsWithMeta))
                                     products.addAll(sanitized)
                                     receipt.extractedProducts = sanitized
                                     AppLogger.log("Kassenbon UID $uid (${receipt.subject}): ${sanitized.size} Artikel aus E-Mail-Text erkannt")
@@ -1095,6 +1088,22 @@ class EmailFetchWorker(
                                 receipt.failureReason = "Kein lesbarer Inhalt oder Anhang in E-Mail"
                             }
                         }
+                        if (enqueueForReview) {
+                            val existing = com.example.myapplication.data.AppDatabase.getDatabase(context)
+                                .fridgeItemDao().getImportHashes().toSet()
+                            UnconfirmedReceiptsRepository.addItems(receipt.extractedProducts.mapNotNull { prod ->
+                                val key = prod.mailImportHash ?: return@mapNotNull null
+                                if (key in existing) return@mapNotNull null
+                                UnconfirmedReceiptItem(
+                                    id = key, rawText = prod.rawText?.ifBlank { prod.name } ?: prod.name,
+                                    suggestedName = prod.name, price = prod.price, quantity = prod.quantity,
+                                    category = prod.category, unit = prod.unit, sourceFile = receipt.id,
+                                    purchaseDate = prod.purchaseDate ?: receipt.date, supermarket = prod.supermarket
+                                )
+                            })
+                        }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
                     } catch (itemErr: Exception) {
                         val safeItemErr = maskSensitiveData(itemErr.message)
                         receipt.importFailed = true
@@ -1214,12 +1223,18 @@ class EmailFetchWorker(
 
         class ImapFolder(private val name: String, private val writer: PrintWriter, private val reader: BufferedReader) {
             var messageCount: Int = 0
+            var uidValidity = 0L
+                private set
 
             fun open(mode: Int) {
+                uidValidity = 0L
                 val cmd = if (mode == Folder.READ_ONLY) "EXAMINE" else "SELECT"
                 sendImapCommand(writer, "A02 $cmd $name")
                 var selectResponse = reader.readLine()
                 while (selectResponse != null && !selectResponse.startsWith("A02 ")) {
+                    Regex("""(?i)^\* OK \[UIDVALIDITY (\d+)\]""").find(selectResponse)?.let {
+                        uidValidity = it.groupValues[1].toLongOrNull() ?: 0L
+                    }
                     if (selectResponse.contains("EXISTS", ignoreCase = true)) {
                         val match = Regex("""\*\s+(\d+)\s+EXISTS""", RegexOption.IGNORE_CASE).find(selectResponse)
                         if (match != null) {
@@ -1228,6 +1243,8 @@ class EmailFetchWorker(
                     }
                     selectResponse = reader.readLine()
                 }
+                check(selectResponse?.startsWith("A02 OK", ignoreCase = true) == true &&
+                    uidValidity in 1L..4294967295L) { "IMAP-Postfach ohne gültige UIDVALIDITY" }
             }
 
             fun getMessages(start: Int, end: Int): List<String> {

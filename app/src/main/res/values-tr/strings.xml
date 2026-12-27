@@ -671,4 +671,183 @@
     <string name="set_sub_cleanup_backup_title">Temizlik, Yedekleme ve Öğrenilenler</string>
     <string name="set_sub_language_sync_title">Dil ve Cihaz Eşitleme</string>
     <string name="set_sub_ble_scale_title">Bluetooth Mutfak Terazisi (BLE)</string>
+
+    <!-- Bebilderte Hilfe und Einführung -->
+    <string name="help_receipt_scan_faq_1_question" formatted="false">Yeni faturalar nasıl bulunur?</string>
+    <string name="help_receipt_scan_faq_1_answer" formatted="false">Ayarlarda bir klasör ve tarama aralığı seçin. Android arka plan kontrollerini geciktirebilir.</string>
+    <string name="help_receipt_scan_faq_2_question" formatted="false">Para yatırma ve indirimler nasıl ele alınır?</string>
+    <string name="help_receipt_scan_faq_2_answer" formatted="false">Önizlemedeki toplam karşılaştırmayı kontrol edin. Depozitolar, iadeler ve indirimler stok kalemlerinden ayrı olarak muhasebeleştirilir.</string>
+    <string name="help_receipt_scan_faq_3_question" formatted="false">Öğrenilmiş düzeltmeler nelerdir?</string>
+    <string name="help_receipt_scan_faq_3_answer" formatted="false">Onaylanan ad düzeltmeleri yerel olarak kaydedilir ve gelecekteki faturalar için yeniden kullanılır.</string>
+    <string name="help_barcode_scan_faq_1_question" formatted="false">Bilinmeyen bir barkodla ne yapmalıyım?</string>
+    <string name="help_barcode_scan_faq_1_answer" formatted="false">Adı girin ve miktarı ve son kullanma tarihini kontrol edin. Onaylanan eşleşmeyi gelecekteki taramalar için kaydedin.</string>
+    <string name="help_barcode_scan_faq_2_question" formatted="false">Beslenme gerçekleri dahil mi?</string>
+    <string name="help_barcode_scan_faq_2_answer" formatted="false">Mevcut ürün verileri eklenebilir. Ambalajla karşılaştırarak kontrol edin.</string>
+    <string name="help_barcode_scan_faq_3_question" formatted="false">Tarama çevrimdışı çalışıyor mu?</string>
+    <string name="help_barcode_scan_faq_3_answer" formatted="false">Bilinen kodlar yerel katalogla karşılaştırılabilir. Yeni çevrimiçi maçlar ve görseller internet erişimine ihtiyaç duyuyor.</string>
+    <string name="help_article7_correction_title" formatted="false">Ürünleri düzeltme ve düzeltmeleri kaydetme</string>
+    <string name="help_article7_correction_summary" formatted="false">Madde 7 gibi bireysel sonuçları düzeltin ve kaydetmeden önce makbuz toplamını kontrol edin.</string>
+    <string name="help_article7_correction_step_1" formatted="false">Önizlemede etkilenen öğeye, örneğin öğe 7\'ye dokunun. Büyütülmüş fatura bölümünü kontrol edin.</string>
+    <string name="help_article7_correction_step_2" formatted="false">Düzenleyiciyi açın. İsmi, miktarı ve fiyatı orijinaline göre düzeltin veya eşleşen bir katalog önerisi seçin.</string>
+    <string name="help_article7_correction_step_3" formatted="false">Para yatırma, iade ve indirimler dahil toplamı kontrol edin. Yalnızca içe aktarmak istediğiniz öğeleri seçin.</string>
+    <string name="help_article7_correction_step_4" formatted="false">Düzeltmeleri onaylayın ve satın alma işlemini kaydedin. Öğrenilen eşleşmeleri ayarlarda inceleyin veya onaylandıktan sonra sıfırlayın.</string>
+    <string name="help_article7_correction_faq_1_question" formatted="false">Madde 7 özel bir işlev midir?</string>
+    <string name="help_article7_correction_faq_1_answer" formatted="false">No. Öğe 7 bireysel bir sonucun örneğidir. Aynı iş akışı her önizleme öğesi için geçerlidir.</string>
+    <string name="help_article7_correction_faq_2_question" formatted="false">Yanlış öğrenmeyi nasıl sıfırlarım?</string>
+    <string name="help_article7_correction_faq_2_answer" formatted="false">Ayarları açın ve öğrenilen bilgiyi sıfırlamayı seçin. Öğrenilen eşleşmeler silineceği için onayı inceleyin.</string>
+    <string name="help_mhd_freshness_step_1" formatted="false">Ambalajın üzerindeki son kullanma tarihini kontrol edin. Otomatik raf ömrü tahmini, gerçek tarihin yerine geçmez.</string>
+    <string name="help_mhd_freshness_step_2" formatted="false">Kontrol edilecek öğeleri bulmak için trafik ışığı ve tarih filtrelerini kullanın. Son kullanma tarihinin geçmesi tek başına bozulma oluşturmaz.</string>
+    <string name="help_mhd_freshness_step_3" formatted="false">Mark açılmış paketleri ve saklama koşullarını kontrol edin.</string>
+    <string name="help_mhd_freshness_step_4" formatted="false">Açıldıktan sonraki uyarı süresini ve raf ömrünü ayarlarda ayarlayın. Bildirimlerin Android iznine ihtiyacı var.</string>
+    <string name="help_mhd_freshness_faq_1_question" formatted="false">Bir öğe son kullanma tarihinden sonra otomatik olarak bozulur mu?</string>
+    <string name="help_mhd_freshness_faq_1_answer" formatted="false">Son kullanma tarihi rehberliktir. Ambalajı, saklama koşullarını ve ürüne özel tavsiyeleri kontrol edin.</string>
+    <string name="help_mhd_freshness_faq_2_question" formatted="false">Açıldıktan sonra raf ömrünü nasıl değiştirebilirim?</string>
+    <string name="help_mhd_freshness_faq_2_answer" formatted="false">Envanter ve raf ömrü ayarlarını açın ve açıldıktan sonra raf ömrünü ayarlayın.</string>
+    <string name="help_inventory_management_faq_1_question" formatted="false">Minimum stok nedir?</string>
+    <string name="help_inventory_management_faq_1_answer" formatted="false">Yeniden stoklamanın önerilmesi gereken kalan miktarı tanımlar. Alışveriş yapmadan önce önerileri inceleyin.</string>
+    <string name="help_inventory_management_faq_2_question" formatted="false">Birkaç öğeyi nasıl düzenlerim?</string>
+    <string name="help_inventory_management_faq_2_answer" formatted="false">Çoklu seçimi açmak için bir öğe kartını basılı tutun.</string>
+    <string name="help_email_receipt_setup_title" formatted="false">E-posta fişlerini ayarlama</string>
+    <string name="help_email_receipt_setup_summary" formatted="false">IMAP erişimi ve otomatik makbuz içe aktarma işlemleri için resimli sağlayıcı kılavuzunu kullanın.</string>
+    <string name="help_email_receipt_setup_step_1" formatted="false">Ayarlarda dijital makbuz içe aktarmayı açın ve e-posta adresinizi girin.</string>
+    <string name="help_email_receipt_setup_step_2" formatted="false">Sunucuyu ve kimlik bilgilerini kontrol edin. IMAP\'yi etkinleştirin ve sağlayıcınız gerektiriyorsa bir uygulama şifresi kullanın.</string>
+    <string name="help_email_receipt_setup_step_3" formatted="false">Resimli kılavuzu açın. E-posta alan adınızdan bir sağlayıcı sekmesi önerilir.</string>
+    <string name="help_email_receipt_setup_step_4" formatted="false">Önizlemede bir getirme işlemi başlatın ve algılanan makbuzları gözden geçirin. E-posta alma işlemi internet erişimi gerektirir.</string>
+    <string name="help_email_receipt_setup_faq_1_question" formatted="false">Normal şifrem neden yetersiz?</string>
+    <string name="help_email_receipt_setup_faq_1_answer" formatted="false">Bazı sağlayıcılar, e-posta istemcileri için bir uygulama parolası veya ayrı bir parola gerektirir. Sağlayıcı kılavuzunu takip edin.</string>
+    <string name="help_email_receipt_setup_faq_2_question" formatted="false">Outlook, Hotmail ve Live\'a ne dersiniz?</string>
+    <string name="help_email_receipt_setup_faq_2_answer" formatted="false">Kişisel Microsoft hesapları, OAuth2 ile modern oturum açmayı gerektirir. Mevcut sağlayıcı rehberliğini takip edin veya yapılandırılmış iletmeyi kullanın.</string>
+    <string name="help_email_receipt_setup_faq_3_question" formatted="false">İletimi neden kurmalıyım?</string>
+    <string name="help_email_receipt_setup_faq_3_answer" formatted="false">Desteklenen bir posta kutusunda makbuzları toplayabilir. Sağlayıcınızla POP3 ve IMAP desteğindeki değişiklikleri kontrol edin.</string>
+    <string name="help_offers_radar_title" formatted="false">Kampanya radarı ve broşürler</string>
+    <string name="help_offers_radar_summary" formatted="false">Favorilerinizi mevcut perakendeci teklifleriyle karşılaştırın ve ilgili broşürü açın.</string>
+    <string name="help_offers_radar_step_1" formatted="false">Kalbi kullanarak ürünleri izleme listesine ekleyin ve tercih ettiğiniz perakendeciyi seçin.</string>
+    <string name="help_offers_radar_step_2" formatted="false">Teklif radarında bölge ve satıcı ayarlarını kontrol edin.</string>
+    <string name="help_offers_radar_step_3" formatted="false">Perakendeci broşürünü veya teklif sayfasını görüntülemek için bir teklif kartı açın.</string>
+    <string name="help_offers_radar_step_4" formatted="false">Uygun teklifleri alışveriş listesine ekleyin ve bunların geçerliliğini ve fiyatını satıcıyla kontrol edin.</string>
+    <string name="help_offers_radar_faq_1_question" formatted="false">Bölgemi nasıl değiştiririm?</string>
+    <string name="help_offers_radar_faq_1_answer" formatted="false">Teklifler radarındaki konum seçiciyi açın ve posta kodunuzu veya şehrinizi değiştirin.</string>
+    <string name="help_offers_radar_faq_2_question" formatted="false">Favorinin envanterde olması gerekiyor mu?</string>
+    <string name="help_offers_radar_faq_2_answer" formatted="false">İzleme listesi şu anda sahip olmadığınız öğeleri içerebilir. Teklifler kullanılabilir bir veri kaynağı ve internet erişimi gerektirir.</string>
+    <string name="help_shopping_list_title" formatted="false">Alışveriş listesi ve bütçe</string>
+    <string name="help_shopping_list_summary" formatted="false">Bir sonraki mağazanızdan önce stoklama ihtiyaçlarını, miktarlarını ve fiyat notlarını toplayın.</string>
+    <string name="help_shopping_list_step_1" formatted="false">Alışverişi açın ve ihtiyacınız olan ürünleri ekleyin.</string>
+    <string name="help_shopping_list_step_2" formatted="false">Adetleri, perakendecileri ve tahmini fiyatları kontrol edin.</string>
+    <string name="help_shopping_list_step_3" formatted="false">Yeniden stoklama önerilerini incelemek için minimum stok ve envanteri kullanın.</string>
+    <string name="help_shopping_list_step_4" formatted="false">Satın alınan öğeleri kontrol edin ve bütçeyi gözden geçirin.</string>
+    <string name="help_shopping_list_faq_1_question" formatted="false">Fiyatlar bağlayıcı mıdır?</string>
+    <string name="help_shopping_list_faq_1_answer" formatted="false">Fiyat notları ve tahminler planlamaya yardımcı olur. Gerçek perakendeci fiyatı geçerlidir.</string>
+    <string name="help_shopping_list_faq_2_question" formatted="false">Öneriler otomatik olarak satın alınır mı?</string>
+    <string name="help_shopping_list_faq_2_answer" formatted="false">Listeye hangi önerileri ekleyeceğinize ve satın alacağınıza siz karar verirsiniz.</string>
+    <string name="help_meal_planner_title" formatted="false">Stoktaki yiyecekleri değerlendirme ve tarifler</string>
+    <string name="help_meal_planner_summary" formatted="false">Yemeklerinizi elinizdeki malzemelere göre planlayın ve daha fazla tarif fikri için Chefkoch\'yi kullanın.</string>
+    <string name="help_meal_planner_step_1" formatted="false">Planlayıcıyı açın ve kullanım bölümünde ilk olarak kullanılacak malzemeleri gözden geçirin.</string>
+    <string name="help_meal_planner_step_2" formatted="false">Tarif araması için uygun envanter öğelerini veya malzemelerini seçin.</string>
+    <string name="help_meal_planner_step_3" formatted="false">Tarif arama yoluyla Chefkoch\'yi açın. Web sitesi ve yeni tarif önerileri internet erişimine ihtiyaç duyuyor.</string>
+    <string name="help_meal_planner_step_4" formatted="false">Planınıza uygun yemekleri ekleyin ve porsiyonları, notları ve eksik malzemeleri kontrol edin.</string>
+    <string name="help_meal_planner_faq_1_question" formatted="false">Kullanım planlayıcısı neye öncelik veriyor?</string>
+    <string name="help_meal_planner_faq_1_answer" formatted="false">Tarihleri ​​yaklaşan öğeleri seçmenize yardımcı olur. Tahmini tarihleri ​​ve yiyeceğin durumunu kendiniz kontrol edin.</string>
+    <string name="help_meal_planner_faq_2_question" formatted="false">İnternet erişimi olmadan ne çalışır?</string>
+    <string name="help_meal_planner_faq_2_answer" formatted="false">Mevcut planlar ve notlar yerel olarak mevcuttur. Yeni çevrimiçi tarifler bağlantı gerektirir.</string>
+    <string name="help_statistics_sustainability_title" formatted="false">İstatistikler ve sürdürülebilirlik</string>
+    <string name="help_statistics_sustainability_summary" formatted="false">Kullanılmış ve atılmış öğeleri ve kaydedilen harcamaları karşılaştırın.
+Alt gezinme bölümünde</string>
+    <string name="help_statistics_sustainability_step_1" formatted="false">Açık İstatistikler.</string>
+    <string name="help_statistics_sustainability_step_2" formatted="false">Bir zaman dilimi seçin.</string>
+    <string name="help_statistics_sustainability_step_3" formatted="false">Kayıtlı verilerinize göre kullanım, atık ve harcama özetlerini inceleyin.</string>
+    <string name="help_statistics_sustainability_step_4" formatted="false">Özeti paylaşmak istediğinizde paylaşım raporunu kullanın.</string>
+    <string name="help_statistics_sustainability_faq_1_question" formatted="false">Kullanılmış ve atılmış öğeleri nasıl kaydederim?</string>
+    <string name="help_statistics_sustainability_faq_1_answer" formatted="false">İlgili kart eylemlerini veya yapılandırılmış kaydırma hareketlerini kullanın.</string>
+    <string name="help_statistics_sustainability_faq_2_question" formatted="false">İstatistikler neden hatalı olabilir?</string>
+    <string name="help_statistics_sustainability_faq_2_answer" formatted="false">Miktarlar, fiyatlar ve kaydedilen eylemler doğru olmalıdır. Etkilenen öğedeki yanlış değerleri düzenleyin.</string>
+    <string name="help_bluetooth_scale_title" formatted="false">Bluetooth mutfak terazileri</string>
+    <string name="help_bluetooth_scale_summary" formatted="false">Desteklenen Bluetooth cihazlarından ağırlıkları okuyun.</string>
+    <string name="help_bluetooth_scale_step_1" formatted="false">Uyumlu bir teraziyi açın ve telefonunuzda Bluetooth\'yi etkinleştirin.</string>
+    <string name="help_bluetooth_scale_step_2" formatted="false">Öğe düzenleyicide veya artı menüsünde ölçek özelliğini açın.</string>
+    <string name="help_bluetooth_scale_step_3" formatted="false">İstenen Android izinlerini verin ve teraziyi bağlayın.</string>
+    <string name="help_bluetooth_scale_step_4" formatted="false">Öğeyi kaydetmeden önce birimi ve ölçülen değeri kontrol edin.</string>
+    <string name="help_bluetooth_scale_faq_1_question" formatted="false">Hangi teraziler çalışır?</string>
+    <string name="help_bluetooth_scale_faq_1_answer" formatted="false">Terazi, uygulama tarafından desteklenen bir Bluetooth profili kullanmalıdır. Kaydetmeden önce sonucu kontrol edin.</string>
+    <string name="help_bluetooth_scale_faq_2_question" formatted="false">Cihaz izinleri neden isteniyor?</string>
+    <string name="help_bluetooth_scale_faq_2_answer" formatted="false">Android, sürümüne bağlı olarak yakındaki cihaz veya Bluetooth tarama izinlerini gerektirir.</string>
+    <string name="help_units_management_title" formatted="false">Paketleme birimleri</string>
+    <string name="help_units_management_summary" formatted="false">Öğeleriniz için önerilen birimleri ekleyin.</string>
+    <string name="help_units_management_step_1" formatted="false">Ayarları ve paketleme birimleri bölümünü açın.</string>
+    <string name="help_units_management_step_2" formatted="false">Mevcut birimleri inceleyin ve yeni bir etiket girin.</string>
+    <string name="help_units_management_step_3" formatted="false">Yeni birimi onaylayın ve öğe düzenleyicide seçin.</string>
+    <string name="help_units_management_step_4" formatted="false">Sil simgesini kullanarak artık ihtiyacınız olmayan özel önerileri kaldırın.</string>
+    <string name="help_units_management_faq_1_question" formatted="false">Özel bir birimi nasıl silerim?</string>
+    <string name="help_units_management_faq_1_answer" formatted="false">Ayarlarda ünite çipindeki silme simgesini kullanın.</string>
+    <string name="help_units_management_faq_2_question" formatted="false">Mevcut eşyalara ne olacak?</string>
+    <string name="help_units_management_faq_2_answer" formatted="false">Silinen bir ünite önerilerden kayboluyor. Mevcut öğeler kayıtlı değerlerini korur.</string>
+    <string name="help_privacy_offline_security_title" formatted="false">Çevrimdışı kullanım, gizlilik ve yedekler</string>
+    <string name="help_privacy_offline_security_summary" formatted="false">Yerel Room verilerini, internet özelliklerini ve cihaz bağlantılarını ayırt edin.</string>
+    <string name="help_privacy_offline_security_step_1" formatted="false">Envanter, düzenlemeler ve öğrenilen eşleşmeler yerel olarak Room\'de depolanır. Bağlantı gereksinimlerini kontrol etmek için aşağıdaki genel bakışı kullanın.</string>
+    <string name="help_privacy_offline_security_step_2" formatted="false">Ayarlardaki çevrimdışı yapay zeka anahtarını inceleyin. IMAP, resimler ve tarifler gibi diğer çevrimiçi özelliklerin hâlâ bağlantıya ihtiyacı var.</string>
+    <string name="help_privacy_offline_security_step_3" formatted="false">Bir JSON yedeğini dışa aktarın ve seçtiğiniz güvenli bir konumda saklayın.</string>
+    <string name="help_privacy_offline_security_step_4" formatted="false">Verileri geri yüklemek için yedeklemeyi içe aktarmayı açın, yedeklemeyi seçin ve elde edilen verileri inceleyin.</string>
+    <string name="help_privacy_offline_security_faq_1_question" formatted="false">Harici hizmetler ne zaman kullanılır?</string>
+    <string name="help_privacy_offline_security_faq_1_answer" formatted="false">Örneğin ürün aramaları, görseller, e-posta alma, teklifler ve çevrimiçi tarifler için. Etkinleştirilen özellikleri ve izinleri inceleyin.</string>
+    <string name="help_privacy_offline_security_faq_2_question" formatted="false">Yeni bir cihaza nasıl geçebilirim?</string>
+    <string name="help_privacy_offline_security_faq_2_answer" formatted="false">Bir yedeği dışa aktarın ve yeni cihaza içe aktarın. Daha sonra envanteri ve ayarları inceleyin.</string>
+    <string name="help_gestures_and_design_title" formatted="false">Kaydırma hareketleri ve görünüm</string>
+    <string name="help_gestures_and_design_summary" formatted="false">Kartları, favori simgeleri ve kontrolleri özelleştirin.</string>
+    <string name="help_gestures_and_design_step_1" formatted="false">Ayarlardaki kaydırma hareketi atamalarını inceleyin.</string>
+    <string name="help_gestures_and_design_step_2" formatted="false">Kullanılan, atılan, favorilere eklenen ve açılan öğeler için yapılandırılmış kart eylemlerini kullanın.</string>
+    <string name="help_gestures_and_design_step_3" formatted="false">Sağlanan kaydırıcılar ve artı/eksi düğmeleriyle kart aralığını ve köşelerini ayarlayın.</string>
+    <string name="help_gestures_and_design_step_4" formatted="false">Favori bir simge seçin ve öğe kartlarınızdaki değişikliği kontrol edin.</string>
+    <string name="help_gestures_and_design_faq_1_question" formatted="false">Kompakt mod ne işe yarar?</string>
+    <string name="help_gestures_and_design_faq_1_answer" formatted="false">Kart aralığını azaltarak aynı anda daha fazla öğenin görünmesini sağlar.</string>
+    <string name="help_gestures_and_design_faq_2_question" formatted="false">Değerleri tam olarak nasıl ayarlayabilirim?</string>
+    <string name="help_gestures_and_design_faq_2_answer" formatted="false">Her kaydırıcının yanındaki artı ve eksi düğmelerini kullanın.</string>
+    <string name="help_pdf_folder_import_title" formatted="false">PDF paylaşımı ve klasör izleme</string>
+    <string name="help_pdf_folder_import_summary" formatted="false">Mevcut dijital makbuzları içe aktarın ve izin verilen bir klasörde otomatik kontrolleri yapılandırın.</string>
+    <string name="help_pdf_folder_import_step_1" formatted="false">Dosyanızda veya satıcı uygulamanızda dijital bir makbuz açın ve FoodRadar ile Paylaş\'ı seçin.</string>
+    <string name="help_pdf_folder_import_step_2" formatted="false">Alternatif olarak, artı menüsünden dosya içe aktarmayı açın ve bir PDF veya görüntü seçin.</string>
+    <string name="help_pdf_folder_import_step_3" formatted="false">Otomatik kontroller için ayarlarda bir klasör ve bir aralık seçin. Android dosya erişimini onaylayın.</string>
+    <string name="help_pdf_folder_import_step_4" formatted="false">Önizlemede perakendeciyi, satın alma tarihini, sayfaları ve toplamları inceleyin. Yalnızca onaylanmış öğeleri kaydedin.</string>
+    <string name="help_pdf_folder_import_faq_1_question" formatted="false">Neden fatura hemen görünmüyor?</string>
+    <string name="help_pdf_folder_import_faq_1_answer" formatted="false">Android arka planda çalışmayı geciktirebilir. Klasör erişimini ve aralığını kontrol edin veya dosyayı manuel olarak içe aktarın.</string>
+    <string name="help_pdf_folder_import_faq_2_question" formatted="false">PDF\'nin internet erişimine ihtiyacı var mı?</string>
+    <string name="help_pdf_folder_import_faq_2_answer" formatted="false">Yerel olarak depolanan bir dosya yerel olarak okunabilir. Bulut depolama, eksik tanıma modelleri ve ek ürün verileri için bağlantı gerekebilir.</string>
+    <string name="help_wifi_family_sync_title" formatted="false">Wi-Fi, Web-Companion ve aile eşitlemesi</string>
+    <string name="help_wifi_family_sync_summary" formatted="false">Yerel ağdaki tarayıcı erişimini kullanın veya yetkili ev cihazlarını bağlayın.</string>
+    <string name="help_wifi_family_sync_step_1" formatted="false">Ayarlarda web yardımcısını açın ve yerel sunucuyu başlatın.</string>
+    <string name="help_wifi_family_sync_step_2" formatted="false">Telefonu ve tarayıcı cihazını aynı yerel ağa bağlayın. Görüntülenen adresi açın ve geçerli PIN\'i girin.</string>
+    <string name="help_wifi_family_sync_step_3" formatted="false">Ev senkronizasyonu için mevcut aileyi veya Quick Share özelliğini seçin ve cihaz bağlantısını onaylayın.</string>
+    <string name="help_wifi_family_sync_step_4" formatted="false">Aktarılan verileri inceleyin ve artık tarayıcı erişimine ihtiyacınız kalmadığında yerel sunucuyu durdurun.</string>
+    <string name="help_wifi_family_sync_faq_1_question" formatted="false">Web arkadaşının internet erişimine ihtiyacı var mı?</string>
+    <string name="help_wifi_family_sync_faq_1_answer" formatted="false">Yerel erişim, paylaşılan bir ağa ihtiyaç duyar. Konuk ağları veya cihaz izolasyonu bağlantıları engelleyebilir.</string>
+    <string name="help_wifi_family_sync_faq_2_question" formatted="false">Cihaz eşleştirmesi hangi izinlere ihtiyaç duyar?</string>
+    <string name="help_wifi_family_sync_faq_2_answer" formatted="false">Android sürümüne bağlı olarak Bluetooth, yakındaki cihaz ve Wi-Fi izinleri gerekebilir. Yalnızca amaçlanan bağlantıları onaylayın.</string>
+    <string name="help_expand" formatted="false">Genişlet</string>
+    <string name="help_collapse" formatted="false">Çöküş</string>
+    <string name="help_questions_heading" formatted="false">Sıkça sorulan sorular</string>
+    <string name="onboarding_btn_finish" formatted="false">Turu bitir</string>
+    <string name="onboarding_title_fridge" formatted="false">Envanteri ve tarihleri takip edin</string>
+    <string name="onboarding_title_gestures" formatted="false">Hızlı öğe eylemleri</string>
+    <string name="onboarding_desc_welcome" formatted="false">Envanter, makbuzlar ve alışveriş planları tek bir yerde. Bu tur ana giriş noktalarını gösterir.</string>
+    <string name="onboarding_desc_scan" formatted="false">Kamerayı, barkodu veya dosya aktarımını açmak için artı düğmesini kullanın. Kaydetmeden önce önizlemeyi inceleyin.</string>
+    <string name="onboarding_desc_offers" formatted="false">Kalbi kullanarak izleme listesini açın. Mevcut teklifler ve broşürler internet erişimi gerektirir.</string>
+    <string name="onboarding_desc_fridge" formatted="false">Bir saklama konumu seçin ve tarih filtrelerini kullanın. Tahmini tarihleri ​​ambalajdan kontrol edin.</string>
+    <string name="onboarding_desc_gestures" formatted="false">Çoklu seçim için bir öğe kartını basılı tutun. Ayarlardaki kaydırma eylemlerini inceleyin.</string>
+    <string name="help_connection_overview" formatted="false">Her özellik hangi bağlantıya ihtiyaç duyar?</string>
+    <string name="help_connection_offline" formatted="false">Çevrimdışı</string>
+    <string name="help_connection_online" formatted="false">İnternet</string>
+    <string name="help_connection_local" formatted="false">Yerel bağlantı</string>
+    <string name="help_offline_inventory" formatted="false">Room\'de envanter ve düzenleme</string>
+    <string name="help_offline_catalog" formatted="false">Kaydedilen ürün kataloğu ve öğrenilen eşleşmeler</string>
+    <string name="help_offline_ocr" formatted="false">Halihazırda mevcut modellerle yerel metin tanıma</string>
+    <string name="help_offline_plan" formatted="false">Mevcut planlar ve yerel JSON yedeklemeleri</string>
+    <string name="help_online_mail" formatted="false">IMAP dosyaları getirme ve bulut dosyaları</string>
+    <string name="help_online_products" formatted="false">Yeni OpenFoodFacts eşleşmeleri, görselleri ve model indirmeleri</string>
+    <string name="help_online_recipes" formatted="false">Chefkoch ve yeni çevrimiçi tarif fikirleri</string>
+    <string name="help_online_offers" formatted="false">Radar ve perakendeci broşürleri sunar</string>
+    <string name="help_local_sync" formatted="false">Wi-Fi ve onaylanmış cihaz bağlantıları üzerinden web arkadaşı</string>
+    <string name="help_quick_import_tab" formatted="false">PDF ve e-posta</string>
+    <string name="help_quick_pdf_step_1" formatted="false">PDF\'yi veya fatura görüntüsünü orijinal uygulamasında açın ve FoodRadar ile paylaşın.</string>
+    <string name="help_quick_pdf_step_2" formatted="false">Alternatif olarak artı menüsünden bir dosya seçin. Kaydetmeden önce sayfaları, tarihi ve toplamları kontrol edin.</string>
+    <string name="help_quick_email_hint" formatted="false">Otomatik alma için desteklenen bir posta kutusunu yapılandırın. E-posta alma işlemi internet erişimi gerektirir.</string>
+    <string name="help_quick_email_button" formatted="false">E-posta kurulumunu aç</string>
+    <string name="help_quick_pdf_button" formatted="false">PDF içe aktarma talimatlarını göster</string>
 </resources>

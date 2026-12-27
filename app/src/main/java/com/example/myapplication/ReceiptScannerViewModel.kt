@@ -50,6 +50,7 @@ class ReceiptScannerViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val fridgeItem = FridgeItem(
                 name = trimmed,
+                importHash = item.id.takeIf { it.startsWith("imap:") },
                 quantity = item.quantity,
                 unit = item.unit,
                 category = item.category,
@@ -154,11 +155,12 @@ class ReceiptScannerViewModel(
             isImportingSelectedEmails.value = true
             try {
                 AppLogger.log("ReceiptScannerViewModel: Importiere ${selectedReceipts.size} ausgewählte Bons...")
-                val products = EmailFetchWorker.fetchAndProcessSelectedReceipts(context, selectedReceipts)
+                val products = EmailFetchWorker.fetchAndProcessSelectedReceipts(context, selectedReceipts, enqueueForReview = false)
                 if (products.isNotEmpty()) {
                     val sanitized = ReceiptImportSanitizer.runFourStageCascade(context, products)
                     val unconfirmedItems = sanitized.map { prod ->
                         UnconfirmedReceiptItem(
+                            id = prod.mailImportHash ?: java.util.UUID.randomUUID().toString(),
                             rawText = prod.rawText?.ifBlank { prod.name } ?: prod.name,
                             suggestedName = prod.name,
                             price = prod.price,
@@ -211,14 +213,14 @@ class ReceiptScannerViewModel(
             isImportingSelectedEmails.value = true
             try {
                 AppLogger.log("ReceiptScannerViewModel: Direkt-Import von ${receipts.size} E-Mail-Bons...")
-                val products = EmailFetchWorker.fetchAndProcessSelectedReceipts(context, receipts)
+                val products = EmailFetchWorker.fetchAndProcessSelectedReceipts(context, receipts, enqueueForReview = false)
                 if (products.isNotEmpty()) {
                     val sanitized = ReceiptImportSanitizer.runFourStageCascade(context, products)
                     val dao = AppDatabase.getDatabase(context).fridgeItemDao()
                     sanitized.forEach { p ->
                         val purchaseDateMillis = p.purchaseDate ?: System.currentTimeMillis()
                         val item = FridgeItem(
-                            name = p.name,
+                            importHash = p.mailImportHash, name = p.name,
                             price = p.price,
                             quantity = p.quantity,
                             barcode = p.barcode,

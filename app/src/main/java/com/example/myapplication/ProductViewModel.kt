@@ -41,6 +41,17 @@ class ProductViewModel(
     private val productDao: ProductDao = MarketProductDatabase.getInstance(application).productDao()
 ) : AndroidViewModel(application) {
 
+    val availableCount = productDao.observeAvailableCount()
+    private val recent = MutableStateFlow<List<String>>(emptyList())
+    val recentSearches = recent.asStateFlow()
+
+    fun rememberSearch() {
+        val term = _searchQuery.value.trim()
+        if (term.isNotEmpty()) {
+            recent.value = (listOf(term) + recent.value.filterNot { it.equals(term, true) }).take(5)
+        }
+    }
+
     private val _searchQuery = MutableStateFlow("")
     val searchQuery = _searchQuery.asStateFlow()
 

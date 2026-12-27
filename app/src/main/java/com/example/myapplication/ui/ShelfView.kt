@@ -1314,11 +1314,7 @@ fun ShelfProductItem(
     onEdit: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val daysLeft = remember(item.expiryDate) {
-        item.expiryDate?.let {
-            TimeUnit.MILLISECONDS.toDays(it - System.currentTimeMillis()).toInt()
-        }
-    }
+    val daysLeft = item.expiryDate?.let { calculateDaysRemaining(it) }
 
     val statusColor = when {
         daysLeft == null -> Color(0xFF475569)

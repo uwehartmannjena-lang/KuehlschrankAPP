@@ -671,4 +671,182 @@
     <string name="set_sub_cleanup_backup_title">Cleanup, Backup &amp; Learned Terms</string>
     <string name="set_sub_language_sync_title">Language &amp; Device Sync</string>
     <string name="set_sub_ble_scale_title">Bluetooth Kitchen Scale (BLE)</string>
+
+    <!-- Bebilderte Hilfe und Einführung -->
+    <string name="help_receipt_scan_faq_1_question" formatted="false">How are new receipts found?</string>
+    <string name="help_receipt_scan_faq_1_answer" formatted="false">Choose a folder and a scan interval in settings. Android may delay background checks.</string>
+    <string name="help_receipt_scan_faq_2_question" formatted="false">How are deposits and discounts handled?</string>
+    <string name="help_receipt_scan_faq_2_answer" formatted="false">Check the total comparison in the preview. Deposits, returns and discounts are accounted for separately from inventory items.</string>
+    <string name="help_receipt_scan_faq_3_question" formatted="false">What are learned corrections?</string>
+    <string name="help_receipt_scan_faq_3_answer" formatted="false">Confirmed name corrections are saved locally and reused for future receipts.</string>
+    <string name="help_barcode_scan_faq_1_question" formatted="false">What should I do with an unknown barcode?</string>
+    <string name="help_barcode_scan_faq_1_answer" formatted="false">Enter the name and check the quantity and best-before date. Save the confirmed match for future scans.</string>
+    <string name="help_barcode_scan_faq_2_question" formatted="false">Are nutrition facts included?</string>
+    <string name="help_barcode_scan_faq_2_answer" formatted="false">Available product data can be added. Check it against the packaging.</string>
+    <string name="help_barcode_scan_faq_3_question" formatted="false">Does scanning work offline?</string>
+    <string name="help_barcode_scan_faq_3_answer" formatted="false">Known codes can be matched against the local catalog. New online matches and images need internet access.</string>
+    <string name="help_article7_correction_title" formatted="false">Correct items and save learned matches</string>
+    <string name="help_article7_correction_summary" formatted="false">Correct individual results, such as item 7, and check the receipt total before saving.</string>
+    <string name="help_article7_correction_step_1" formatted="false">Tap the affected item in the preview, for example item 7. Check the enlarged receipt section.</string>
+    <string name="help_article7_correction_step_2" formatted="false">Open the editor. Correct the name, quantity and price against the original or choose a matching catalog suggestion.</string>
+    <string name="help_article7_correction_step_3" formatted="false">Check the total including deposits, returns and discounts. Select only the items you want to import.</string>
+    <string name="help_article7_correction_step_4" formatted="false">Confirm the corrections and save the purchase. Review learned matches in settings or reset them after confirmation.</string>
+    <string name="help_article7_correction_faq_1_question" formatted="false">Is item 7 a special function?</string>
+    <string name="help_article7_correction_faq_1_answer" formatted="false">No. Item 7 is an example of an individual result. The same workflow applies to every preview item.</string>
+    <string name="help_article7_correction_faq_2_question" formatted="false">How do I reset incorrect learning?</string>
+    <string name="help_article7_correction_faq_2_answer" formatted="false">Open settings and choose to reset learned knowledge. Review the confirmation because learned matches will be deleted.</string>
+    <string name="help_mhd_freshness_step_1" formatted="false">Check the best-before date on the packaging. An automatic shelf-life estimate does not replace the actual date.</string>
+    <string name="help_mhd_freshness_step_2" formatted="false">Use the traffic light and date filters to find items to check. Passing a best-before date alone does not establish spoilage.</string>
+    <string name="help_mhd_freshness_step_3" formatted="false">Mark opened packs and check their storage conditions.</string>
+    <string name="help_mhd_freshness_step_4" formatted="false">Adjust the warning period and shelf life after opening in settings. Notifications need Android permission.</string>
+    <string name="help_mhd_freshness_faq_1_question" formatted="false">Is an item automatically spoiled after its best-before date?</string>
+    <string name="help_mhd_freshness_faq_1_answer" formatted="false">A best-before date is guidance. Check packaging, storage conditions and product-specific advice.</string>
+    <string name="help_mhd_freshness_faq_2_question" formatted="false">How do I change shelf life after opening?</string>
+    <string name="help_mhd_freshness_faq_2_answer" formatted="false">Open inventory and shelf-life settings and adjust shelf life after opening.</string>
+    <string name="help_inventory_management_faq_1_question" formatted="false">What is minimum stock?</string>
+    <string name="help_inventory_management_faq_1_answer" formatted="false">It defines the remaining quantity at which restocking should be suggested. Review suggestions before shopping.</string>
+    <string name="help_inventory_management_faq_2_question" formatted="false">How do I edit several items?</string>
+    <string name="help_inventory_management_faq_2_answer" formatted="false">Press and hold an item card to open multi-select.</string>
+    <string name="help_email_receipt_setup_title" formatted="false">Set up email receipts</string>
+    <string name="help_email_receipt_setup_summary" formatted="false">Use the illustrated provider guide for IMAP access and automatic receipt imports.</string>
+    <string name="help_email_receipt_setup_step_1" formatted="false">Open digital receipt import in settings and enter your email address.</string>
+    <string name="help_email_receipt_setup_step_2" formatted="false">Check the server and credentials. Enable IMAP and use an app password if your provider requires one.</string>
+    <string name="help_email_receipt_setup_step_3" formatted="false">Open the illustrated guide. A provider tab is suggested from your email domain.</string>
+    <string name="help_email_receipt_setup_step_4" formatted="false">Start a fetch and review detected receipts in the preview. Email fetching needs internet access.</string>
+    <string name="help_email_receipt_setup_faq_1_question" formatted="false">Why is my normal password insufficient?</string>
+    <string name="help_email_receipt_setup_faq_1_answer" formatted="false">Some providers require an app password or a separate password for email clients. Follow the provider guide.</string>
+    <string name="help_email_receipt_setup_faq_2_question" formatted="false">What about Outlook, Hotmail and Live?</string>
+    <string name="help_email_receipt_setup_faq_2_answer" formatted="false">Personal Microsoft accounts require modern sign-in with OAuth2. Follow current provider guidance or use configured forwarding.</string>
+    <string name="help_email_receipt_setup_faq_3_question" formatted="false">Why set up forwarding?</string>
+    <string name="help_email_receipt_setup_faq_3_answer" formatted="false">It can collect receipts in a supported mailbox. Check changes to POP3 and IMAP support with your provider.</string>
+    <string name="help_offers_radar_title" formatted="false">Offers radar and leaflets</string>
+    <string name="help_offers_radar_summary" formatted="false">Compare favorites with available retailer offers and open the matching leaflet.</string>
+    <string name="help_offers_radar_step_1" formatted="false">Add items to the watchlist using the heart and choose a preferred retailer.</string>
+    <string name="help_offers_radar_step_2" formatted="false">Check the region and retailer settings in the offers radar.</string>
+    <string name="help_offers_radar_step_3" formatted="false">Open an offer card to view the retailer leaflet or offer page.</string>
+    <string name="help_offers_radar_step_4" formatted="false">Add suitable offers to the shopping list and check their validity and price with the retailer.</string>
+    <string name="help_offers_radar_faq_1_question" formatted="false">How do I change my region?</string>
+    <string name="help_offers_radar_faq_1_answer" formatted="false">Open the location selector in the offers radar and change your postcode or city.</string>
+    <string name="help_offers_radar_faq_2_question" formatted="false">Does a favorite have to be in inventory?</string>
+    <string name="help_offers_radar_faq_2_answer" formatted="false">The watchlist can include items you do not currently have. Offers require an available data source and internet access.</string>
+    <string name="help_shopping_list_title" formatted="false">Shopping list and budget</string>
+    <string name="help_shopping_list_summary" formatted="false">Collect restocking needs, quantities and price notes before your next shop.</string>
+    <string name="help_shopping_list_step_1" formatted="false">Open Shopping and add the items you need.</string>
+    <string name="help_shopping_list_step_2" formatted="false">Check quantities, retailers and estimated prices.</string>
+    <string name="help_shopping_list_step_3" formatted="false">Use minimum stock and inventory to review restocking suggestions.</string>
+    <string name="help_shopping_list_step_4" formatted="false">Check off purchased items and review the budget.</string>
+    <string name="help_shopping_list_faq_1_question" formatted="false">Are the prices binding?</string>
+    <string name="help_shopping_list_faq_1_answer" formatted="false">Price notes and estimates help with planning. The actual retailer price applies.</string>
+    <string name="help_shopping_list_faq_2_question" formatted="false">Are suggestions purchased automatically?</string>
+    <string name="help_shopping_list_faq_2_answer" formatted="false">You decide which suggestions to add to the list and purchase.</string>
+    <string name="help_meal_planner_title" formatted="false">Use-up planner and recipes</string>
+    <string name="help_meal_planner_summary" formatted="false">Plan meals around ingredients you have and use Chefkoch for more recipe ideas.</string>
+    <string name="help_meal_planner_step_1" formatted="false">Open the planner and review ingredients to use first in the use-up section.</string>
+    <string name="help_meal_planner_step_2" formatted="false">Choose suitable inventory items or ingredients for a recipe search.</string>
+    <string name="help_meal_planner_step_3" formatted="false">Open Chefkoch through the recipe search. The website and new recipe suggestions need internet access.</string>
+    <string name="help_meal_planner_step_4" formatted="false">Add suitable meals to your plan and check servings, notes and missing ingredients.</string>
+    <string name="help_meal_planner_faq_1_question" formatted="false">What does the use-up planner prioritize?</string>
+    <string name="help_meal_planner_faq_1_answer" formatted="false">It helps you choose items nearing their dates. Check estimated dates and the condition of the food yourself.</string>
+    <string name="help_meal_planner_faq_2_question" formatted="false">What works without internet access?</string>
+    <string name="help_meal_planner_faq_2_answer" formatted="false">Existing plans and notes remain available locally. New online recipes require a connection.</string>
+    <string name="help_statistics_sustainability_title" formatted="false">Statistics and sustainability</string>
+    <string name="help_statistics_sustainability_summary" formatted="false">Compare used and discarded items and recorded spending.</string>
+    <string name="help_statistics_sustainability_step_1" formatted="false">Open Statistics in the bottom navigation.</string>
+    <string name="help_statistics_sustainability_step_2" formatted="false">Choose a time period.</string>
+    <string name="help_statistics_sustainability_step_3" formatted="false">Review usage, waste and spending summaries against your recorded data.</string>
+    <string name="help_statistics_sustainability_step_4" formatted="false">Use the sharing report when you want to share the summary.</string>
+    <string name="help_statistics_sustainability_faq_1_question" formatted="false">How do I record used and discarded items?</string>
+    <string name="help_statistics_sustainability_faq_1_answer" formatted="false">Use the relevant card actions or configured swipe gestures.</string>
+    <string name="help_statistics_sustainability_faq_2_question" formatted="false">Why can statistics be inaccurate?</string>
+    <string name="help_statistics_sustainability_faq_2_answer" formatted="false">Quantities, prices and recorded actions must be correct. Edit incorrect values in the affected item.</string>
+    <string name="help_bluetooth_scale_title" formatted="false">Bluetooth kitchen scales</string>
+    <string name="help_bluetooth_scale_summary" formatted="false">Read weights from supported Bluetooth devices.</string>
+    <string name="help_bluetooth_scale_step_1" formatted="false">Switch on a compatible scale and enable Bluetooth on your phone.</string>
+    <string name="help_bluetooth_scale_step_2" formatted="false">Open the scale feature in the item editor or plus menu.</string>
+    <string name="help_bluetooth_scale_step_3" formatted="false">Grant the requested Android permissions and connect the scale.</string>
+    <string name="help_bluetooth_scale_step_4" formatted="false">Check the unit and measured value before saving the item.</string>
+    <string name="help_bluetooth_scale_faq_1_question" formatted="false">Which scales work?</string>
+    <string name="help_bluetooth_scale_faq_1_answer" formatted="false">The scale must use a Bluetooth profile supported by the app. Check the result before saving.</string>
+    <string name="help_bluetooth_scale_faq_2_question" formatted="false">Why are device permissions requested?</string>
+    <string name="help_bluetooth_scale_faq_2_answer" formatted="false">Depending on its version, Android requires nearby-device or Bluetooth-scanning permissions.</string>
+    <string name="help_units_management_title" formatted="false">Manage packaging units</string>
+    <string name="help_units_management_summary" formatted="false">Add suggested units for your items.</string>
+    <string name="help_units_management_step_1" formatted="false">Open settings and the packaging units section.</string>
+    <string name="help_units_management_step_2" formatted="false">Review existing units and enter a new label.</string>
+    <string name="help_units_management_step_3" formatted="false">Confirm the new unit and select it in the item editor.</string>
+    <string name="help_units_management_step_4" formatted="false">Remove custom suggestions you no longer need using the delete icon.</string>
+    <string name="help_units_management_faq_1_question" formatted="false">How do I delete a custom unit?</string>
+    <string name="help_units_management_faq_1_answer" formatted="false">Use the delete icon on the unit chip in settings.</string>
+    <string name="help_units_management_faq_2_question" formatted="false">What happens to existing items?</string>
+    <string name="help_units_management_faq_2_answer" formatted="false">A deleted unit disappears from suggestions. Existing items keep their saved value.</string>
+    <string name="help_privacy_offline_security_title" formatted="false">Offline use, privacy and backups</string>
+    <string name="help_privacy_offline_security_summary" formatted="false">Distinguish local Room data, internet features and device connections.</string>
+    <string name="help_privacy_offline_security_step_1" formatted="false">Inventory, edits and learned matches are stored locally in Room. Use the overview below to check connection requirements.</string>
+    <string name="help_privacy_offline_security_step_2" formatted="false">Review the offline-AI switch in settings. Other online features such as IMAP, images and recipes still need a connection.</string>
+    <string name="help_privacy_offline_security_step_3" formatted="false">Export a JSON backup and keep it in a secure location of your choice.</string>
+    <string name="help_privacy_offline_security_step_4" formatted="false">To restore data, open backup import, choose the backup and review the resulting data.</string>
+    <string name="help_privacy_offline_security_faq_1_question" formatted="false">When are external services used?</string>
+    <string name="help_privacy_offline_security_faq_1_answer" formatted="false">For example, for product lookups, images, email fetching, offers and online recipes. Review enabled features and permissions.</string>
+    <string name="help_privacy_offline_security_faq_2_question" formatted="false">How do I move to a new device?</string>
+    <string name="help_privacy_offline_security_faq_2_answer" formatted="false">Export a backup and import it on the new device. Then review inventory and settings.</string>
+    <string name="help_gestures_and_design_title" formatted="false">Swipe gestures and appearance</string>
+    <string name="help_gestures_and_design_summary" formatted="false">Customize cards, favorite icons and controls.</string>
+    <string name="help_gestures_and_design_step_1" formatted="false">Review swipe gesture assignments in settings.</string>
+    <string name="help_gestures_and_design_step_2" formatted="false">Use configured card actions for used, discarded, favorite and opened items.</string>
+    <string name="help_gestures_and_design_step_3" formatted="false">Adjust card spacing and corners with the provided sliders and plus/minus buttons.</string>
+    <string name="help_gestures_and_design_step_4" formatted="false">Choose a favorite icon and check the change on your item cards.</string>
+    <string name="help_gestures_and_design_faq_1_question" formatted="false">What does compact mode do?</string>
+    <string name="help_gestures_and_design_faq_1_answer" formatted="false">It reduces card spacing so more items are visible at once.</string>
+    <string name="help_gestures_and_design_faq_2_question" formatted="false">How do I adjust values precisely?</string>
+    <string name="help_gestures_and_design_faq_2_answer" formatted="false">Use the plus and minus buttons alongside each slider.</string>
+    <string name="help_pdf_folder_import_title" formatted="false">Share PDFs and monitor a folder</string>
+    <string name="help_pdf_folder_import_summary" formatted="false">Import existing digital receipts and configure automatic checks in a permitted folder.</string>
+    <string name="help_pdf_folder_import_step_1" formatted="false">Open a digital receipt in your file or retailer app and choose Share with FoodRadar.</string>
+    <string name="help_pdf_folder_import_step_2" formatted="false">Alternatively, open file import from the plus menu and choose a PDF or image.</string>
+    <string name="help_pdf_folder_import_step_3" formatted="false">For automatic checks, choose a folder and an interval in settings. Confirm Android file access.</string>
+    <string name="help_pdf_folder_import_step_4" formatted="false">Review the retailer, purchase date, pages and totals in the preview. Save only confirmed items.</string>
+    <string name="help_pdf_folder_import_faq_1_question" formatted="false">Why does a receipt not appear immediately?</string>
+    <string name="help_pdf_folder_import_faq_1_answer" formatted="false">Android may delay background work. Check folder access and the interval, or import the file manually.</string>
+    <string name="help_pdf_folder_import_faq_2_question" formatted="false">Does a PDF need internet access?</string>
+    <string name="help_pdf_folder_import_faq_2_answer" formatted="false">A locally stored file can be read locally. Cloud storage, missing recognition models and additional product data may need a connection.</string>
+    <string name="help_wifi_family_sync_title" formatted="false">Wi-Fi, web companion and household sync</string>
+    <string name="help_wifi_family_sync_summary" formatted="false">Use browser access on the local network or connect authorized household devices.</string>
+    <string name="help_wifi_family_sync_step_1" formatted="false">Open the web companion in settings and start the local server.</string>
+    <string name="help_wifi_family_sync_step_2" formatted="false">Connect the phone and browser device to the same local network. Open the displayed address and enter the current PIN.</string>
+    <string name="help_wifi_family_sync_step_3" formatted="false">For household sync, choose the available family or Quick Share feature and confirm the device connection.</string>
+    <string name="help_wifi_family_sync_step_4" formatted="false">Review transferred data and stop the local server when you no longer need browser access.</string>
+    <string name="help_wifi_family_sync_faq_1_question" formatted="false">Does the web companion need internet access?</string>
+    <string name="help_wifi_family_sync_faq_1_answer" formatted="false">Local access needs a shared network. Guest networks or device isolation may block connections.</string>
+    <string name="help_wifi_family_sync_faq_2_question" formatted="false">Which permissions does device pairing need?</string>
+    <string name="help_wifi_family_sync_faq_2_answer" formatted="false">Depending on Android version, Bluetooth, nearby-device and Wi-Fi permissions may be required. Confirm only intended connections.</string>
+    <string name="help_expand" formatted="false">Expand</string>
+    <string name="help_collapse" formatted="false">Collapse</string>
+    <string name="help_questions_heading" formatted="false">Frequently asked questions</string>
+    <string name="onboarding_btn_finish" formatted="false">Finish tour</string>
+    <string name="onboarding_title_fridge" formatted="false">Track inventory and dates</string>
+    <string name="onboarding_title_gestures" formatted="false">Quick item actions</string>
+    <string name="onboarding_desc_welcome" formatted="false">Inventory, receipts and shopping plans in one place. This tour shows the main entry points.</string>
+    <string name="onboarding_desc_scan" formatted="false">Use the plus button to open camera, barcode or file import. Review the preview before saving.</string>
+    <string name="onboarding_desc_offers" formatted="false">Open the watchlist using the heart. Available offers and leaflets require internet access.</string>
+    <string name="onboarding_desc_fridge" formatted="false">Choose a storage location and use date filters. Check estimated dates against the packaging.</string>
+    <string name="onboarding_desc_gestures" formatted="false">Press and hold an item card for multi-select. Review swipe actions in settings.</string>
+    <string name="help_connection_overview" formatted="false">Which connection does each feature need?</string>
+    <string name="help_connection_offline" formatted="false">Offline</string>
+    <string name="help_connection_online" formatted="false">Internet</string>
+    <string name="help_connection_local" formatted="false">Local connection</string>
+    <string name="help_offline_inventory" formatted="false">Inventory and editing in Room</string>
+    <string name="help_offline_catalog" formatted="false">Saved product catalog and learned matches</string>
+    <string name="help_offline_ocr" formatted="false">Local text recognition with models already available</string>
+    <string name="help_offline_plan" formatted="false">Existing plans and local JSON backups</string>
+    <string name="help_online_mail" formatted="false">IMAP fetching and cloud files</string>
+    <string name="help_online_products" formatted="false">New OpenFoodFacts matches, images and model downloads</string>
+    <string name="help_online_recipes" formatted="false">Chefkoch and new online recipe ideas</string>
+    <string name="help_online_offers" formatted="false">Offers radar and retailer leaflets</string>
+    <string name="help_local_sync" formatted="false">Web companion over Wi-Fi and confirmed device connections</string>
+    <string name="help_quick_import_tab" formatted="false">PDF and email</string>
+    <string name="help_quick_pdf_step_1" formatted="false">Open the PDF or receipt image in its original app and share it with FoodRadar.</string>
+    <string name="help_quick_pdf_step_2" formatted="false">Alternatively, choose a file in the plus menu. Check pages, date and totals before saving.</string>
+    <string name="help_quick_email_hint" formatted="false">For automatic fetching, configure a supported mailbox. Email fetching requires internet access.</string>
+    <string name="help_quick_email_button" formatted="false">Open email setup</string>
+    <string name="help_quick_pdf_button" formatted="false">Show PDF import instructions</string>
 </resources>

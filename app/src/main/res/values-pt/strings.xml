@@ -671,4 +671,185 @@
     <string name="set_sub_cleanup_backup_title">Limpeza, backup e aprendizagem</string>
     <string name="set_sub_language_sync_title">Idioma e sincronização</string>
     <string name="set_sub_ble_scale_title">Balança Bluetooth (BLE)</string>
+
+    <!-- Bebilderte Hilfe und Einführung -->
+    <string name="help_receipt_scan_faq_1_question" formatted="false">Como são encontrados novos recibos?</string>
+    <string name="help_receipt_scan_faq_1_answer" formatted="false">Escolha uma pasta e um intervalo de verificação nas configurações. O Android pode atrasar as verificações de antecedentes.</string>
+    <string name="help_receipt_scan_faq_2_question" formatted="false">Como são tratados os depósitos e descontos?</string>
+    <string name="help_receipt_scan_faq_2_answer" formatted="false">Verifique a comparação total na visualização. Depósitos, devoluções e descontos são contabilizados separadamente dos itens de estoque.</string>
+    <string name="help_receipt_scan_faq_3_question" formatted="false">O que são correções aprendidas?</string>
+    <string name="help_receipt_scan_faq_3_answer" formatted="false">As correções de nomes confirmadas são salvas localmente e reutilizadas em recebimentos futuros.</string>
+    <string name="help_barcode_scan_faq_1_question" formatted="false">O que devo fazer com um código de barras desconhecido?</string>
+    <string name="help_barcode_scan_faq_1_answer" formatted="false">Insira o nome e verifique a quantidade e a data de validade. Salve a correspondência confirmada para verificações futuras.</string>
+    <string name="help_barcode_scan_faq_2_question" formatted="false">As informações nutricionais estão incluídas?</string>
+    <string name="help_barcode_scan_faq_2_answer" formatted="false">Os dados do produto disponíveis podem ser adicionados. Confira com a embalagem.</string>
+    <string name="help_barcode_scan_faq_3_question" formatted="false">A digitalização funciona offline?</string>
+    <string name="help_barcode_scan_faq_3_answer" formatted="false">Os códigos conhecidos podem ser comparados com o catálogo local. Novas partidas e imagens online precisam de acesso à Internet.</string>
+    <string name="help_article7_correction_title" formatted="false">Corrigir artigos e guardar correções</string>
+    <string name="help_article7_correction_summary" formatted="false">Corrija resultados individuais, como item 7, e verifique o total do recebimento antes de salvar.</string>
+    <string name="help_article7_correction_step_1" formatted="false">Toque no item afetado na visualização, por exemplo, item 7. Verifique a seção de recibo ampliada.</string>
+    <string name="help_article7_correction_step_2" formatted="false">Abra o editor. Corrija o nome, a quantidade e o preço em relação ao original ou escolha uma sugestão de catálogo correspondente.</string>
+    <string name="help_article7_correction_step_3" formatted="false">Verifique o total incluindo depósitos, devoluções e descontos. Selecione apenas os itens que deseja importar.</string>
+    <string name="help_article7_correction_step_4" formatted="false">Confirme as correções e salve a compra. Revise as correspondências aprendidas nas configurações ou redefina-as após a confirmação.</string>
+    <string name="help_article7_correction_faq_1_question" formatted="false">O item 7 é uma função especial?</string>
+    <string name="help_article7_correction_faq_1_answer" formatted="false">No. O item 7 é um exemplo de resultado individual. O mesmo fluxo de trabalho se aplica a todos os itens de visualização.</string>
+    <string name="help_article7_correction_faq_2_question" formatted="false">Como faço para redefinir o aprendizado incorreto?</string>
+    <string name="help_article7_correction_faq_2_answer" formatted="false">Abra as configurações e opte por redefinir o conhecimento aprendido. Revise a confirmação porque as correspondências aprendidas serão excluídas.</string>
+    <string name="help_mhd_freshness_step_1" formatted="false">Verifique a data de validade na embalagem. Uma estimativa automática do prazo de validade não substitui a data real.</string>
+    <string name="help_mhd_freshness_step_2" formatted="false">Use os filtros de semáforo e data para encontrar itens a serem verificados. Passar a data de validade por si só não estabelece deterioração.</string>
+    <string name="help_mhd_freshness_step_3" formatted="false">Marcar embalagens abertas e verificar suas condições de armazenamento.</string>
+    <string name="help_mhd_freshness_step_4" formatted="false">Ajuste o período de aviso e o prazo de validade após a abertura nas configurações. As notificações precisam de permissão do Android.</string>
+    <string name="help_mhd_freshness_faq_1_question" formatted="false">Um item é automaticamente estragado após a data de validade?</string>
+    <string name="help_mhd_freshness_faq_1_answer" formatted="false">A data de validade é uma orientação. Verifique a embalagem, as condições de armazenamento e as recomendações específicas do produto.</string>
+    <string name="help_mhd_freshness_faq_2_question" formatted="false">Como altero o prazo de validade após a abertura?</string>
+    <string name="help_mhd_freshness_faq_2_answer" formatted="false">Abra as configurações de estoque e prazo de validade e ajuste o prazo de validade após a abertura.</string>
+    <string name="help_inventory_management_faq_1_question" formatted="false">Qual é o estoque mínimo?</string>
+    <string name="help_inventory_management_faq_1_answer" formatted="false">Define a quantidade restante na qual deve ser sugerida a reposição. Revise as sugestões antes de comprar.</string>
+    <string name="help_inventory_management_faq_2_question" formatted="false">Como edito vários itens?</string>
+    <string name="help_inventory_management_faq_2_answer" formatted="false">Pressione e segure um cartão de item para abrir a seleção múltipla.</string>
+    <string name="help_email_receipt_setup_title" formatted="false">Configurar recibos por e-mail</string>
+    <string name="help_email_receipt_setup_summary" formatted="false">Use o guia ilustrado do fornecedor para acesso IMAP e importações automáticas de recibos.</string>
+    <string name="help_email_receipt_setup_step_1" formatted="false">Abra a importação de recibo digital nas configurações e insira seu endereço de e-mail.</string>
+    <string name="help_email_receipt_setup_step_2" formatted="false">Verifique o servidor e as credenciais. Habilite IMAP e use uma senha de aplicativo se seu provedor exigir uma.</string>
+    <string name="help_email_receipt_setup_step_3" formatted="false">Abra o guia ilustrado. Uma guia de provedor é sugerida em seu domínio de e-mail.</string>
+    <string name="help_email_receipt_setup_step_4" formatted="false">Inicie uma busca e revise os recibos detectados na visualização. A busca de e-mail precisa de acesso à Internet.</string>
+    <string name="help_email_receipt_setup_faq_1_question" formatted="false">Por que minha senha normal é insuficiente?</string>
+    <string name="help_email_receipt_setup_faq_1_answer" formatted="false">Alguns provedores exigem uma senha de aplicativo ou uma senha separada para clientes de e-mail. Siga o guia do provedor.</string>
+    <string name="help_email_receipt_setup_faq_2_question" formatted="false">E quanto ao Outlook, Hotmail e Live?</string>
+    <string name="help_email_receipt_setup_faq_2_answer" formatted="false">As contas pessoais Microsoft exigem login moderno com OAuth2. Siga as orientações atuais do provedor ou use o encaminhamento configurado.</string>
+    <string name="help_email_receipt_setup_faq_3_question" formatted="false">Por que configurar o encaminhamento?</string>
+    <string name="help_email_receipt_setup_faq_3_answer" formatted="false">Pode coletar recibos em uma caixa postal suportada. Verifique as alterações no suporte POP3 e IMAP com seu provedor.</string>
+    <string name="help_offers_radar_title" formatted="false">Radar de ofertas e folhetos</string>
+    <string name="help_offers_radar_summary" formatted="false">Compare os favoritos com as ofertas disponíveis do varejista e abra o folheto correspondente.</string>
+    <string name="help_offers_radar_step_1" formatted="false">Adicione itens à lista de observação usando o coração e escolha um revendedor preferido.</string>
+    <string name="help_offers_radar_step_2" formatted="false">Verifique as configurações de região e varejista no radar de ofertas.</string>
+    <string name="help_offers_radar_step_3" formatted="false">Abra um cartão de oferta para visualizar o folheto do varejista ou a página de ofertas.</string>
+    <string name="help_offers_radar_step_4" formatted="false">Adicione ofertas adequadas à lista de compras e verifique sua validade e preço com o varejista.</string>
+    <string name="help_offers_radar_faq_1_question" formatted="false">Como mudo minha região?</string>
+    <string name="help_offers_radar_faq_1_answer" formatted="false">Abra o seletor de localização no radar de ofertas e altere seu CEP ou cidade.</string>
+    <string name="help_offers_radar_faq_2_question" formatted="false">Um favorito precisa estar em estoque?</string>
+    <string name="help_offers_radar_faq_2_answer" formatted="false">A lista de observação pode incluir itens que você não possui atualmente. As ofertas exigem uma fonte de dados disponível e acesso à Internet.</string>
+    <string name="help_shopping_list_title" formatted="false">Lista de compras e orçamento</string>
+    <string name="help_shopping_list_summary" formatted="false">Colete necessidades de reabastecimento, quantidades e notas de preços antes de sua próxima compra.</string>
+    <string name="help_shopping_list_step_1" formatted="false">Abra o Shopping e adicione os itens que você precisa.</string>
+    <string name="help_shopping_list_step_2" formatted="false">Verifique quantidades, revendedores e preços estimados.</string>
+    <string name="help_shopping_list_step_3" formatted="false">Use estoque mínimo e estoque para revisar sugestões de reabastecimento.</string>
+    <string name="help_shopping_list_step_4" formatted="false">Marque os itens comprados e revise o orçamento.</string>
+    <string name="help_shopping_list_faq_1_question" formatted="false">Os preços são vinculativos?</string>
+    <string name="help_shopping_list_faq_1_answer" formatted="false">Notas de preços e estimativas ajudam no planejamento. O preço real do varejista se aplica.</string>
+    <string name="help_shopping_list_faq_2_question" formatted="false">As sugestões são adquiridas automaticamente?</string>
+    <string name="help_shopping_list_faq_2_answer" formatted="false">Você decide quais sugestões adicionar à lista e comprar.</string>
+    <string name="help_meal_planner_title" formatted="false">Aproveitar alimentos e encontrar receitas</string>
+    <string name="help_meal_planner_summary" formatted="false">Planeje refeições com base nos ingredientes que você possui e use Chefkoch para obter mais ideias de receitas.</string>
+    <string name="help_meal_planner_step_1" formatted="false">Abra o planejador e revise os ingredientes a serem usados ​​primeiro na seção de uso.</string>
+    <string name="help_meal_planner_step_2" formatted="false">Escolha itens de inventário ou ingredientes adequados para uma pesquisa de receita.</string>
+    <string name="help_meal_planner_step_3" formatted="false">Abra Chefkoch através da busca de receitas. O site e sugestões de novas receitas precisam de acesso à internet.</string>
+    <string name="help_meal_planner_step_4" formatted="false">Adicione refeições adequadas ao seu plano e verifique porções, notas e ingredientes faltantes.</string>
+    <string name="help_meal_planner_faq_1_question" formatted="false">O que o planejador de uso prioriza?</string>
+    <string name="help_meal_planner_faq_1_answer" formatted="false">Ajuda você a escolher itens com datas próximas. Verifique você mesmo as datas estimadas e o estado dos alimentos.</string>
+    <string name="help_meal_planner_faq_2_question" formatted="false">O que funciona sem acesso à internet?</string>
+    <string name="help_meal_planner_faq_2_answer" formatted="false">Os planos e notas existentes permanecem disponíveis localmente. Novas receitas online requerem uma conexão.</string>
+    <string name="help_statistics_sustainability_title" formatted="false">Estatísticas e sustentabilidade</string>
+    <string name="help_statistics_sustainability_summary" formatted="false">Compare itens usados e descartados e gastos registrados.</string>
+    <string name="help_statistics_sustainability_step_1" formatted="false">Abra estatísticas na navegação inferior.</string>
+    <string name="help_statistics_sustainability_step_2" formatted="false">Escolha um período de tempo.</string>
+    <string name="help_statistics_sustainability_step_3" formatted="false">Analise resumos de uso, desperdício e gastos em relação aos dados registrados.</string>
+    <string name="help_statistics_sustainability_step_4" formatted="false">Use o relatório de compartilhamento quando desejar compartilhar o resumo.</string>
+    <string name="help_statistics_sustainability_faq_1_question" formatted="false">Como registro itens usados ​​e descartados?</string>
+    <string name="help_statistics_sustainability_faq_1_answer" formatted="false">Use as ações de cartão relevantes ou gestos de deslizar configurados.</string>
+    <string name="help_statistics_sustainability_faq_2_question" formatted="false">Por que as estatísticas podem ser imprecisas?</string>
+    <string name="help_statistics_sustainability_faq_2_answer" formatted="false">Quantidades, preços e ações registradas devem estar corretas. Edite valores incorretos no item afetado.
+Balanças de cozinha</string>
+    <string name="help_bluetooth_scale_title" formatted="false">Balanças de cozinha Bluetooth</string>
+    <string name="help_bluetooth_scale_summary" formatted="false">Leia pesos de dispositivos Bluetooth suportados.</string>
+    <string name="help_bluetooth_scale_step_1" formatted="false">Mude para uma balança compatível e habilite Bluetooth em seu telefone.</string>
+    <string name="help_bluetooth_scale_step_2" formatted="false">Abra o recurso de escala no editor de itens ou no menu mais.</string>
+    <string name="help_bluetooth_scale_step_3" formatted="false">Conceda as permissões Android solicitadas e conecte a balança.</string>
+    <string name="help_bluetooth_scale_step_4" formatted="false">Verifique a unidade e o valor medido antes de salvar o item.</string>
+    <string name="help_bluetooth_scale_faq_1_question" formatted="false">Quais balanças funcionam?</string>
+    <string name="help_bluetooth_scale_faq_1_answer" formatted="false">A balança deve utilizar um perfil Bluetooth suportado pelo aplicativo. Verifique o resultado antes de salvar.</string>
+    <string name="help_bluetooth_scale_faq_2_question" formatted="false">Por que as permissões do dispositivo são solicitadas?</string>
+    <string name="help_bluetooth_scale_faq_2_answer" formatted="false">Dependendo de sua versão, o Android requer permissões de dispositivo próximo ou de digitalização Bluetooth.</string>
+    <string name="help_units_management_title" formatted="false">Unidades de embalagem</string>
+    <string name="help_units_management_summary" formatted="false">Adicione unidades sugeridas para seus itens.</string>
+    <string name="help_units_management_step_1" formatted="false">Abra as configurações e a seção de unidades de embalagem.</string>
+    <string name="help_units_management_step_2" formatted="false">Revise as unidades existentes e insira uma nova etiqueta.</string>
+    <string name="help_units_management_step_3" formatted="false">Confirme a nova unidade e selecione-a no editor de itens.</string>
+    <string name="help_units_management_step_4" formatted="false">Remova sugestões personalizadas que não são mais necessárias usando o ícone de exclusão.</string>
+    <string name="help_units_management_faq_1_question" formatted="false">Como excluo uma unidade personalizada?</string>
+    <string name="help_units_management_faq_1_answer" formatted="false">Use o ícone de exclusão no chip da unidade nas configurações.</string>
+    <string name="help_units_management_faq_2_question" formatted="false">O que acontece com os itens existentes?</string>
+    <string name="help_units_management_faq_2_answer" formatted="false">Uma unidade excluída desaparece das sugestões. Os itens existentes mantêm o valor salvo.</string>
+    <string name="help_privacy_offline_security_title" formatted="false">Uso offline, privacidade e backups</string>
+    <string name="help_privacy_offline_security_summary" formatted="false">Distinguir dados locais Room, recursos de Internet e conexões de dispositivos.</string>
+    <string name="help_privacy_offline_security_step_1" formatted="false">Inventário, edições e correspondências aprendidas são armazenadas localmente em Room. Use a visão geral abaixo para verificar os requisitos de conexão.</string>
+    <string name="help_privacy_offline_security_step_2" formatted="false">Revise a opção IA offline nas configurações. Outros recursos online como IMAP, imagens e receitas ainda precisam de conexão.</string>
+    <string name="help_privacy_offline_security_step_3" formatted="false">Exporte um backup JSON e mantenha-o em um local seguro de sua escolha.</string>
+    <string name="help_privacy_offline_security_step_4" formatted="false">Para restaurar dados, abra a importação de backup, escolha o backup e revise os dados resultantes.</string>
+    <string name="help_privacy_offline_security_faq_1_question" formatted="false">Quando os serviços externos são usados?</string>
+    <string name="help_privacy_offline_security_faq_1_answer" formatted="false">Por exemplo, para pesquisas de produtos, imagens, busca de e-mails, ofertas e receitas online. Revise os recursos e permissões habilitados.</string>
+    <string name="help_privacy_offline_security_faq_2_question" formatted="false">Como faço para mudar para um novo dispositivo?</string>
+    <string name="help_privacy_offline_security_faq_2_answer" formatted="false">Exporte um backup e importe-o no novo dispositivo. Em seguida, revise o inventário e as configurações.</string>
+    <string name="help_gestures_and_design_title" formatted="false">Gestos e aparência</string>
+    <string name="help_gestures_and_design_summary" formatted="false">Personalize cartões, ícones e controles favoritos.</string>
+    <string name="help_gestures_and_design_step_1" formatted="false">Revise as atribuições de gestos de deslizar nas configurações.</string>
+    <string name="help_gestures_and_design_step_2" formatted="false">Use ações de cartão configuradas para itens usados, descartados, favoritos e abertos.</string>
+    <string name="help_gestures_and_design_step_3" formatted="false">Ajuste o espaçamento e os cantos do cartão com os controles deslizantes e botões de mais/menos fornecidos.</string>
+    <string name="help_gestures_and_design_step_4" formatted="false">Escolha um ícone favorito e verifique a alteração em seus cartões de itens.</string>
+    <string name="help_gestures_and_design_faq_1_question" formatted="false">O que o modo compacto faz?</string>
+    <string name="help_gestures_and_design_faq_1_answer" formatted="false">Reduz o espaçamento dos cartões para que mais itens fiquem visíveis ao mesmo tempo.</string>
+    <string name="help_gestures_and_design_faq_2_question" formatted="false">Como ajusto os valores com precisão?</string>
+    <string name="help_gestures_and_design_faq_2_answer" formatted="false">Use os botões mais e menos ao lado de cada controle deslizante.</string>
+    <string name="help_pdf_folder_import_title" formatted="false">Compartilhar PDFs e monitorar pastas</string>
+    <string name="help_pdf_folder_import_summary" formatted="false">Importe recibos digitais existentes e configure verificações automáticas em uma pasta permitida.</string>
+    <string name="help_pdf_folder_import_step_1" formatted="false">Abra um recibo digital em seu arquivo ou aplicativo de revendedor e escolha Compartilhar com FoodRadar.</string>
+    <string name="help_pdf_folder_import_step_2" formatted="false">Alternativamente, abra a importação de arquivo no menu mais e escolha um PDF ou imagem.</string>
+    <string name="help_pdf_folder_import_step_3" formatted="false">Para verificações automáticas, escolha uma pasta e um intervalo nas configurações. Confirme o acesso aos arquivos do Android.</string>
+    <string name="help_pdf_folder_import_step_4" formatted="false">Revise o varejista, a data de compra, as páginas e os totais na visualização. Salve apenas itens confirmados.</string>
+    <string name="help_pdf_folder_import_faq_1_question" formatted="false">Por que o recibo não aparece imediatamente?</string>
+    <string name="help_pdf_folder_import_faq_1_answer" formatted="false">Android pode atrasar o trabalho em segundo plano. Verifique o acesso à pasta e o intervalo ou importe o arquivo manualmente.</string>
+    <string name="help_pdf_folder_import_faq_2_question" formatted="false">Um PDF precisa de acesso à Internet?</string>
+    <string name="help_pdf_folder_import_faq_2_answer" formatted="false">Um arquivo armazenado localmente pode ser lido localmente. Armazenamento em nuvem, modelos de reconhecimento ausentes e dados adicionais de produtos podem precisar de conexão.</string>
+    <string name="help_wifi_family_sync_title" formatted="false">Wi-Fi, Web-Companion e sincronização familiar</string>
+    <string name="help_wifi_family_sync_summary" formatted="false">Use o acesso do navegador na rede local ou conecte dispositivos domésticos autorizados.</string>
+    <string name="help_wifi_family_sync_step_1" formatted="false">Abra o web companheiro nas configurações e inicie o servidor local.</string>
+    <string name="help_wifi_family_sync_step_2" formatted="false">Conecte o telefone e o dispositivo navegador à mesma rede local. Abra o endereço exibido e insira o PIN atual.</string>
+    <string name="help_wifi_family_sync_step_3" formatted="false">Para sincronização doméstica, escolha a família disponível ou o recurso Quick Share e confirme a conexão do dispositivo.</string>
+    <string name="help_wifi_family_sync_step_4" formatted="false">Revise os dados transferidos e pare o servidor local quando não precisar mais de acesso ao navegador.</string>
+    <string name="help_wifi_family_sync_faq_1_question" formatted="false">O Web Companion precisa de acesso à Internet?</string>
+    <string name="help_wifi_family_sync_faq_1_answer" formatted="false">O acesso local precisa de uma rede compartilhada. Redes de convidados ou isolamento de dispositivos podem bloquear conexões.</string>
+    <string name="help_wifi_family_sync_faq_2_question" formatted="false">De quais permissões o emparelhamento de dispositivos precisa?</string>
+    <string name="help_wifi_family_sync_faq_2_answer" formatted="false">Dependendo da versão do Android, Bluetooth, podem ser necessárias permissões de dispositivo próximo e Wi-Fi. Confirme apenas as conexões pretendidas.</string>
+    <string name="help_expand" formatted="false">Expandir
+Colapso</string>
+    <string name="help_collapse" formatted="false">Perguntas frequentes sobre</string>
+    <string name="help_questions_heading" formatted="false">Perguntas frequentes</string>
+    <string name="onboarding_btn_finish" formatted="false">Concluir apresentação</string>
+    <string name="onboarding_title_fridge" formatted="false">Rastrear inventário e datas</string>
+    <string name="onboarding_title_gestures" formatted="false">Ações rápidas de itens</string>
+    <string name="onboarding_desc_welcome" formatted="false">Estoque, recibos e planos de compras em um só lugar. Este tour mostra os principais pontos de entrada.</string>
+    <string name="onboarding_desc_scan" formatted="false">Use o botão mais para abrir câmera, código de barras ou importação de arquivo. Revise a visualização antes de salvar.</string>
+    <string name="onboarding_desc_offers" formatted="false">Abra a lista de observação usando o coração. As ofertas e folhetos disponíveis requerem acesso à Internet.</string>
+    <string name="onboarding_desc_fridge" formatted="false">Escolha um local de armazenamento e use filtros de data. Verifique as datas estimadas na embalagem.</string>
+    <string name="onboarding_desc_gestures" formatted="false">Pressione e segure um cartão de item para seleção múltipla. Revise as ações de deslizar nas configurações.</string>
+    <string name="help_connection_overview" formatted="false">Qual conexão cada recurso precisa?</string>
+    <string name="help_connection_offline" formatted="false">off-line
+Internet</string>
+    <string name="help_connection_online" formatted="false">Internet</string>
+    <string name="help_connection_local" formatted="false">Conexão local</string>
+    <string name="help_offline_inventory" formatted="false">Inventário e edição em Room</string>
+    <string name="help_offline_catalog" formatted="false">Catálogo de produtos salvos e correspondências aprendidas</string>
+    <string name="help_offline_ocr" formatted="false">Reconhecimento de texto local com modelos já disponíveis</string>
+    <string name="help_offline_plan" formatted="false">Planos existentes e backups locais JSON</string>
+    <string name="help_online_mail" formatted="false">IMAP buscando e arquivos na nuvem</string>
+    <string name="help_online_products" formatted="false">Novas correspondências, imagens e downloads de modelos OpenFoodFacts</string>
+    <string name="help_online_recipes" formatted="false">Chefkoch e novas ideias de receitas online</string>
+    <string name="help_online_offers" formatted="false">oferece radar e folhetos para varejistas</string>
+    <string name="help_local_sync" formatted="false">Web Companion por Wi-Fi e conexões de dispositivos confirmadas</string>
+    <string name="help_quick_import_tab" formatted="false">PDF e e-mail</string>
+    <string name="help_quick_pdf_step_1" formatted="false">Abra o PDF ou a imagem do recibo em seu aplicativo original e compartilhe-o com FoodRadar.</string>
+    <string name="help_quick_pdf_step_2" formatted="false">Como alternativa, escolha um arquivo no menu mais. Verifique as páginas, a data e os totais antes de salvar.</string>
+    <string name="help_quick_email_hint" formatted="false">Para busca automática, configure uma caixa de correio suportada. A busca de e-mail requer acesso à Internet.</string>
+    <string name="help_quick_email_button" formatted="false">Abrir configuração de e-mail</string>
+    <string name="help_quick_pdf_button" formatted="false">Mostrar instruções de importação de PDF</string>
 </resources>

@@ -18,6 +18,7 @@ import com.google.android.gms.nearby.connection.Payload
 import com.google.android.gms.nearby.connection.PayloadCallback
 import com.google.android.gms.nearby.connection.PayloadTransferUpdate
 import com.google.android.gms.nearby.connection.Strategy
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -125,9 +126,21 @@ class QuickShareSyncManager(
                 return
             }
 
+            if (payloadType == "fridge_ack") {
+                val id = runCatching {
+                    Json.parseToJsonElement(jsonString).jsonObject["id"]?.jsonPrimitive?.content?.toLongOrNull()
+                }.getOrNull() ?: return
+                quickShareDelivery.acknowledge(endpointId, id)
+                return
+            }
+
             syncScope.launch {
                 try {
                     productRepository.applyReceivedSync(jsonString)
+                    // Empfang und Transaktionsabschluss bestätigen, auch bei idempotenter Wiederholung.
+                    if (payloadType == "fridge_items" && endpointId in authenticatedEndpoints) {
+                        sendPayload(listOf(endpointId), """{"type":"fridge_ack","id":"${payload.id}"}""")
+                    }
                     onSyncJsonReceived?.invoke(jsonString)
                 } catch (error: Exception) {
                     Log.e(TAG, "Fehler beim Import des vertrauenswürdigen Sync-Payloads", error)
@@ -237,7 +250,26 @@ class QuickShareSyncManager(
             return
         }
 
-        sendPayload(targets, jsonString)
+        try {
+            val packets = splitQuickSharePayload(jsonString, minOf(32 * 1024, ConnectionsClient.MAX_BYTES_DATA_SIZE))
+            val outgoing = packets.map { Payload.fromBytes(it.toByteArray(StandardCharsets.UTF_8)) }
+            val batch = quickShareDelivery.begin(targets, outgoing.map { it.id })
+            syncScope.launch {
+                kotlinx.coroutines.delay(60_000)
+                quickShareDelivery.expire(batch)
+            }
+            for (packet in outgoing) {
+                // Vor jedem Paket die weiterhin authentifizierten Geräte prüfen.
+                val stillTrusted = targets.filter { authenticatedEndpoints.contains(it) }
+                if (stillTrusted.isNotEmpty()) {
+                    connectionsClient.sendPayload(stillTrusted, packet).addOnFailureListener {
+                        Log.w(TAG, "Quick Share konnte ein Paket nicht senden.")
+                    }
+                }
+            }
+        } catch (error: Exception) {
+            Log.e(TAG, "Quick-Share-Daten konnten nicht vollständig zum Senden vorbereitet werden.", error)
+        }
     }
 
     private fun startTrustedHandshake(endpointId: String) {
@@ -383,7 +415,13 @@ class QuickShareSyncManager(
 
     private fun sendCurrentDatabaseSync() {
         syncScope.launch {
-            sendDatabaseSync(productRepository.exportDataForSync())
+            try {
+                sendDatabaseSync(productRepository.exportDataForSync())
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e(TAG, "Quick-Share-Bestand konnte nicht vorbereitet werden.", error)
+            }
         }
     }
 
@@ -429,6 +467,7 @@ class QuickShareSyncManager(
         } finally {
             connectedEndpoints.clear()
             authenticatedEndpoints.clear()
+            quickShareDelivery.begin(emptyList(), emptyList())
             outgoingHandshakes.clear()
             incomingHandshakes.clear()
             _isAdvertising.value = false
@@ -443,3 +482,52 @@ private const val PHASE_HELLO = "hello"
 private const val PHASE_ACKNOWLEDGEMENT = "acknowledgement"
 private const val PHASE_CONFIRM = "confirm"
 private const val NONCE_SIZE_BYTES = 32
+
+/**
+ * Teilt ausschließlich FoodRadar-Vorratsdaten in vollständige, unabhängige JSON-
+ * Nachrichten. Jedes Paket nutzt das bisherige Payload-Format, damit bestehende
+ * Empfänger weiterhin einzelne Nachrichten verstehen. Keine UTF-8-Schnitte.
+ * Wenn ein einzelner Datensatz zu groß ist, wird vor dem Senden abgebrochen.
+ */
+internal fun splitQuickSharePayload(jsonString: String, maxBytes: Int): List<String> {
+    require(maxBytes > 0)
+    if (jsonString.toByteArray(StandardCharsets.UTF_8).size <= maxBytes) {
+        return listOf(jsonString)
+    }
+
+    val payload = Json.decodeFromString<FridgeItemsSyncPayload>(jsonString)
+    require(payload.type == "fridge_items") { "Nicht unterstütztes großes Sync-Format." }
+
+    val prefix = """{"type":"fridge_items","items":["""
+    val suffix = "]}"
+    val overhead = (prefix + suffix).toByteArray(StandardCharsets.UTF_8).size
+    require(overhead <= maxBytes)
+    val result = mutableListOf<String>()
+    var packet = StringBuilder(prefix)
+    var bytes = overhead
+    var count = 0
+
+    for (item in payload.items) {
+        val encoded = Json.encodeToString(item)
+        val itemBytes = encoded.toByteArray(StandardCharsets.UTF_8).size
+        require(itemBytes <= maxBytes - overhead) {
+            "Ein einzelner Quick-Share-Datensatz ist zu groß."
+        }
+        val commaBytes = if (count == 0) 0 else 1
+        if (itemBytes > maxBytes - bytes - commaBytes) {
+            result.add(packet.append(suffix).toString())
+            packet = StringBuilder(prefix)
+            bytes = overhead
+            count = 0
+        }
+        if (count > 0) {
+            packet.append(',')
+            bytes++
+        }
+        packet.append(encoded)
+        bytes += itemBytes
+        count++
+    }
+    if (count > 0 || result.isEmpty()) result.add(packet.append(suffix).toString())
+    return result
+}

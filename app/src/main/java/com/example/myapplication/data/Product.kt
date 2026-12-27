@@ -8,6 +8,7 @@ import androidx.annotation.Keep
 data class Product(
     val id: String = java.util.UUID.randomUUID().toString(),
     val name: String,
+    /** Gesamtpreis dieser Bonposition, einschließlich der erkannten Menge. */
     val price: Double = 0.0,
     val quantity: Int = 1,
     val unit: String = "Stk.",
@@ -30,5 +31,6 @@ data class Product(
     val lastPrice: Double = 0.0,
     val confidence: Float = 1.0f,
     val updatedAt: Long = System.currentTimeMillis(),
-    val isDeleted: Boolean = false
+    val isDeleted: Boolean = false,
+    val mailImportHash: String? = null
 ) : Serializable

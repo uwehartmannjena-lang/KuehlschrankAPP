@@ -671,4 +671,182 @@
     <string name="set_sub_cleanup_backup_title">Opschonen, back-up &amp; geleerd</string>
     <string name="set_sub_language_sync_title">Taal &amp; apparaatsynchronisatie</string>
     <string name="set_sub_ble_scale_title">Bluetooth-keukenweegschaal (BLE)</string>
+
+    <!-- Bebilderte Hilfe und Einführung -->
+    <string name="help_receipt_scan_faq_1_question" formatted="false">Hoe worden nieuwe bonnen gevonden?</string>
+    <string name="help_receipt_scan_faq_1_answer" formatted="false">Kies een map en een scaninterval in de instellingen. Android kan antecedentenonderzoek uitstellen.</string>
+    <string name="help_receipt_scan_faq_2_question" formatted="false">Hoe worden stortingen en kortingen afgehandeld?</string>
+    <string name="help_receipt_scan_faq_2_answer" formatted="false">Bekijk de totaalvergelijking in de preview. Stortingen, retouren en kortingen worden afzonderlijk van de voorraadartikelen verantwoord.</string>
+    <string name="help_receipt_scan_faq_3_question" formatted="false">Wat zijn aangeleerde correcties?</string>
+    <string name="help_receipt_scan_faq_3_answer" formatted="false">Bevestigde naamcorrecties worden lokaal opgeslagen en hergebruikt voor toekomstige ontvangstbewijzen.</string>
+    <string name="help_barcode_scan_faq_1_question" formatted="false">Wat moet ik doen met een onbekende barcode?</string>
+    <string name="help_barcode_scan_faq_1_answer" formatted="false">Vul de naam in en controleer het aantal en de houdbaarheidsdatum. Bewaar de bevestigde match voor toekomstige scans.</string>
+    <string name="help_barcode_scan_faq_2_question" formatted="false">Zijn voedingsfeiten inbegrepen?</string>
+    <string name="help_barcode_scan_faq_2_answer" formatted="false">Beschikbare productgegevens kunnen worden toegevoegd. Vergelijk het met de verpakking.</string>
+    <string name="help_barcode_scan_faq_3_question" formatted="false">Werkt scannen offline?</string>
+    <string name="help_barcode_scan_faq_3_answer" formatted="false">Bekende codes kunnen worden vergeleken met de lokale catalogus. Nieuwe online wedstrijden en afbeeldingen hebben internettoegang nodig.</string>
+    <string name="help_article7_correction_title" formatted="false">Artikelen corrigeren en correcties onthouden</string>
+    <string name="help_article7_correction_summary" formatted="false">Corrigeer individuele resultaten, zoals item 7, en controleer het bontotaal voordat u het opslaat.</string>
+    <string name="help_article7_correction_step_1" formatted="false">Tik op het betreffende artikel in het voorbeeld, bijvoorbeeld artikel 7. Controleer het vergrote ontvangstgedeelte.</string>
+    <string name="help_article7_correction_step_2" formatted="false">Open de editor. Corrigeer de naam, het aantal en de prijs ten opzichte van het origineel of kies een bijpassende catalogussuggestie.</string>
+    <string name="help_article7_correction_step_3" formatted="false">Controleer het totaal inclusief stortingen, retouren en kortingen. Selecteer alleen de items die u wilt importeren.</string>
+    <string name="help_article7_correction_step_4" formatted="false">Bevestig de correcties en sla de aankoop op. Bekijk de geleerde overeenkomsten in de instellingen of reset ze na bevestiging.</string>
+    <string name="help_article7_correction_faq_1_question" formatted="false">Is item 7 een speciale functie?</string>
+    <string name="help_article7_correction_faq_1_answer" formatted="false">Nr. Item 7 is een voorbeeld van een individueel resultaat. Voor elk voorbeelditem is dezelfde workflow van toepassing.</string>
+    <string name="help_article7_correction_faq_2_question" formatted="false">Hoe reset ik onjuist leren?</string>
+    <string name="help_article7_correction_faq_2_answer" formatted="false">Open instellingen en kies ervoor om geleerde kennis te resetten. Controleer de bevestiging, want geleerde matches worden verwijderd.</string>
+    <string name="help_mhd_freshness_step_1" formatted="false">Controleer de houdbaarheidsdatum op de verpakking. Een automatische houdbaarheidsschatting vervangt niet de werkelijke datum.</string>
+    <string name="help_mhd_freshness_step_2" formatted="false">Gebruik de stoplicht- en datumfilters om items te vinden die u kunt controleren. Alleen het doorgeven van een houdbaarheidsdatum leidt niet tot bederf.</string>
+    <string name="help_mhd_freshness_step_3" formatted="false">Markeer geopende verpakkingen en controleer de bewaarcondities.</string>
+    <string name="help_mhd_freshness_step_4" formatted="false">Pas de waarschuwingsperiode en houdbaarheid na opening aan in de instellingen. Voor meldingen is Android-toestemming nodig.</string>
+    <string name="help_mhd_freshness_faq_1_question" formatted="false">Is een artikel na de houdbaarheidsdatum automatisch bederf?</string>
+    <string name="help_mhd_freshness_faq_1_answer" formatted="false">Een houdbaarheidsdatum is een richtlijn. Controleer verpakking, bewaarcondities en productspecifiek advies.</string>
+    <string name="help_mhd_freshness_faq_2_question" formatted="false">Hoe wijzig ik de houdbaarheid na opening?</string>
+    <string name="help_mhd_freshness_faq_2_answer" formatted="false">Open de voorraad- en houdbaarheidsinstellingen en pas de houdbaarheid na opening aan.</string>
+    <string name="help_inventory_management_faq_1_question" formatted="false">Wat is minimumvoorraad?</string>
+    <string name="help_inventory_management_faq_1_answer" formatted="false">Definieert de resterende hoeveelheid waarvoor herbevoorrading moet worden voorgesteld. Bekijk suggesties voordat u gaat winkelen.</string>
+    <string name="help_inventory_management_faq_2_question" formatted="false">Hoe bewerk ik meerdere artikelen?</string>
+    <string name="help_inventory_management_faq_2_answer" formatted="false">Houd een artikelkaart ingedrukt om meervoudige selectie te openen.</string>
+    <string name="help_email_receipt_setup_title" formatted="false">E-mailkassabonnen instellen</string>
+    <string name="help_email_receipt_setup_summary" formatted="false">Gebruik de geïllustreerde providergids voor IMAP-toegang en automatische import van bonnen.</string>
+    <string name="help_email_receipt_setup_step_1" formatted="false">Open het importeren van digitale bonnen in de instellingen en voer uw e-mailadres in.</string>
+    <string name="help_email_receipt_setup_step_2" formatted="false">Controleer de server en inloggegevens. Schakel IMAP in en gebruik een app-wachtwoord als uw provider dit vereist.</string>
+    <string name="help_email_receipt_setup_step_3" formatted="false">Open de geïllustreerde handleiding. Er wordt een providertabblad voorgesteld vanuit uw e-maildomein.</string>
+    <string name="help_email_receipt_setup_step_4" formatted="false">Start het ophalen en bekijk de gedetecteerde bonnen in het voorbeeld. Voor het ophalen van e-mail is internettoegang vereist.</string>
+    <string name="help_email_receipt_setup_faq_1_question" formatted="false">Waarom is mijn normale wachtwoord onvoldoende?</string>
+    <string name="help_email_receipt_setup_faq_1_answer" formatted="false">Sommige providers vereisen een app-wachtwoord of een apart wachtwoord voor e-mailclients. Volg de handleiding van de provider.</string>
+    <string name="help_email_receipt_setup_faq_2_question" formatted="false">Hoe zit het met Outlook, Hotmail en Live?</string>
+    <string name="help_email_receipt_setup_faq_2_answer" formatted="false">Voor persoonlijke Microsoft-accounts is moderne aanmelding met OAuth2 vereist. Volg de huidige richtlijnen van uw provider of gebruik geconfigureerd doorsturen.</string>
+    <string name="help_email_receipt_setup_faq_3_question" formatted="false">Waarom doorsturen instellen?</string>
+    <string name="help_email_receipt_setup_faq_3_answer" formatted="false">Het kan bonnen verzamelen in een ondersteunde mailbox. Controleer wijzigingen in de ondersteuning voor POP3 en IMAP bij uw provider.</string>
+    <string name="help_offers_radar_title" formatted="false">Aanbiedingenradar en folders</string>
+    <string name="help_offers_radar_summary" formatted="false">Vergelijk favorieten met beschikbare winkelaanbiedingen en open de bijpassende folder.</string>
+    <string name="help_offers_radar_step_1" formatted="false">Voeg artikelen toe aan de volglijst met behulp van het hart en kies een voorkeurswinkel.</string>
+    <string name="help_offers_radar_step_2" formatted="false">Controleer de regio- en winkelinstellingen in de aanbiedingenradar.</string>
+    <string name="help_offers_radar_step_3" formatted="false">Open een aanbiedingskaart om de folder of aanbiedingspagina van de detailhandelaar te bekijken.</string>
+    <string name="help_offers_radar_step_4" formatted="false">Voeg geschikte aanbiedingen toe aan het boodschappenlijstje en controleer de geldigheid en prijs bij de detailhandelaar.</string>
+    <string name="help_offers_radar_faq_1_question" formatted="false">Hoe wijzig ik mijn regio?</string>
+    <string name="help_offers_radar_faq_1_answer" formatted="false">Open de locatiekiezer in de aanbiedingenradar en wijzig uw postcode of plaats.</string>
+    <string name="help_offers_radar_faq_2_question" formatted="false">Moet een favoriet in de inventaris aanwezig zijn?</string>
+    <string name="help_offers_radar_faq_2_answer" formatted="false">De volglijst kan items bevatten die u momenteel niet heeft. Aanbiedingen vereisen een beschikbare gegevensbron en internettoegang.</string>
+    <string name="help_shopping_list_title" formatted="false">Boodschappenlijst en budget</string>
+    <string name="help_shopping_list_summary" formatted="false">Verzamel herbevoorradingsbehoeften, hoeveelheden en prijsnota\'s voor uw volgende winkel.</string>
+    <string name="help_shopping_list_step_1" formatted="false">Open Shopping en voeg de artikelen toe die u nodig heeft.</string>
+    <string name="help_shopping_list_step_2" formatted="false">Controleer hoeveelheden, verkopers en geschatte prijzen.</string>
+    <string name="help_shopping_list_step_3" formatted="false">Gebruik minimale voorraad en voorraad om suggesties voor herbevoorrading te bekijken.</string>
+    <string name="help_shopping_list_step_4" formatted="false">Aangekochte artikelen afvinken en budget bekijken.</string>
+    <string name="help_shopping_list_faq_1_question" formatted="false">Zijn de prijzen bindend?</string>
+    <string name="help_shopping_list_faq_1_answer" formatted="false">Prijsnotities en prijsopgaven helpen bij de planning. De werkelijke winkelprijs is van toepassing.</string>
+    <string name="help_shopping_list_faq_2_question" formatted="false">Worden suggesties automatisch gekocht?</string>
+    <string name="help_shopping_list_faq_2_answer" formatted="false">Jij bepaalt welke suggesties je aan de lijst toevoegt en aanschaft.</string>
+    <string name="help_meal_planner_title" formatted="false">Voorraad opmaken en recepten</string>
+    <string name="help_meal_planner_summary" formatted="false">Plan maaltijden rond de ingrediënten die je hebt en gebruik Chefkoch voor meer receptideeën.</string>
+    <string name="help_meal_planner_step_1" formatted="false">Open de planner en bekijk de ingrediënten die u als eerste wilt gebruiken in het gebruiksgedeelte.</string>
+    <string name="help_meal_planner_step_2" formatted="false">Kies geschikte voorraaditems of ingrediënten voor het zoeken naar recepten.</string>
+    <string name="help_meal_planner_step_3" formatted="false">Open Chefkoch via het zoeken naar recepten. De website en nieuwe receptsuggesties hebben internettoegang nodig.</string>
+    <string name="help_meal_planner_step_4" formatted="false">Voeg geschikte maaltijden toe aan uw plan en controleer porties, notities en ontbrekende ingrediënten.</string>
+    <string name="help_meal_planner_faq_1_question" formatted="false">Waar geeft de gebruiksplanner prioriteit aan?</string>
+    <string name="help_meal_planner_faq_1_answer" formatted="false">Helpt u bij het kiezen van artikelen waarvan de datum bijna is verstreken. Controleer zelf de geschatte data en de staat van het voedsel.</string>
+    <string name="help_meal_planner_faq_2_question" formatted="false">Wat werkt zonder internettoegang?</string>
+    <string name="help_meal_planner_faq_2_answer" formatted="false">Bestaande plannen en notities blijven lokaal beschikbaar. Nieuwe online recepten vereisen een verbinding.</string>
+    <string name="help_statistics_sustainability_title" formatted="false">Statistieken en duurzaamheid</string>
+    <string name="help_statistics_sustainability_summary" formatted="false">Vergelijk gebruikte en weggegooide artikelen en geregistreerde uitgaven.</string>
+    <string name="help_statistics_sustainability_step_1" formatted="false">Open Statistieken in de navigatie onderaan.</string>
+    <string name="help_statistics_sustainability_step_2" formatted="false">Kies een tijdsperiode.</string>
+    <string name="help_statistics_sustainability_step_3" formatted="false">Bekijk gebruiks-, verspilling- en uitgavensamenvattingen aan de hand van uw geregistreerde gegevens.</string>
+    <string name="help_statistics_sustainability_step_4" formatted="false">Gebruik het deelrapport als u de samenvatting wilt delen.</string>
+    <string name="help_statistics_sustainability_faq_1_question" formatted="false">Hoe registreer ik gebruikte en weggegooide artikelen?</string>
+    <string name="help_statistics_sustainability_faq_1_answer" formatted="false">Gebruik de relevante kaartacties of geconfigureerde veegbewegingen.</string>
+    <string name="help_statistics_sustainability_faq_2_question" formatted="false">Waarom kunnen statistieken onnauwkeurig zijn?</string>
+    <string name="help_statistics_sustainability_faq_2_answer" formatted="false">Hoeveelheden, prijzen en geregistreerde handelingen moeten correct zijn. Bewerk onjuiste waarden in het betreffende item.</string>
+    <string name="help_bluetooth_scale_title" formatted="false">Keukenweegschalen met Bluetooth</string>
+    <string name="help_bluetooth_scale_summary" formatted="false">Lees gewichten van ondersteunde Bluetooth-apparaten.</string>
+    <string name="help_bluetooth_scale_step_1" formatted="false">Schakel een compatibele weegschaal in en schakel Bluetooth in op uw telefoon.</string>
+    <string name="help_bluetooth_scale_step_2" formatted="false">Open de schaalfunctie in de item-editor of het plusmenu.</string>
+    <string name="help_bluetooth_scale_step_3" formatted="false">Verleen de gevraagde Android-rechten en sluit de weegschaal aan.</string>
+    <string name="help_bluetooth_scale_step_4" formatted="false">Controleer de eenheid en de gemeten waarde voordat u het artikel opslaat.</string>
+    <string name="help_bluetooth_scale_faq_1_question" formatted="false">Welke weegschaal werkt?</string>
+    <string name="help_bluetooth_scale_faq_1_answer" formatted="false">De weegschaal moet een Bluetooth-profiel gebruiken dat door de app wordt ondersteund. Controleer het resultaat voordat u het opslaat.</string>
+    <string name="help_bluetooth_scale_faq_2_question" formatted="false">Waarom worden apparaatrechten gevraagd?</string>
+    <string name="help_bluetooth_scale_faq_2_answer" formatted="false">Afhankelijk van de versie heeft Android machtigingen voor apparaten in de buurt of Bluetooth-scanrechten nodig.</string>
+    <string name="help_units_management_title" formatted="false">Verpakkingseenheden</string>
+    <string name="help_units_management_summary" formatted="false">Voeg voorgestelde eenheden voor uw artikelen toe.</string>
+    <string name="help_units_management_step_1" formatted="false">Open de instellingen en het gedeelte Verpakkingseenheden.</string>
+    <string name="help_units_management_step_2" formatted="false">Controleer bestaande eenheden en voer een nieuw label in.</string>
+    <string name="help_units_management_step_3" formatted="false">Bevestig de nieuwe eenheid en selecteer deze in de itemeditor.</string>
+    <string name="help_units_management_step_4" formatted="false">Verwijder aangepaste suggesties die u niet langer nodig heeft met het verwijderpictogram.</string>
+    <string name="help_units_management_faq_1_question" formatted="false">Hoe verwijder ik een aangepaste eenheid?</string>
+    <string name="help_units_management_faq_1_answer" formatted="false">Gebruik het verwijderpictogram op de chip van het apparaat in de instellingen.</string>
+    <string name="help_units_management_faq_2_question" formatted="false">Wat gebeurt er met bestaande artikelen?</string>
+    <string name="help_units_management_faq_2_answer" formatted="false">Een verwijderde eenheid verdwijnt uit de suggesties. Bestaande artikelen behouden hun bespaarde waarde.</string>
+    <string name="help_privacy_offline_security_title" formatted="false">Offline gebruik, privacy en back-ups</string>
+    <string name="help_privacy_offline_security_summary" formatted="false">Onderscheid lokale Room-gegevens, internetfuncties en apparaatverbindingen.</string>
+    <string name="help_privacy_offline_security_step_1" formatted="false">Inventaris, bewerkingen en geleerde matches worden lokaal opgeslagen in Room. Gebruik onderstaand overzicht om de aansluitvereisten te controleren.</string>
+    <string name="help_privacy_offline_security_step_2" formatted="false">Bekijk de offline-AI-schakelaar in de instellingen. Andere online features zoals IMAP, afbeeldingen en recepten hebben nog steeds een verbinding nodig.</string>
+    <string name="help_privacy_offline_security_step_3" formatted="false">Exporteer een JSON-back-up en bewaar deze op een veilige locatie naar keuze.</string>
+    <string name="help_privacy_offline_security_step_4" formatted="false">Om gegevens te herstellen, opent u de back-upimport, kiest u de back-up en bekijkt u de resulterende gegevens.</string>
+    <string name="help_privacy_offline_security_faq_1_question" formatted="false">Wanneer wordt er gebruik gemaakt van externe diensten?</string>
+    <string name="help_privacy_offline_security_faq_1_answer" formatted="false">Bijvoorbeeld voor het opzoeken van producten, afbeeldingen, het ophalen van e-mail, aanbiedingen en online recepten. Bekijk ingeschakelde functies en machtigingen.</string>
+    <string name="help_privacy_offline_security_faq_2_question" formatted="false">Hoe stap ik over naar een nieuw apparaat?</string>
+    <string name="help_privacy_offline_security_faq_2_answer" formatted="false">Exporteer een back-up en importeer deze op het nieuwe apparaat. Controleer vervolgens de inventaris en instellingen.</string>
+    <string name="help_gestures_and_design_title" formatted="false">Veeggebaren en weergave</string>
+    <string name="help_gestures_and_design_summary" formatted="false">Pas kaarten, favoriete pictogrammen en bedieningselementen aan.</string>
+    <string name="help_gestures_and_design_step_1" formatted="false">Bekijk de toewijzingen van veeggebaren in de instellingen.</string>
+    <string name="help_gestures_and_design_step_2" formatted="false">Gebruik geconfigureerde kaartacties voor gebruikte, weggegooide, favoriete en geopende items.</string>
+    <string name="help_gestures_and_design_step_3" formatted="false">Pas de kaartafstand en hoeken aan met de meegeleverde schuifregelaars en plus/min-knoppen.</string>
+    <string name="help_gestures_and_design_step_4" formatted="false">Kies een favoriet pictogram en controleer de wijziging op uw artikelkaarten.</string>
+    <string name="help_gestures_and_design_faq_1_question" formatted="false">Wat doet de compacte modus?</string>
+    <string name="help_gestures_and_design_faq_1_answer" formatted="false">Het verkleint de kaartafstand, zodat meer items tegelijk zichtbaar zijn.</string>
+    <string name="help_gestures_and_design_faq_2_question" formatted="false">Hoe pas ik de waarden precies aan?</string>
+    <string name="help_gestures_and_design_faq_2_answer" formatted="false">Gebruik de plus- en minknoppen naast elke schuifregelaar.</string>
+    <string name="help_pdf_folder_import_title" formatted="false">PDF\'s delen en mappen controleren</string>
+    <string name="help_pdf_folder_import_summary" formatted="false">Importeer bestaande digitale bonnen en configureer automatische cheques in een toegestane map.</string>
+    <string name="help_pdf_folder_import_step_1" formatted="false">Open een digitale kassabon in uw dossier- of winkelapp en kies voor Deel met FoodRadar.</string>
+    <string name="help_pdf_folder_import_step_2" formatted="false">U kunt ook de bestandsimport openen vanuit het plusmenu en een PDF of afbeelding kiezen.</string>
+    <string name="help_pdf_folder_import_step_3" formatted="false">Voor automatische controles kiest u een map en een interval in de instellingen. Bevestig toegang tot Android-bestanden.</string>
+    <string name="help_pdf_folder_import_step_4" formatted="false">Bekijk de verkoper, aankoopdatum, pagina\'s en totalen in het voorbeeld. Bewaar alleen bevestigde artikelen.</string>
+    <string name="help_pdf_folder_import_faq_1_question" formatted="false">Waarom verschijnt er niet onmiddellijk een kassabon?</string>
+    <string name="help_pdf_folder_import_faq_1_answer" formatted="false">Android kan achtergrondwerk vertragen. Controleer de maptoegang en het interval, of importeer het bestand handmatig.</string>
+    <string name="help_pdf_folder_import_faq_2_question" formatted="false">Heeft een PDF internettoegang nodig?</string>
+    <string name="help_pdf_folder_import_faq_2_answer" formatted="false">Een lokaal opgeslagen bestand kan lokaal worden gelezen. Cloudopslag, ontbrekende herkenningsmodellen en aanvullende productgegevens hebben mogelijk een verbinding nodig.</string>
+    <string name="help_wifi_family_sync_title" formatted="false">Wifi, Web-Companion en gezinssynchronisatie</string>
+    <string name="help_wifi_family_sync_summary" formatted="false">Gebruik browsertoegang op het lokale netwerk of sluit geautoriseerde huishoudelijke apparaten aan.</string>
+    <string name="help_wifi_family_sync_step_1" formatted="false">Open de webcompagnon in de instellingen en start de lokale server.</string>
+    <string name="help_wifi_family_sync_step_2" formatted="false">Verbind de telefoon en het browserapparaat met hetzelfde lokale netwerk. Open het weergegeven adres en voer de huidige pincode in.</string>
+    <string name="help_wifi_family_sync_step_3" formatted="false">Voor huishoudelijke synchronisatie kiest u de beschikbare familie- of Quick Share-functie en bevestigt u de apparaatverbinding.</string>
+    <string name="help_wifi_family_sync_step_4" formatted="false">Controleer overgedragen gegevens en stop de lokale server wanneer u geen browsertoegang meer nodig heeft.</string>
+    <string name="help_wifi_family_sync_faq_1_question" formatted="false">Heeft de webbegeleider internettoegang nodig?</string>
+    <string name="help_wifi_family_sync_faq_1_answer" formatted="false">Voor lokale toegang is een gedeeld netwerk nodig. Gastnetwerken of apparaatisolatie kunnen verbindingen blokkeren.</string>
+    <string name="help_wifi_family_sync_faq_2_question" formatted="false">Welke rechten zijn nodig voor het koppelen van apparaten?</string>
+    <string name="help_wifi_family_sync_faq_2_answer" formatted="false">Afhankelijk van de Android-versie, Bluetooth, zijn mogelijk toestemmingen voor apparaten in de buurt en Wi-Fi vereist. Bevestig alleen de beoogde verbindingen.</string>
+    <string name="help_expand" formatted="false">Uitbreiden</string>
+    <string name="help_collapse" formatted="false">Samenvouwen</string>
+    <string name="help_questions_heading" formatted="false">Veelgestelde vragen</string>
+    <string name="onboarding_btn_finish" formatted="false">Rondleiding afronden</string>
+    <string name="onboarding_title_fridge" formatted="false">Houd inventaris en datums bij</string>
+    <string name="onboarding_title_gestures" formatted="false">Snelle artikelacties</string>
+    <string name="onboarding_desc_welcome" formatted="false">Inventaris, bonnen en winkelplannen op één plek. Deze tour toont de belangrijkste toegangspunten.</string>
+    <string name="onboarding_desc_scan" formatted="false">Gebruik de plusknop om camera-, barcode- of bestandsimport te openen. Bekijk het voorbeeld voordat u het opslaat.</string>
+    <string name="onboarding_desc_offers" formatted="false">Open de volglijst met het hart. Voor de beschikbare aanbiedingen en folders is internettoegang vereist.</string>
+    <string name="onboarding_desc_fridge" formatted="false">Kies een opslaglocatie en gebruik datumfilters. Controleer de geschatte data op de verpakking.</string>
+    <string name="onboarding_desc_gestures" formatted="false">Houd een artikelkaart ingedrukt voor meervoudige selectie. Bekijk veegacties in de instellingen.</string>
+    <string name="help_connection_overview" formatted="false">Welke aansluiting heeft elke functie nodig?</string>
+    <string name="help_connection_offline" formatted="false">Offline</string>
+    <string name="help_connection_online" formatted="false">Internet</string>
+    <string name="help_connection_local" formatted="false">Lokale verbinding</string>
+    <string name="help_offline_inventory" formatted="false">Inventariseren en bewerken in Room</string>
+    <string name="help_offline_catalog" formatted="false">Opgeslagen productcatalogus en geleerde overeenkomsten</string>
+    <string name="help_offline_ocr" formatted="false">Lokale tekstherkenning met reeds beschikbare modellen</string>
+    <string name="help_offline_plan" formatted="false">Bestaande plannen en lokale JSON-back-ups</string>
+    <string name="help_online_mail" formatted="false">IMAP ophalen en cloudbestanden</string>
+    <string name="help_online_products" formatted="false">Nieuwe OpenFoodFacts-matches, afbeeldingen en modeldownloads</string>
+    <string name="help_online_recipes" formatted="false">Chefkoch en nieuwe online receptideeën</string>
+    <string name="help_online_offers" formatted="false">Biedt radar- en detailhandelaarfolders</string>
+    <string name="help_local_sync" formatted="false">Webgezel via Wi-Fi en bevestigde apparaatverbindingen</string>
+    <string name="help_quick_import_tab" formatted="false">PDF en e-mail</string>
+    <string name="help_quick_pdf_step_1" formatted="false">Open de PDF- of bonafbeelding in de originele app en deel deze met FoodRadar.</string>
+    <string name="help_quick_pdf_step_2" formatted="false">U kunt ook een bestand kiezen in het plusmenu. Controleer pagina\'s, datum en totalen voordat u deze opslaat.</string>
+    <string name="help_quick_email_hint" formatted="false">Configureer een ondersteunde mailbox voor automatisch ophalen. Voor het ophalen van e-mail is internettoegang vereist.</string>
+    <string name="help_quick_email_button" formatted="false">Open e-mailinstellingen</string>
+    <string name="help_quick_pdf_button" formatted="false">Toon PDF importinstructies</string>
 </resources>

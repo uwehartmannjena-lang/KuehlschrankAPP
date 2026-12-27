@@ -43,8 +43,8 @@ android {
         applicationId = "de.kuehlschrankprofi.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.0.4"
+        versionCode = 8
+        versionName = "1.0.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -70,6 +70,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".foodradartest"
+            versionNameSuffix = "-foodradar-test"
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            }
+        }
         release {
             isDebuggable = false
             if (keystorePropertiesFile.exists()) {
@@ -101,6 +108,9 @@ android {
 
 @Suppress("UnstableApiUsage")
 androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.packaging.jniLibs.useLegacyPackaging.set(true)
+    }
     beforeVariants { variantBuilder ->
         (variantBuilder as com.android.build.api.variant.HasHostTestsBuilder)
             .hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = true

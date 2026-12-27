@@ -28,14 +28,126 @@ interface FridgeItemDao {
     @Query("SELECT importHash FROM fridge_items WHERE importHash IS NOT NULL")
     suspend fun getImportHashes(): List<String>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertItem(item: FridgeItem)
+    @Transaction
+    suspend fun insertItem(item: FridgeItem) {
+        val previous = getItemById(item.id)
+        // Die vorhandene Rückgängig-Funktion fügt denselben Artikel wieder
+        // ein (auch bei einer zuvor nur reduzierten Menge). Sie muss auch
+        // nach dem Geräteabgleich als neuer gelten.
+        if (previous != null && !item.isDeleted) {
+            updateItemInternal(item.copy(
+                lastModified = nextLocalTimestamp(previous.lastModified, item.lastModified)
+            ))
+        } else if (previous != null) {
+            updateItemInternal(item)
+        } else {
+            if (insertQuickShareItem(item) == -1L) {
+                com.example.myapplication.AppLogger.log("Einfügen übersprungen – Import-ID bereits vergeben")
+            }
+        }
+    }
+
+    @Transaction
+    suspend fun restoreInventory(items: List<FridgeItem>): Int {
+        var restored = 0
+        for (item in items) {
+            val local = getItemById(item.id)
+            if (local == null) {
+                if (insertQuickShareItem(item) != -1L) restored++
+            } else if (local.householdId == item.householdId) {
+                restored += updateQuickShareItem(item.copy(
+                    lastModified = nextLocalTimestamp(local.lastModified, item.lastModified)
+                ))
+            }
+        }
+        return restored
+    }
 
     @Update
-    suspend fun updateItem(item: FridgeItem)
+    suspend fun updateItemInternal(item: FridgeItem)
 
-    @Delete
-    suspend fun deleteItem(item: FridgeItem)
+    @Transaction
+    suspend fun updateItem(item: FridgeItem) {
+        if (item.isDeleted) {
+            markItemDeleted(item.id, maxOf(item.lastModified, System.currentTimeMillis()))
+        } else {
+            val previous = getItemById(item.id) ?: return
+            // Eine veraltete Ansicht darf keine Löschmarkierung aufheben.
+            // Absichtliches Rückgängigmachen geschieht über insertItem.
+            if (previous.isDeleted) return
+            updateItemInternal(item.copy(
+                lastModified = nextLocalTimestamp(previous.lastModified, item.lastModified)
+            ))
+        }
+    }
+
+    // Ein normaler Verbrauch / eine Bereinigung darf beim nächsten Geräteabgleich
+    // nicht als neuer Vorrat wieder auftauchen. Die bestehende Löschmarkierung bleibt
+    // auch dann erhalten, wenn ein älterer Artikel auf dem anderen Gerät liegt.
+    suspend fun deleteItem(item: FridgeItem) {
+        markItemDeleted(item.id, System.currentTimeMillis())
+    }
+
+    @Query("""
+        UPDATE fridge_items SET isDeleted = 1,
+            lastModified = CASE
+                WHEN lastModified < :nowMillis THEN :nowMillis
+                WHEN lastModified < 9223372036854775807 THEN lastModified + 1
+                ELSE lastModified
+            END
+        WHERE id = :id AND isDeleted = 0
+    """)
+    suspend fun markItemDeleted(id: String, nowMillis: Long): Int
+
+    // Nur für Quick Share: inklusive Löschmarkierungen. Alle bisherigen
+    // Bestandsanzeigen und Backups behalten ihre Abfrage der aktiven Artikel.
+    @Query("SELECT * FROM fridge_items ORDER BY id ASC")
+    suspend fun getFridgeItemsForQuickShare(): List<FridgeItem>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertQuickShareItem(item: FridgeItem): Long
+
+    @Update(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun updateQuickShareItem(item: FridgeItem): Int
+
+    @Query("""
+        UPDATE fridge_items SET isDeleted = 1, lastModified = :modified
+        WHERE id = :id AND (lastModified < :modified OR (lastModified = :modified AND isDeleted = 0))
+    """)
+    suspend fun applyQuickShareDeletion(id: String, modified: Long): Int
+
+    // Die Abfrage nach der ID und die Änderung müssen im selben
+    // Datenbankvorgang erfolgen, damit mehrere Sendepakete sicher sind.
+    @Transaction
+    suspend fun applyQuickShareItems(items: List<FridgeItem>): Int {
+        var appliedCount = 0
+        for (remote in items) {
+            if (remote.id.isBlank() || remote.lastModified < 0L) continue
+            val local = getItemById(remote.id)
+            if (local == null) {
+                val item = if (remote.isDeleted) remote.toQuickShareDeletionMarker() else remote
+                // Ein anderer Datensatz mit derselben eindeutigen Import-ID
+                // darf nicht durch INSERT OR REPLACE gelöscht werden.
+                if (insertQuickShareItem(item) != -1L) appliedCount++ else logSyncConflict("Import-ID")
+            } else if (local.householdId != remote.householdId) {
+                logSyncConflict("Haushalt")
+            } else if (remote.isDeleted) {
+                // Bei gleichem Zeitstempel hat die Löschung Vorrang. Bestehende lokale
+                // Metadaten bleiben erhalten; nur der Löschstatus ändert sich.
+                appliedCount += applyQuickShareDeletion(remote.id, remote.lastModified)
+            } else if (remote.lastModified > local.lastModified) {
+                val changed = updateQuickShareItem(remote)
+                if (changed == 0) logSyncConflict("Import-ID")
+                appliedCount += changed
+            } else if (remote.lastModified == local.lastModified && remote != local) {
+                logSyncConflict("Gleichzeitige Bearbeitung")
+            }
+            // Der neuere Zeitstempel gewinnt wie bisher. Ein explizit
+            // rückgängig gemachter Artikel darf wieder aktiv werden,
+            // eine ältere Kopie dagegen nicht.
+        }
+        return appliedCount
+    }
 
     @Query("DELETE FROM fridge_items")
     suspend fun deleteAll()
@@ -43,7 +155,7 @@ interface FridgeItemDao {
     @Query("SELECT * FROM fridge_items WHERE id = :id")
     suspend fun getItemById(id: String): FridgeItem?
 
-    @Query("SELECT * FROM fridge_items WHERE barcode = :barcode LIMIT 1")
+    @Query("SELECT * FROM fridge_items WHERE barcode = :barcode AND isDeleted = 0 LIMIT 1")
     suspend fun getItemByBarcode(barcode: String): FridgeItem?
 
     @Query("SELECT * FROM wasted_items ORDER BY wasteDate DESC")
@@ -229,7 +341,7 @@ interface FridgeItemDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertImportedReceipt(receipt: ImportedReceiptEntity)
 
-    @Query("SELECT item_name FROM fridge_items")
+    @Query("SELECT item_name FROM fridge_items WHERE isDeleted = 0 AND item_name != ''")
     suspend fun getAllFridgeItemNamesSync(): List<String>
 
     @Query("SELECT itemName FROM price_history")
@@ -241,3 +353,22 @@ interface FridgeItemDao {
 
 typealias FridgeDao = FridgeItemDao
 
+/** Für entfernte Artikel sind weder Notizen noch Bilder oder Einkaufsdaten nötig. */
+internal fun FridgeItem.toQuickShareDeletionMarker(): FridgeItem = FridgeItem(
+    id = id,
+    householdId = householdId,
+    name = "",
+    quantity = 0,
+    purchaseDate = 0L,
+    lastModified = lastModified,
+    isDeleted = true
+)
+
+private fun logSyncConflict(reason: String) {
+    com.example.myapplication.AppLogger.log("Quick Share übersprungen – $reason")
+}
+
+private fun nextLocalTimestamp(previous: Long, proposed: Long): Long {
+    val next = if (previous == Long.MAX_VALUE) Long.MAX_VALUE else previous + 1L
+    return maxOf(next, proposed, System.currentTimeMillis())
+}

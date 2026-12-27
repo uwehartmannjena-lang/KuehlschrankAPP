@@ -76,8 +76,9 @@ object SyncManager {
 
             for (remote in remoteItems) {
                 val local = localMap[remote.id]
-                if (local == null) {
-                    dao.insertItem(remote.copy(householdId = householdId))
+                if (local == null || remote.isDeleted) {
+                    // Nur der transaktionale Abgleich kennt auch lokale Löschmarkierungen.
+                    dao.applyQuickShareItems(listOf(remote.copy(householdId = householdId)))
                 } else {
                     if (remote.lastModified > local.lastModified) {
                         dao.updateItem(remote.copy(householdId = householdId))

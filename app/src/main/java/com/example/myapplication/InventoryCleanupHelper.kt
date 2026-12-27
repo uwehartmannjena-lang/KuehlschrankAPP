@@ -8,7 +8,10 @@ import com.example.myapplication.data.AppDatabase
 import com.example.myapplication.data.FridgeItem
 import com.example.myapplication.data.MarketProductDatabase
 import com.example.myapplication.data.UserLearnedCorrection
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -28,7 +31,8 @@ data class NameCleanupSuggestion(
     val suggestedName: String,
     val storageLocation: String,
     val confidence: CleanupSuggestionConfidence,
-    val isExactOrKnownTypo: Boolean
+    val isExactOrKnownTypo: Boolean,
+    val snapshot: FridgeItem? = null
 )
 
 data class DuplicateMergeGroup(
@@ -40,7 +44,9 @@ data class DuplicateMergeGroup(
     val mergedQuantity: Int,
     val earliestExpiryDate: Long?,
     val bestPrice: Double,
-    val mergedItem: FridgeItem
+    val mergedItem: FridgeItem,
+    // Unveränderte Momentaufnahme der tatsächlich vorgeschlagenen Einträge.
+    val sourceItems: List<FridgeItem> = emptyList()
 )
 
 data class CleanupScanResult(
@@ -52,6 +58,8 @@ data class CleanupApplySummary(
     val renamedCount: Int,
     val mergedDuplicatesCount: Int
 )
+
+class CleanupConflictException(message: String) : IllegalStateException(message)
 
 object InventoryCleanupHelper {
 
@@ -232,7 +240,8 @@ object InventoryCleanupHelper {
         } else {
             "*"
         }
-        return "$cleanNameKey|$cleanUnitKey|$locPart|$expPart"
+        return listOf(cleanNameKey, cleanUnitKey, locPart, expPart)
+            .joinToString("|") { "${it.length}:$it" }
     }
 
     suspend fun scanInventory(
@@ -246,19 +255,20 @@ object InventoryCleanupHelper {
             val (items, learnedLookup, marketDao) = withContext(Dispatchers.IO) {
                 val db = AppDatabase.getDatabase(context)
                 val dao = db.fridgeItemDao()
-                val loadedItems = try {
-                    dao.getAllFridgeItemsSync()
-                } catch (_: Exception) {
-                    emptyList()
-                }
+                // Ein Lesefehler darf nicht wie ein leerer Vorrat aussehen.
+                val loadedItems = dao.getAllFridgeItemsSync()
                 val loadedLearned = try {
                     dao.getAllUserLearnedCorrectionsSync()
                         .associate { stripEdgeNoise(it.receiptRawText).lowercase(Locale.GERMAN) to it.correctedName }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
                     emptyMap()
                 }
                 val mDao = try {
                     MarketProductDatabase.getInstance(context).marketProductDao()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
                     null
                 }
@@ -295,8 +305,11 @@ object InventoryCleanupHelper {
                 val cache = HashMap<String, List<CachedMarketCandidate>>(neededPrefixes.size)
                 if (marketDao != null) {
                     for (prefix in neededPrefixes) {
+                        currentCoroutineContext().ensureActive()
                         val rawCandidates = try {
                             marketDao.getMarketProductsByPrefix(prefix)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
                         } catch (_: Exception) {
                             emptyList()
                         }
@@ -324,6 +337,7 @@ object InventoryCleanupHelper {
                 val effectiveNames = mutableMapOf<String, String>()
 
                 initialNormalized.forEachIndexed { index, (item, normalized) ->
+                    currentCoroutineContext().ensureActive()
                     val original = item.name
                     if (normalized != original && normalized.isNotBlank()) {
                         renameSuggestions.add(
@@ -333,7 +347,7 @@ object InventoryCleanupHelper {
                                 suggestedName = normalized,
                                 storageLocation = item.storageLocation,
                                 confidence = CleanupSuggestionConfidence.HIGH,
-                                isExactOrKnownTypo = true
+                                isExactOrKnownTypo = true, snapshot = item.copy()
                             )
                         )
                         effectiveNames[item.id] = normalized
@@ -348,7 +362,7 @@ object InventoryCleanupHelper {
                                     suggestedName = fuzzyCandidate,
                                     storageLocation = item.storageLocation,
                                     confidence = CleanupSuggestionConfidence.FUZZY,
-                                    isExactOrKnownTypo = false
+                                    isExactOrKnownTypo = false, snapshot = item.copy()
                                 )
                             )
                         }
@@ -368,10 +382,34 @@ object InventoryCleanupHelper {
                     duplicateGroups = duplicateGroups
                 )
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             AppLogger.log(AppLogger.Level.ERROR, AppLogger.Category.DB, "Fehler beim Vorrats-Scan: ${e.message}")
-            CleanupScanResult(emptyList(), emptyList())
+            throw e
         }
+    }
+
+    /**
+     * Nur Felder ausblenden, die ausdrücklich im Merge behandelt werden.
+     * Alle übrigen gespeicherten Eigenschaften müssen übereinstimmen:
+     * z. B. Haushalt, EAN, Marke, Beleg/Import-Hash, NFC, geöffneter Zustand,
+     * Gefrierfach, Nährwerte und Rückrufstatus. Sonst bleiben die Einträge getrennt.
+     */
+    private fun protectedMergeIdentity(item: FridgeItem): FridgeItem = item.copy(
+        id = "",
+        name = "",
+        quantity = 0,
+        lastModified = 0L,
+        notes = "",
+        minStock = 0,
+        isFavorite = false
+    )
+
+    private fun mergeQuantity(items: List<FridgeItem>): Int? {
+        if (items.any { it.quantity < 0 }) return null
+        val total = items.sumOf { it.quantity.toLong() }
+        return total.takeIf { it in 1L..Int.MAX_VALUE.toLong() }?.toInt()
     }
 
     fun buildDuplicateGroups(
@@ -380,7 +418,7 @@ object InventoryCleanupHelper {
         sameLocationOnly: Boolean = true,
         separateDifferentExpiry: Boolean = true
     ): List<DuplicateMergeGroup> {
-        val grouped = items.groupBy { item ->
+        val grouped = items.filterNot { it.isDeleted }.groupBy { item ->
             val name = effectiveNames[item.id] ?: item.name
             buildComparisonKey(
                 normalizedName = name,
@@ -389,16 +427,18 @@ object InventoryCleanupHelper {
                 expiryDate = item.expiryDate,
                 sameLocationOnly = sameLocationOnly,
                 separateDifferentExpiry = separateDifferentExpiry
-            )
+            ) to protectedMergeIdentity(item)
         }
 
         return grouped.entries
-            .filter { (_, groupItems) -> groupItems.size > 1 }
+            .filter { (_, groupItems) -> groupItems.size > 1 && mergeQuantity(groupItems) != null }
             .map { (key, groupItems) ->
                 val targetName = effectiveNames[groupItems.first().id] ?: groupItems.first().name
                 val merged = mergeItemsLossless(groupItems, targetName)
                 DuplicateMergeGroup(
-                    groupKey = key,
+                    // Verschiedene sichere Teilgruppen brauchen eigene Auswahl-IDs.
+                    groupKey = key.first + "|" + groupItems.map { it.id }.sorted()
+                        .joinToString("|") { "${it.length}:$it" },
                     targetName = merged.name,
                     storageLocation = merged.storageLocation,
                     unit = merged.unit,
@@ -406,17 +446,23 @@ object InventoryCleanupHelper {
                     mergedQuantity = merged.quantity,
                     earliestExpiryDate = merged.expiryDate,
                     bestPrice = merged.price,
-                    mergedItem = merged
+                    mergedItem = merged,
+                    sourceItems = groupItems.map { it.copy() }
                 )
             }
             .sortedBy { it.targetName.lowercase(Locale.GERMAN) }
     }
 
     fun mergeItemsLossless(groupItems: List<FridgeItem>, targetName: String): FridgeItem {
+        require(groupItems.isNotEmpty()) { "Keine Artikel zum Zusammenführen." }
+        require(groupItems.none { it.isDeleted }) { "Gelöschte Artikel dürfen nicht zusammengeführt werden." }
+        require(groupItems.map(::protectedMergeIdentity).distinct().size == 1) {
+            "Unterschiedliche Artikeldaten dürfen nicht zusammengeführt werden."
+        }
         val sortedByNewest = groupItems.sortedByDescending { it.purchaseDate }
         val base = sortedByNewest.first()
 
-        val totalQty = groupItems.sumOf { it.quantity.coerceAtLeast(1) }
+        val totalQty = requireNotNull(mergeQuantity(groupItems)) { "Ungültige Gesamtmenge." }
         val earliestExpiry = groupItems.mapNotNull { it.expiryDate }.minOrNull()
         val bestPrice = sortedByNewest.firstOrNull { it.price > 0.0 }?.price ?: base.price
         val bestLastPrice = sortedByNewest.firstOrNull { it.lastPrice > 0.0 }?.lastPrice ?: base.lastPrice
@@ -476,6 +522,10 @@ object InventoryCleanupHelper {
                 val currentById = dao.getAllFridgeItemsSync().associateBy { it.id }.toMutableMap()
                 val renameMap = selectedRenames.associateBy { it.itemId }
 
+                // Vor dem ersten Schreibzugriff die gesamte ausgewählte Vorschau prüfen.
+                // Room rollt bei Konflikten die komplette Transaktion zurück.
+                validatePreview(currentById, selectedRenames, selectedMerges)
+
                 // 1. Ausgewählte Umbenennungen anwenden
                 for (suggestion in selectedRenames) {
                     val item = currentById[suggestion.itemId] ?: continue
@@ -498,15 +548,18 @@ object InventoryCleanupHelper {
                                         eanCode = updated.barcode
                                     )
                                 )
-                            } catch (_: Exception) {}
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            }
                         }
                     }
                 }
 
                 // 2. Ausgewählte Duplikat-Gruppen verlustfrei zusammenführen
                 for (group in selectedMerges) {
-                    val groupItems = group.itemIds.mapNotNull { currentById[it] }
-                    if (groupItems.size <= 1) continue
+                    val groupItems = group.itemIds.map { id ->
+                        currentById[id] ?: throw CleanupConflictException("Vorrat hat sich seit der Vorschau geändert.")
+                    }
 
                     val preferredName = group.itemIds.firstNotNullOfOrNull { renameMap[it]?.suggestedName }
                         ?: group.targetName
@@ -538,6 +591,54 @@ object InventoryCleanupHelper {
         }
 
         CleanupApplySummary(renamedCount = renamedCount, mergedDuplicatesCount = mergedDuplicatesCount)
+    }
+
+    internal fun validatePreview(
+        currentById: Map<String, FridgeItem>,
+        selectedRenames: List<NameCleanupSuggestion>,
+        selectedMerges: List<DuplicateMergeGroup>
+    ) {
+        val renames = selectedRenames.associateBy { it.itemId }
+        for (rename in selectedRenames) {
+            val current = currentById[rename.itemId]
+            if (current == null || current.isDeleted ||
+                current != rename.snapshot || current.name.trim() != rename.originalName.trim() ||
+                rename.suggestedName.isBlank()
+            ) {
+                throw CleanupConflictException("Vorrat hat sich seit der Vorschau geändert.")
+            }
+        }
+
+        val seen = mutableSetOf<String>()
+        for (group in selectedMerges) {
+            val snapshots = group.sourceItems.associateBy { it.id }
+            if (group.itemIds.size < 2 ||
+                snapshots.size != group.itemIds.size ||
+                snapshots.keys != group.itemIds.toSet()
+            ) {
+                throw CleanupConflictException("Vorschau ist unvollständig.")
+            }
+            val currentItems = group.itemIds.map { id ->
+                val current = currentById[id]
+                if (!seen.add(id) || current == null || current.isDeleted || current != snapshots[id]) {
+                    throw CleanupConflictException("Vorrat hat sich seit der Vorschau geändert.")
+                }
+                current
+            }
+            if (currentItems.map(::protectedMergeIdentity).distinct().size != 1 ||
+                mergeQuantity(currentItems) != group.mergedQuantity
+            ) {
+                throw CleanupConflictException("Artikeldaten oder Mengen unterscheiden sich.")
+            }
+            // Eine individuell gewählte Fuzzy-Korrektur darf nicht unbemerkt
+            // die Produktidentität einer anderen ausgewählten Gruppe ändern.
+            if (group.itemIds.any { id ->
+                    renames[id]?.suggestedName?.let { !it.equals(group.targetName, ignoreCase = true) } == true
+                }
+            ) {
+                throw CleanupConflictException("Namenskorrektur und Zusammenführung widersprechen sich.")
+            }
+        }
     }
 
     private fun findStrictFuzzySuggestionFromCache(

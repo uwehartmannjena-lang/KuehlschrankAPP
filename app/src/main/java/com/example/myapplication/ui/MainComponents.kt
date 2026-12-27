@@ -278,6 +278,7 @@ import androidx.compose.ui.unit.toSize
 import androidx.navigation.NavHostController
 import coil.compose.SubcomposeAsyncImage
 import com.example.myapplication.FridgeViewModel
+import com.example.myapplication.data.InventoryFilters
 import com.example.myapplication.MarketDictionaryHelper
 import com.example.myapplication.R
 import com.example.myapplication.ScannerActivity
@@ -442,8 +443,16 @@ fun MainScreenContent(
         }
     }
 
+    val inventoryNow by produceState(System.currentTimeMillis()) {
+        while (true) {
+            kotlinx.coroutines.delay(30_000L)
+            value = System.currentTimeMillis()
+        }
+    }
     val allItems by fridgeViewModel.allFridgeItems.collectAsState(initial = emptyList())
     val displayedItems = remember(
+        inventoryNow,
+        fridgeViewModel.filterFavoritesOnly.value,
         allItems, 
         fridgeViewModel.currentHouseholdId.value,
         fridgeViewModel.searchInput.value,
@@ -454,13 +463,13 @@ fun MainScreenContent(
     ) {
         allItems.filter { item ->
             val matchesHousehold = item.householdId == fridgeViewModel.currentHouseholdId.value || fridgeViewModel.currentHouseholdId.value == "default"
-            val matchesSearch = fridgeViewModel.searchInput.value.isBlank() || item.name.contains(fridgeViewModel.searchInput.value, ignoreCase = true)
-            val matchesExpiry = when (fridgeViewModel.filterExpiryDays.intValue) {
-                0 -> true
-                -1 -> item.expiryDate != null && item.expiryDate!! < System.currentTimeMillis()
-                else -> item.expiryDate != null && (item.expiryDate!! - System.currentTimeMillis()) < TimeUnit.DAYS.toMillis(fridgeViewModel.filterExpiryDays.intValue.toLong())
-            }
-            
+            val matchesSearch = InventoryFilters.matchesSearch(
+                fridgeViewModel.searchInput.value, item.name, item.brand, item.barcode
+            )
+            val matchesExpiry = InventoryFilters.matchesExpiry(
+                item.expiryDate, fridgeViewModel.filterExpiryDays.intValue, inventoryNow
+            )
+
             val matchesCategoryFilter = when (fridgeViewModel.filterCategory.value) {
                 null, "Alle Kategorien" -> true
                 "Protein" -> item.protein >= 10.0
@@ -471,12 +480,13 @@ fun MainScreenContent(
             
             val locFilter = fridgeViewModel.filterLocation.value
             val matchesLocation = if (locFilter == "BALD_ABLAUFEND") {
-                item.expiryDate != null && (item.expiryDate!! - System.currentTimeMillis()) < TimeUnit.DAYS.toMillis(3)
+                InventoryFilters.matchesExpiry(item.expiryDate, 3, inventoryNow)
             } else {
                 locFilter == null || item.storageLocation.equals(locFilter, ignoreCase = true)
             }
             
-            matchesHousehold && matchesSearch && matchesExpiry && matchesCategoryFilter && matchesLocation
+            matchesHousehold && matchesSearch && matchesExpiry && matchesCategoryFilter && matchesLocation &&
+                InventoryFilters.matchesFavorite(fridgeViewModel.filterFavoritesOnly.value, item.isFavorite)
         }.let { filtered ->
             when (fridgeViewModel.sortOrder.value) {
                 "name" -> filtered.sortedBy { it.name.lowercase() }
@@ -1016,6 +1026,9 @@ fun MainScreenContent(
                 if (showFab) {
                     FloatingAddButton(
                         onClick = { showFabSheet = true },
+                        modifier = Modifier.onGloballyPositioned {
+                            tutorialTargets["scan_btn"] = Rect(it.positionInRoot(), it.size.toSize())
+                        },
                         expanded = fabExpanded
                     )
                 }
@@ -1710,7 +1723,11 @@ fun MainScreenContent(
         }
         if (showHelp) HelpDialog(
             onDismiss = { showHelp = false },
-            onStartTour = { showHelp = false; showTutorial = true }
+            onStartTour = {
+                showHelp = false
+                selectedTab = 0
+                showTutorial = true
+            }
         )
         if (showTutorial) OnboardingOverlay(
             targetBounds = tutorialTargets,
@@ -1785,6 +1802,21 @@ fun CorrectArticleDialog(
         item.notes.lineSequence().firstOrNull { it.startsWith("RAW:") }?.substringAfter("RAW:")?.substringBefore("@")?.trim() ?: item.name
     }
     var searchQuery by remember { mutableStateOf(ocrText) }
+    var showCatalog by remember { mutableStateOf(false) }
+    if (showCatalog) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showCatalog = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            com.example.myapplication.ui.screens.ProductListScreen(
+                onProductClick = { product ->
+                    searchQuery = product.name
+                    showCatalog = false
+                },
+                onBack = { showCatalog = false }
+            )
+        }
+    }
     var imageUrlInput by remember { mutableStateOf(item.imageUrl ?: "") }
     var isSearching by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
@@ -1854,6 +1886,11 @@ fun CorrectArticleDialog(
                         }
                     }
                 }
+
+                androidx.compose.material3.TextButton(onClick = {
+                    expanded = false
+                    showCatalog = true
+                }) { Text("Produktkatalog durchsuchen") }
 
                 Button(
                     onClick = {
@@ -1962,6 +1999,7 @@ fun CorrectArticleDialog(
 @Composable
 fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
     val candidates = viewModel.importCandidates.value
+    val isProcessing = viewModel.isSyncing.value || viewModel.isPreparingImport.value
     val context = LocalContext.current
     var showFullReceiptImage by remember { mutableStateOf(false) }
     var selectedCandidateForCorrection by remember { mutableStateOf<FridgeItem?>(null) }
@@ -1974,9 +2012,9 @@ fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                val titleText = if (viewModel.isSyncing.value) "Kassenbon wird analysiert..." else "Vorschau (${viewModel.recognizedCount.intValue} Artikel)"
+                val titleText = if (isProcessing) "Kassenbon wird analysiert..." else "Vorschau (${viewModel.recognizedCount.intValue} Artikel)"
                 Text(titleText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                if (!viewModel.isSyncing.value && candidates.isNotEmpty()) {
+                if (!isProcessing && candidates.isNotEmpty()) {
                     IconButton(onClick = {
                         val reportText = buildString {
                             appendLine("🧾 Kassenbon (${SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(Date())})")
@@ -1985,7 +2023,7 @@ fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
                                 appendLine("${it.quantity}x ${it.name} (${String.format(Locale.GERMANY, "%.2f €", it.price)})")
                             }
                             appendLine("─────────────────")
-                            val total = candidates.sumOf { it.price * it.quantity }
+                            val total = candidates.sumOf { it.price }
                             appendLine("Gesamt: ${String.format(Locale.GERMANY, "%.2f €", total)}")
                         }
                         val sendIntent = Intent().apply {
@@ -2003,7 +2041,7 @@ fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
         confirmButton = {
             Button(
                 onClick = { viewModel.confirmAndImport() },
-                enabled = !viewModel.isSyncing.value && candidates.isNotEmpty()
+                enabled = !isProcessing && candidates.isNotEmpty()
             ) { Text("Speichern") }
         },
         dismissButton = {
@@ -2024,7 +2062,7 @@ fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
                                 appendLine("• ${it.quantity}x ${it.name} (${String.format(Locale.GERMANY, "%.2f €", it.price)})$diffStr")
                             }
                             appendLine("─────────────────")
-                            val total = candidates.sumOf { it.price * it.quantity }
+                            val total = candidates.sumOf { it.price }
                             appendLine("Gesamt: ${String.format(Locale.GERMANY, "%.2f €", total)}")
                         }
                         val sendIntent = Intent().apply {
@@ -2062,12 +2100,10 @@ fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
                     )
                 }
 
-                if (!viewModel.isSyncing.value && candidates.isNotEmpty()) {
+                if (!isProcessing && candidates.isNotEmpty()) {
                     val selectedCandidates = candidates.filter { viewModel.selectedItems.value.contains(it.id) }
                         .ifEmpty { candidates }
-                    val candidateSum = selectedCandidates.sumOf {
-                        if (it.unit == "Kiste") it.price * it.quantity else it.price
-                    }
+                    val candidateSum = selectedCandidates.sumOf { it.price }
                     com.example.myapplication.ReceiptTotalComparisonBanner(
                         itemsSum = candidateSum,
                         detectedTotal = viewModel.detectedReceiptTotal.value,
@@ -2077,7 +2113,7 @@ fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
                     )
                 }
                 
-                if (viewModel.isSyncing.value) {
+                if (isProcessing) {
                     val backgroundState by com.example.myapplication.data.BackgroundTaskMonitor.state.collectAsState()
                     com.example.myapplication.RecognitionShimmerBanner(
                         statusText = if (backgroundState.title.isNotBlank()) backgroundState.title else "8-Stufen-Texterkennung & Analyse läuft...",
@@ -2092,10 +2128,21 @@ fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            "Keine Artikel erkannt oder Beleg leer.",
+                            viewModel.importFailureMessage.value
+                                ?: "Keine Artikel erkannt. Bitte erneut einlesen oder den Originalbeleg verwenden.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                    if (viewModel.canRetryReceiptImport.value) {
+                        OutlinedButton(
+                            onClick = { viewModel.retryReceiptRecognition() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Erneut einlesen")
+                        }
                     }
                 } else {
                     LazyColumn(
@@ -2496,7 +2543,7 @@ fun TopBarWithSearch(
                 OutlinedTextField(
                     value = viewModel.searchInput.value,
                     onValueChange = { viewModel.searchInput.value = it },
-                    placeholder = { Text("Artikel suchen...") },
+                    placeholder = { Text("Name, Marke, Barcode") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(end = 4.dp),
                     trailingIcon = {
@@ -2827,6 +2874,11 @@ private fun FilterGroupsPanelContent(
                 selected = viewModel.filterExpiryDays.intValue == 7,
                 onClick = { viewModel.filterExpiryDays.intValue = if (viewModel.filterExpiryDays.intValue == 7) 0 else 7 },
                 label = { Text("< 7 Tage") }
+            )
+            FilterChip(
+                selected = viewModel.filterExpiryDays.intValue == -2,
+                onClick = { viewModel.filterExpiryDays.intValue = if (viewModel.filterExpiryDays.intValue == -2) 0 else -2 },
+                label = { Text("Ohne MHD") }
             )
             FilterChip(
                 selected = viewModel.filterLocation.value == "BALD_ABLAUFEND",
@@ -3174,7 +3226,8 @@ fun FilterAndSortSection(viewModel: FridgeViewModel, matchingCount: Int = 0) {
                 if (viewModel.filterExpiryDays.intValue != 0) {
                     item(key = "active_exp") {
                         val expLabel = when (viewModel.filterExpiryDays.intValue) {
-                            -1 -> "Abgelaufen"
+                            -1 -> "MHD überschritten"
+                            -2 -> "Ohne MHD"
                             else -> "< ${viewModel.filterExpiryDays.intValue} Tage"
                         }
                         InputChip(
@@ -3263,11 +3316,7 @@ fun ModernFridgeItemCard(
     onLongClick: () -> Unit,
     onRecallClick: () -> Unit = {}
 ) {
-    val daysLeft = remember(item.expiryDate) {
-        item.expiryDate?.let { 
-            TimeUnit.MILLISECONDS.toDays(it - System.currentTimeMillis()).toInt() 
-        }
-    }
+    val daysLeft = item.expiryDate?.let { calculateDaysRemaining(it) }
     
     // Farbliches Ampelsystem: Grün (haltbar), Gelb (bald ablaufend in den nächsten 2 Tagen), Rot (abgelaufen)
     val indicatorColor = when {
@@ -5189,11 +5238,7 @@ fun ImageZoomDialog(onDismiss: () -> Unit) {
 
 @Composable
 fun ProductInfoDialog(item: FridgeItem, viewModel: FridgeViewModel, onDismiss: () -> Unit) {
-    val daysLeft = remember(item.expiryDate) {
-        item.expiryDate?.let {
-            TimeUnit.MILLISECONDS.toDays(it - System.currentTimeMillis()).toInt()
-        }
-    }
+    val daysLeft = item.expiryDate?.let { calculateDaysRemaining(it) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -5520,11 +5565,7 @@ fun FridgeItemGridCard(
     onEdit: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val daysLeft = remember(item.expiryDate) {
-        item.expiryDate?.let { 
-            TimeUnit.MILLISECONDS.toDays(it - System.currentTimeMillis()).toInt() 
-        }
-    }
+    val daysLeft = item.expiryDate?.let { calculateDaysRemaining(it) }
     val indicatorColor = when {
         daysLeft == null -> Color(0xFF9E9E9E)
         daysLeft < 0 -> Color(0xFFE53935)

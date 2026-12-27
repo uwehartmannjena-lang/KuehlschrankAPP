@@ -10,6 +10,9 @@ import androidx.room.Update
 
 @Dao
 interface ProductDao {
+    @Query("SELECT COUNT(*) FROM market_products WHERE isDeleted = 0")
+    fun observeAvailableCount(): kotlinx.coroutines.flow.Flow<Int>
+
 
     @Query("SELECT * FROM market_products WHERE receiptPattern = :pattern AND isDeleted = 0 LIMIT 1")
     suspend fun findByReceiptPattern(pattern: String): ProductEntity?

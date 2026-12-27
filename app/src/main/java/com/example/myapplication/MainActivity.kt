@@ -318,6 +318,19 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
                             }
                         }
 
+                        val delivery by com.example.myapplication.data.quickShareDelivery.progress.collectAsState()
+                        if (delivery.total > 0) {
+                            androidx.compose.material3.Surface(
+                                modifier = Modifier.align(Alignment.TopCenter).padding(top = 40.dp),
+                                tonalElevation = 6.dp
+                            ) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text("Quick Share · ${delivery.confirmed}/${delivery.total} Pakete empfangsbestätigt")
+                                    LinearProgressIndicator(progress = { delivery.confirmed.toFloat() / delivery.total })
+                                }
+                            }
+                        }
+
                         SnackbarHost(
                             hostState = mainSnackbarHostState,
                             modifier = Modifier
@@ -800,6 +813,7 @@ fun AppNavHost(
         composable<SettingsRoute> {
             val context = LocalContext.current
             var showSettingsHelp by remember { mutableStateOf(false) }
+            var showSettingsWebCompanion by remember { mutableStateOf(false) }
             SettingsScreen(
                 viewModel = fridgeViewModel,
                 settingsViewModel = settingsViewModel,
@@ -810,12 +824,18 @@ fun AppNavHost(
                     navController.popBackStack()
                 },
                 onExportBackup = { fridgeViewModel.exportBackup(context) },
-                onOpenWebCompanion = { },
+                onOpenWebCompanion = { showSettingsWebCompanion = true },
                 onClearInventory = { fridgeViewModel.clearInventory() },
                 onNavigateToReceiptScanner = {
                     navController.navigate(ReceiptScannerRoute(autoFetchEmails = true))
                 }
             )
+            if (showSettingsWebCompanion) {
+                com.example.myapplication.ui.WebCompanionDialog(
+                    viewModel = fridgeViewModel,
+                    onDismiss = { showSettingsWebCompanion = false }
+                )
+            }
             if (showSettingsHelp) {
                 com.example.myapplication.ui.help.HelpDialog(
                     onDismiss = { showSettingsHelp = false },

@@ -47,10 +47,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.CleanupApplySummary
+import com.example.myapplication.CleanupConflictException
 import com.example.myapplication.CleanupScanResult
 import com.example.myapplication.CleanupSuggestionConfidence
 import com.example.myapplication.InventoryCleanupHelper
 import com.example.myapplication.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -73,15 +75,21 @@ fun InventoryCleanupDialog(
     var isApplying by remember { mutableStateOf(false) }
     var scannedCount by remember { mutableIntStateOf(0) }
     var totalToScan by remember { mutableIntStateOf(0) }
+    var scanError by remember { mutableStateOf<String?>(null) }
+    var scanGeneration by remember { mutableIntStateOf(0) }
     var scanResult by remember { mutableStateOf(CleanupScanResult(emptyList(), emptyList())) }
 
     val selectedRenameIds = remember { mutableStateMapOf<String, Boolean>() }
     val selectedMergeKeys = remember { mutableStateMapOf<String, Boolean>() }
 
-    LaunchedEffect(sameLocationOnly, separateDifferentExpiry) {
+    LaunchedEffect(sameLocationOnly, separateDifferentExpiry, scanGeneration) {
         isScanning = true
+        scanError = null
         scannedCount = 0
         totalToScan = 0
+        scanResult = CleanupScanResult(emptyList(), emptyList())
+        selectedRenameIds.clear()
+        selectedMergeKeys.clear()
         try {
             val result = InventoryCleanupHelper.scanInventory(
                 context = context,
@@ -101,6 +109,10 @@ fun InventoryCleanupDialog(
             result.duplicateGroups.forEach { g ->
                 selectedMergeKeys[g.groupKey] = true
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            scanError = "Der Vorrat konnte nicht vollständig geprüft werden."
         } finally {
             isScanning = false
         }
@@ -203,7 +215,10 @@ fun InventoryCleanupDialog(
                             )
                             Switch(
                                 checked = sameLocationOnly,
-                                onCheckedChange = { sameLocationOnly = it },
+                                onCheckedChange = {
+                                    isScanning = true
+                                    sameLocationOnly = it
+                                },
                                 enabled = !isApplying
                             )
                         }
@@ -219,7 +234,10 @@ fun InventoryCleanupDialog(
                             )
                             Switch(
                                 checked = separateDifferentExpiry,
-                                onCheckedChange = { separateDifferentExpiry = it },
+                                onCheckedChange = {
+                                    isScanning = true
+                                    separateDifferentExpiry = it
+                                },
                                 enabled = !isApplying
                             )
                         }
@@ -242,7 +260,31 @@ fun InventoryCleanupDialog(
                     }
                 }
 
-                if (!isScanning && scanResult.renameSuggestions.isEmpty() && scanResult.duplicateGroups.isEmpty()) {
+                scanError?.let { message ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(message, color = MaterialTheme.colorScheme.onErrorContainer)
+                            OutlinedButton(
+                                onClick = {
+                                    isScanning = true
+                                    scanGeneration++
+                                },
+                                enabled = !isScanning && !isApplying
+                            ) {
+                                Text("Erneut prüfen")
+                            }
+                        }
+                    }
+                }
+
+                if (!isScanning && scanError == null && scanResult.renameSuggestions.isEmpty() && scanResult.duplicateGroups.isEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
@@ -382,7 +424,7 @@ fun InventoryCleanupDialog(
                 }
                 Button(
                     onClick = {
-                        if (!isApplying && totalSelected > 0) {
+                        if (!isScanning && !isApplying && scanError == null && totalSelected > 0) {
                             isApplying = true
                             coroutineScope.launch {
                                 try {
@@ -393,15 +435,19 @@ fun InventoryCleanupDialog(
                                         persistLearnedCorrections = persistLearned
                                     )
                                     onCompleted(summary)
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: CleanupConflictException) {
+                                    scanError = "Der Vorrat oder die Produktauswahl hat sich verändert. Es wurde nichts zusammengeführt. Bitte erneut prüfen."
                                 } catch (_: Exception) {
-                                    onDismiss()
+                                    scanError = "Die Bereinigung konnte nicht abgeschlossen werden. Bitte erneut prüfen."
                                 } finally {
                                     isApplying = false
                                 }
                             }
                         }
                     },
-                    enabled = !isScanning && !isApplying && totalSelected > 0,
+                    enabled = !isScanning && !isApplying && scanError == null && totalSelected > 0,
                     modifier = Modifier.weight(1.4f),
                     shape = RoundedCornerShape(12.dp)
                 ) {

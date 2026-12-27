@@ -1,6 +1,7 @@
 package com.example.myapplication
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.example.myapplication.ui.help.AppHelpManager
 import org.junit.Assert.*
 import org.junit.Test
@@ -16,7 +17,7 @@ class SettingsAndHelpTest {
 
         val scanTopic = topics.find { it.id == "receipt_scan" }
         assertNotNull("Kassenbon-Scan Thema sollte existieren", scanTopic)
-        assertTrue("Sollte detaillierte Schritte enthalten", scanTopic!!.detailedSteps.isNotEmpty())
+        assertTrue("Sollte detaillierte Schritte enthalten", scanTopic!!.stepResIds.isNotEmpty())
         assertTrue("Sollte FAQs enthalten", scanTopic.faqs.isNotEmpty())
 
         val onboardingSteps = AppHelpManager.onboardingSteps
@@ -26,15 +27,21 @@ class SettingsAndHelpTest {
 
     @Test
     fun testHelpSearchFunctionality() {
-        val queryResultScan = AppHelpManager.searchHelp("Kassenbon")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val german = android.content.res.Configuration(context.resources.configuration).apply {
+            setLocale(java.util.Locale.GERMAN)
+        }
+        val localizedContext = context.createConfigurationContext(german)
+        val resolve: (Int) -> String = { localizedContext.getString(it) }
+        val queryResultScan = AppHelpManager.searchHelp("Kassenbon", resolveString = resolve)
         assertFalse(queryResultScan.isEmpty())
         assertTrue(queryResultScan.any { it.id == "receipt_scan" })
 
-        val queryResultMhd = AppHelpManager.searchHelp("MHD")
+        val queryResultMhd = AppHelpManager.searchHelp("MHD", resolveString = resolve)
         assertFalse(queryResultMhd.isEmpty())
-        assertTrue(queryResultMhd.any { it.id == "mhd_tracking" })
+        assertTrue(queryResultMhd.any { it.id == "mhd_freshness" })
 
-        val emptyResult = AppHelpManager.searchHelp("UnbekannterBegriff12345")
+        val emptyResult = AppHelpManager.searchHelp("UnbekannterBegriff12345", resolveString = resolve)
         assertTrue(emptyResult.isEmpty())
     }
 

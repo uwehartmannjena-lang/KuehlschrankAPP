@@ -19,6 +19,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +49,8 @@ fun ProductListScreen(
     val lazyPagingItems: LazyPagingItems<Product> = viewModel.productsFlow.collectAsLazyPagingItems()
     val searchQuery by viewModel.searchQuery.collectAsState()
 
+    val available by viewModel.availableCount.collectAsState(initial = -1)
+    val recent by viewModel.recentSearches.collectAsState()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -65,6 +69,12 @@ fun ProductListScreen(
                                 }
                             }
                         },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            imeAction = androidx.compose.ui.text.input.ImeAction.Search
+                        ),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                            onSearch = { viewModel.rememberSearch() }
+                        ),
                         singleLine = true,
                         shape = RoundedCornerShape(24.dp),
                         modifier = Modifier
@@ -88,13 +98,27 @@ fun ProductListScreen(
         },
         modifier = modifier
     ) { innerPadding ->
-        ProductPagedList(
-            lazyPagingItems = lazyPagingItems,
-            onProductClick = onProductClick,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        )
+        Column(Modifier.fillMaxSize().padding(innerPadding)) {
+            if (available >= 0) Text(
+                if (available == 0) "Der Katalog ist leer." else "$available Artikel im Katalog verfügbar",
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            if (searchQuery.isBlank() && recent.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    recent.forEach { term ->
+                        androidx.compose.material3.TextButton(onClick = {
+                            viewModel.onSearchQueryChanged(term)
+                            viewModel.rememberSearch()
+                        }) { Text(term) }
+                    }
+                }
+            }
+            if (available != 0) ProductPagedList(
+                lazyPagingItems = lazyPagingItems,
+                onProductClick = { viewModel.rememberSearch(); onProductClick(it) },
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+        }
     }
 }
 

@@ -1,10 +1,12 @@
 package com.example.myapplication.ui.help
 
-// FIX: Alle verbliebenen deutschen UI-Texte entfernt und in allen 9 Sprachen (de, en, es, pt, fr, it, nl, pl, tr) inklusive Live-Audit auf dem Smartphone umgesetzt.
 // FIX: Vollständige Mehrsprachigkeit (9 Sprachen) für alle Screens, Filter, Hinzufügen-Button, Einstellungen, Plan, Einkaufsliste, Statistik und Standard-Verpackungseinheiten umgesetzt.
-// FIX: Umfassendes Handbuch und Hilfesystem mit 12 detaillierten Themenbereichen, Kategoriefiltern und erweiterten FAQs implementiert.
+// Handbuch mit lokalisierten Themen, Kategoriefiltern und durchsuchbaren Schritten und FAQs.
 
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import com.example.myapplication.R
 import com.example.myapplication.ui.getLocalizedHelpCategory
 
@@ -108,7 +110,11 @@ fun HelpScreenContent(
     var expandedTopicId by remember { mutableStateOf<String?>(null) }
     var showEmailSetupGuide by remember { mutableStateOf(false) }
     var zoomedImageRes by remember { mutableStateOf<Int?>(null) }
-    val filteredTopics = AppHelpManager.searchHelp(searchQuery, selectedCategory)
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val filteredTopics = remember(searchQuery, selectedCategory, context, configuration) {
+        AppHelpManager.searchHelp(searchQuery, selectedCategory) { context.getString(it) }
+    }
 
     Scaffold(
         topBar = {
@@ -309,12 +315,13 @@ fun HelpScreenContent(
                                         modifier = Modifier.size(40.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = topic.icon,
-                                                contentDescription = null,
-                                                tint = topic.accentColor,
-                                                modifier = Modifier.size(22.dp)
-                                            )
+                                            if (topic.anchorIconRes != null) {
+                                                Icon(painter = painterResource(topic.anchorIconRes), contentDescription = null,
+                                                    tint = Color.Unspecified, modifier = Modifier.size(30.dp))
+                                            } else {
+                                                Icon(imageVector = topic.icon, contentDescription = null,
+                                                    tint = topic.accentColor, modifier = Modifier.size(22.dp))
+                                            }
                                         }
                                     }
 
@@ -338,7 +345,7 @@ fun HelpScreenContent(
 
                                     Icon(
                                         imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                        contentDescription = if (isExpanded) "Einklappen" else "Ausklappen",
+                                        contentDescription = stringResource(if (isExpanded) R.string.help_collapse else R.string.help_expand),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -361,7 +368,7 @@ fun HelpScreenContent(
 
                                         if (topic.guideImageRes != null) {
                                             Spacer(Modifier.height(12.dp))
-                                            // FIX: 6 bebilderte Handbuch-Grafiken mit Tipp-Zoom im In-App-Handbuch anzeigen
+                                            // Vorhandene Hilfe-Grafiken mit Tipp-Zoom anzeigen.
                                             GuideGraphicCard(
                                                 imageRes = topic.guideImageRes,
                                                 contentDescription = displayTitle,
@@ -436,7 +443,12 @@ fun HelpScreenContent(
                                             }
                                         }
 
-                                        if (topic.id == "email_receipt_setup") {
+                                        if (topic.id == "privacy_offline_security") {
+                                            Spacer(Modifier.height(12.dp))
+                                            HelpConnectionOverview()
+                                        }
+
+                                        if (topic.id == "email_receipt_setup" || topic.id == "pdf_folder_import") {
                                             Spacer(Modifier.height(12.dp))
                                             // FIX: Bebilderte E-Mail-Einrichtungshilfe direkt aus dem Handbuch-Kapitel öffnen
                                             Button(
@@ -460,7 +472,7 @@ fun HelpScreenContent(
                                         if (topic.faqs.isNotEmpty()) {
                                             Spacer(Modifier.height(12.dp))
                                             Text(
-                                                "Häufige Fragen (FAQ):",
+                                                stringResource(R.string.help_questions_heading),
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -476,13 +488,13 @@ fun HelpScreenContent(
                                                 ) {
                                                     Column(modifier = Modifier.padding(10.dp)) {
                                                         Text(
-                                                            "❓ ${faq.question}",
+                                                            faq.questionRes?.let { stringResource(it) } ?: faq.question,
                                                             fontWeight = FontWeight.Bold,
                                                             style = MaterialTheme.typography.bodySmall
                                                         )
                                                         Spacer(Modifier.height(2.dp))
                                                         Text(
-                                                            "💡 ${faq.answer}",
+                                                            faq.answerRes?.let { stringResource(it) } ?: faq.answer,
                                                             style = MaterialTheme.typography.bodySmall,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                                         )
@@ -514,5 +526,22 @@ fun HelpScreenContent(
             imageRes = resId,
             onDismiss = { zoomedImageRes = null }
         )
+    }
+}
+
+
+@Composable
+private fun HelpConnectionOverview() {
+    Text(stringResource(R.string.help_connection_overview), fontWeight = FontWeight.Bold,
+        style = MaterialTheme.typography.titleSmall)
+    AppHelpManager.connectionCapabilities.forEach { capability ->
+        HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(capability.labelRes), modifier = Modifier.weight(0.65f),
+                style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(AppHelpManager.connectionLabel(capability.connection)),
+                modifier = Modifier.weight(0.35f), fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        }
     }
 }

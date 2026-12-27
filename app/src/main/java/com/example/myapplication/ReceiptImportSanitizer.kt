@@ -552,6 +552,10 @@ object ReceiptImportSanitizer {
         val learned = getLearnedCorrection(fixedText)
         if (learned != null) return learned
 
+        // Vollständige Wörterbuchtreffer vor der Kürzelauflösung schützen.
+        HARD_TRANSLATIONS.entries.firstOrNull { it.key.equals(fixedText.trim(), true) }?.let {
+            return it.value
+        }
         var text = fixedText.replace('.', ' ').replace('_', ' ')
         text = applyAbbreviations(text, context)
 
@@ -646,7 +650,11 @@ object ReceiptImportSanitizer {
     }
 
     @Deprecated("Use cleanReceiptText instead", ReplaceWith("cleanReceiptText(rawName)"))
-    fun cleanSearchTerm(rawName: String): String = cleanReceiptText(rawName)
+    fun cleanSearchTerm(rawName: String): String {
+        val result = cleanReceiptText(rawName)
+        return if (Regex("""\bMS\b""").containsMatchIn(rawName))
+            result.replace(Regex("""\bmittelscharf\b"""), "MS") else result
+    }
 
     fun isFoodItem(name: String): Boolean {
         val lower = name.lowercase().trim()
@@ -908,7 +916,8 @@ object ReceiptImportSanitizer {
     suspend fun runEightStagePipeline(
         context: Context,
         rawProducts: List<Product>,
-        apiKey: String? = null
+        apiKey: String? = null,
+        onProgressUpdate: ((String) -> Unit)? = null
     ): List<Product> = withContext(Dispatchers.IO) {
         try {
             loadLearnedCorrections(context)
@@ -922,7 +931,7 @@ object ReceiptImportSanitizer {
                 )
             }
 
-            val basePrepared = prepareForImport(context, syllableMergedInputs).toMutableList()
+            val basePrepared = prepareForImport(context, syllableMergedInputs, onProgressUpdate).toMutableList()
             if (basePrepared.isEmpty()) return@withContext emptyList()
 
             val lockedStage3 = BooleanArray(basePrepared.size)
@@ -930,6 +939,7 @@ object ReceiptImportSanitizer {
             val unclearBatch = LinkedHashMap<Int, String>()
 
             basePrepared.forEachIndexed { idx, prod ->
+                onProgressUpdate?.invoke("Katalogabgleich: Artikel ${idx + 1} von ${basePrepared.size}")
                 val rawSource = prod.rawText?.takeIf { it.isNotBlank() } ?: prod.name
 
                 val stage3Hit = resolveStage1LearnedOrEan(rawSource, prod.name, prod.barcode)
@@ -1001,8 +1011,9 @@ object ReceiptImportSanitizer {
     suspend fun runFourStageCascade(
         context: Context,
         rawProducts: List<Product>,
-        apiKey: String? = null
-    ): List<Product> = runEightStagePipeline(context, rawProducts, apiKey)
+        apiKey: String? = null,
+        onProgressUpdate: ((String) -> Unit)? = null
+    ): List<Product> = runEightStagePipeline(context, rawProducts, apiKey, onProgressUpdate)
 
     // FIX: Replace runBlocking with suspend fun and withContext(Dispatchers.IO)
     suspend fun smartGuessFromDb(rawText: String, context: Context): MarketDictionaryEntry? {
@@ -1131,12 +1142,22 @@ object ReceiptImportSanitizer {
 
             product.copy(name = finalName, quantity = safeQty, unit = extractedUnit)
         }
-        .toList()
+        .groupBy { it.copy(id = "", name = it.name.lowercase(Locale.GERMAN), quantity = 0, updatedAt = 0L) }
+        .values.flatMap { lines ->
+            val quantity = lines.sumOf { it.quantity.toLong() }
+            if (lines.size == 1 || quantity > Int.MAX_VALUE) lines
+            else listOf(lines.first().copy(quantity = quantity.toInt(), price = lines.sumOf { it.price }))
+        }
 
     // FIX: Suspend version of prepareForImport using withContext(Dispatchers.IO)
-    suspend fun prepareForImport(context: Context, products: List<Product>): List<Product> = withContext(Dispatchers.IO) {
+    suspend fun prepareForImport(
+        context: Context,
+        products: List<Product>,
+        onProgressUpdate: ((String) -> Unit)? = null
+    ): List<Product> = withContext(Dispatchers.IO) {
         val filtered = mutableListOf<Product>()
-        for (product in products) {
+        for ((index, product) in products.withIndex()) {
+            onProgressUpdate?.invoke("Artikelnamen prüfen: ${index + 1} von ${products.size}")
             val cleanNameUpper = product.name.uppercase().trim()
             val isGarbage = cleanNameUpper.matches(Regex("""^DE\d+.*""", RegexOption.IGNORE_CASE)) ||
                 cleanNameUpper.matches(Regex("""^UST[-.\s]*ID.*""", RegexOption.IGNORE_CASE)) ||
@@ -1203,14 +1224,14 @@ object ReceiptImportSanitizer {
             ) || cleanedStage2.contains("(Theke)", ignoreCase = true)
 
             // Stufe 2: Marktspezifische FTS-Suche in market_products.db
-            val ftsStage2Match = if (stage1Match == null && !cleanedStage2.contains("(Theke)", ignoreCase = true)) {
+            val ftsStage2Match = if (stage1Match == null && !isAlreadyClean && !cleanedStage2.contains("(Theke)", ignoreCase = true)) {
                 searchMarketFtsStage2(context, cleanedStage2.ifBlank { trimmedName }, product.supermarket)
             } else null
 
-            val marketMatch = if (stage1Match == null && ftsStage2Match == null) {
+            val marketMatch = if (stage1Match == null && !isAlreadyClean && ftsStage2Match == null) {
                 MarketDictionaryHelper.findBestMatch(trimmedName, context)
             } else null
-            val dictionaryMatch = if (stage1Match == null && ftsStage2Match == null) {
+            val dictionaryMatch = if (stage1Match == null && !isAlreadyClean && ftsStage2Match == null) {
                 findBestMatch(trimmedName, minSimilarity = 0.80)
             } else null
 
@@ -1223,7 +1244,7 @@ object ReceiptImportSanitizer {
             )
 
             // Smart Guessing Fallback
-            val smartDbMatch = if (stage1Match == null && ftsStage2Match == null && !isMarketMatchConfident && dictionaryMatch == null) {
+            val smartDbMatch = if (stage1Match == null && !isAlreadyClean && ftsStage2Match == null && !isMarketMatchConfident && dictionaryMatch == null) {
                 smartGuessFromDb(trimmedName, context) ?: smartGuessFromDb(originalRaw, context)
             } else null
 

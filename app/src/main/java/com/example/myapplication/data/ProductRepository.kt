@@ -1,6 +1,7 @@
 package com.example.myapplication.data
 
 import com.example.myapplication.ReceiptImportSanitizer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -325,7 +326,9 @@ class ProductRepository(
         Json.encodeToString(
             FridgeItemsSyncPayload(
                 type = FRIDGE_ITEMS_SYNC_TYPE,
-                items = dao.getAllFridgeItemsSync()
+                items = dao.getFridgeItemsForQuickShare().map {
+                    if (it.isDeleted) it.toQuickShareDeletionMarker() else it
+                }
             )
         )
     }
@@ -355,24 +358,12 @@ class ProductRepository(
     private suspend fun applySyncedFridgeItems(jsonString: String): Int {
         return try {
             val remoteItems = Json.decodeFromString<FridgeItemsSyncPayload>(jsonString).items
-            var appliedCount = 0
-
-            for (remoteItem in remoteItems) {
-                if (remoteItem.id.isBlank()) continue
-
-                val localItem = dao.getItemById(remoteItem.id)
-                if (localItem == null) {
-                    dao.insertItem(remoteItem)
-                    appliedCount++
-                } else if (remoteItem.lastModified > localItem.lastModified) {
-                    dao.updateItem(remoteItem)
-                    appliedCount++
-                }
-            }
-            appliedCount
+            dao.applyQuickShareItems(remoteItems)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             android.util.Log.e("ProductRepository", "Fehler beim Quick-Share-Import von Kühlschrankartikeln", e)
-            0
+            throw e
         }
     }
 

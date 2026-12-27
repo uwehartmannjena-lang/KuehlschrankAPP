@@ -183,32 +183,159 @@ abstract class MarketProductDatabase : RoomDatabase() {
 
         val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                try {
-                    db.execSQL("ALTER TABLE `market_products` ADD COLUMN `market_id` TEXT")
-                } catch (e: Exception) {
-                    Log.e("MarketProductDb", "Migration 6_7 add column failed", e)
+                val hasMarketId = db.query("PRAGMA table_info(market_products)").use { cursor ->
+                    val name = cursor.getColumnIndexOrThrow("name")
+                    var found = false
+                    while (cursor.moveToNext()) if (cursor.getString(name) == "market_id") found = true
+                    found
                 }
+                if (!hasMarketId) db.execSQL("ALTER TABLE market_products ADD COLUMN market_id TEXT")
+                for (suffix in listOf("category", "market", "updated_at", "is_deleted")) {
+                    db.execSQL("DROP INDEX IF EXISTS idx_market_products_$suffix")
+                }
+            }
+        }
+
+        /**
+         * Passt ausschließlich eine frisch kopierte alte Katalogdatei an.
+         * Die im Repository mitgelieferte SQLite-Datei enthält 20.000
+         * Einträge in market_dictionary, aber noch nicht alle Room-Felder.
+         * Bereits installierte Datenbanken laufen weiterhin über die
+         * bestehenden Migrationen; es werden keine Benutzervorräte geändert.
+         */
+        private val legacyAssetCallback = object : RoomDatabase.PrepackagedDatabaseCallback() {
+            override fun onOpenPrepackagedDatabase(db: SupportSQLiteDatabase) {
+                val columns = mutableSetOf<String>()
+                db.query("PRAGMA table_info(`market_dictionary`)").use { cursor ->
+                    val nameIndex = cursor.getColumnIndexOrThrow("name")
+                    while (cursor.moveToNext()) columns.add(cursor.getString(nameIndex))
+                }
+
+                val legacyColumns = setOf(
+                    "id", "market", "receiptPattern", "cleanName", "category",
+                    "defaultStorage", "defaultShelfLifeDays"
+                )
+                // Neuere Assets mit vollständigem Schema unverändert lassen.
+                if (columns != legacyColumns) return
+
+                val productsTableExists = db.query(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'market_products'"
+                ).use { it.moveToFirst() }
+                if (productsTableExists) return
+
+                db.beginTransaction()
                 try {
-                    db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_products_category` ON `market_products` (`category`)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_products_market` ON `market_products` (`market`)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_products_updated_at` ON `market_products` (`updatedAt`)")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_products_is_deleted` ON `market_products` (`isDeleted`)")
-                } catch (e: Exception) {
-                    Log.e("MarketProductDb", "Migration 6_7 indices failed", e)
+                    db.execSQL("ALTER TABLE `market_dictionary` ADD COLUMN `market_id` TEXT")
+                    db.execSQL("ALTER TABLE `market_dictionary` ADD COLUMN `purchase_count` INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE `market_dictionary` ADD COLUMN `synonyms` TEXT")
+                    db.execSQL("UPDATE `market_dictionary` SET `market_id` = `market` WHERE `market` != ''")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market` ON `market_dictionary` (`market`)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_id` ON `market_dictionary` (`market_id`)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `idx_receipt_pattern` ON `market_dictionary` (`receiptPattern`)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `idx_clean_name` ON `market_dictionary` (`cleanName`)")
+
+                    // FTS ist ein abgeleiteter Suchindex. Die Originalartikel bleiben erhalten.
+                    db.execSQL("DROP TRIGGER IF EXISTS room_fts_content_sync_market_dictionary_fts_BEFORE_UPDATE")
+                    db.execSQL("DROP TRIGGER IF EXISTS room_fts_content_sync_market_dictionary_fts_BEFORE_DELETE")
+                    db.execSQL("DROP TRIGGER IF EXISTS room_fts_content_sync_market_dictionary_fts_AFTER_UPDATE")
+                    db.execSQL("DROP TRIGGER IF EXISTS room_fts_content_sync_market_dictionary_fts_AFTER_INSERT")
+                    db.execSQL("DROP TABLE IF EXISTS `market_dictionary_fts`")
+                    db.execSQL("""
+                        CREATE VIRTUAL TABLE IF NOT EXISTS `market_dictionary_fts` USING FTS4(
+                            `receiptPattern` TEXT NOT NULL, `cleanName` TEXT NOT NULL,
+                            `category` TEXT NOT NULL, `synonyms` TEXT, content=`market_dictionary`
+                        )
+                    """.trimIndent())
+                    db.execSQL("INSERT INTO market_dictionary_fts(market_dictionary_fts) VALUES('rebuild')")
+                    db.execSQL("""
+                        CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_market_dictionary_fts_BEFORE_UPDATE
+                        BEFORE UPDATE ON `market_dictionary` BEGIN
+                            DELETE FROM `market_dictionary_fts` WHERE `docid`=OLD.`rowid`;
+                        END
+                    """.trimIndent())
+                    db.execSQL("""
+                        CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_market_dictionary_fts_BEFORE_DELETE
+                        BEFORE DELETE ON `market_dictionary` BEGIN
+                            DELETE FROM `market_dictionary_fts` WHERE `docid`=OLD.`rowid`;
+                        END
+                    """.trimIndent())
+                    db.execSQL("""
+                        CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_market_dictionary_fts_AFTER_UPDATE
+                        AFTER UPDATE ON `market_dictionary` BEGIN
+                            INSERT INTO `market_dictionary_fts` (`docid`, `receiptPattern`, `cleanName`, `category`, `synonyms`)
+                            VALUES (NEW.`rowid`, NEW.`receiptPattern`, NEW.`cleanName`, NEW.`category`, NEW.`synonyms`);
+                        END
+                    """.trimIndent())
+                    db.execSQL("""
+                        CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_market_dictionary_fts_AFTER_INSERT
+                        AFTER INSERT ON `market_dictionary` BEGIN
+                            INSERT INTO `market_dictionary_fts` (`docid`, `receiptPattern`, `cleanName`, `category`, `synonyms`)
+                            VALUES (NEW.`rowid`, NEW.`receiptPattern`, NEW.`cleanName`, NEW.`category`, NEW.`synonyms`);
+                        END
+                    """.trimIndent())
+
+                    // Die paginierte Produktliste liest market_products. Die vorhandenen
+                    // Katalogartikel mit ihren Original-IDs auch dort verfügbar machen.
+                    db.execSQL("""
+                        CREATE TABLE IF NOT EXISTS `market_products` (
+                            `id` TEXT NOT NULL PRIMARY KEY,
+                            `cleanName` TEXT NOT NULL,
+                            `receiptPattern` TEXT NOT NULL,
+                            `category` TEXT NOT NULL,
+                            `defaultStorage` TEXT NOT NULL,
+                            `defaultShelfLifeDays` INTEGER NOT NULL,
+                            `market` TEXT NOT NULL,
+                            `market_id` TEXT,
+                            `purchase_count` INTEGER NOT NULL,
+                            `synonyms` TEXT,
+                            `nutriScore` TEXT,
+                            `caloriesKcal` REAL,
+                            `fat` REAL,
+                            `saturatedFat` REAL,
+                            `carbohydrates` REAL,
+                            `sugars` REAL,
+                            `proteins` REAL,
+                            `salt` REAL,
+                            `allergens` TEXT,
+                            `additives_tags` TEXT,
+                            `updatedAt` INTEGER NOT NULL,
+                            `isDeleted` INTEGER NOT NULL
+                        )
+                    """.trimIndent())
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_products_receipt_pattern` ON `market_products` (`receiptPattern`)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_products_clean_name` ON `market_products` (`cleanName`)")
+                    db.execSQL("""
+                        INSERT INTO `market_products` (
+                            `id`, `cleanName`, `receiptPattern`, `category`, `defaultStorage`,
+                            `defaultShelfLifeDays`, `market`, `market_id`, `purchase_count`,
+                            `synonyms`, `updatedAt`, `isDeleted`
+                        )
+                        SELECT `id`, `cleanName`, `receiptPattern`, `category`, `defaultStorage`,
+                               `defaultShelfLifeDays`, `market`, `market_id`, `purchase_count`,
+                               `synonyms`, 0, 0
+                        FROM `market_dictionary`
+                    """.trimIndent())
+
+                    // Den alten Asset-Hash nicht als gültigen Room-Hash ausgeben.
+                    // Room validiert das Schema und schreibt bei der Erstöffnung selbst.
+                    db.execSQL("DROP TABLE IF EXISTS `room_master_table`")
+                    db.setTransactionSuccessful()
+                } finally {
+                    db.endTransaction()
                 }
             }
         }
 
         fun getInstance(context: Context): MarketProductDatabase {
             return INSTANCE ?: synchronized(this) {
+                INSTANCE?.let { return@synchronized it }
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     MarketProductDatabase::class.java,
                     "market_products.db"
                 )
-                .createFromAsset("database/market_products.db")
+                .createFromAsset("database/market_products.db", legacyAssetCallback)
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
-                .fallbackToDestructiveMigration()
                 .build()
                 INSTANCE = instance
                 instance

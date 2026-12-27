@@ -672,4 +672,182 @@
     <string name="set_sub_cleanup_backup_title">Bereinigung, Backup &amp; Gelerntes</string>
     <string name="set_sub_language_sync_title">Sprache &amp; Geräte-Sync</string>
     <string name="set_sub_ble_scale_title">Bluetooth-Küchenwaage (BLE)</string>
+
+    <!-- Bebilderte Hilfe und Einführung -->
+    <string name="help_receipt_scan_faq_1_question" formatted="false">Wie werden neue Belege gefunden?</string>
+    <string name="help_receipt_scan_faq_1_answer" formatted="false">Wähle einen Ordner und ein Prüfintervall in den Einstellungen. Android kann Hintergrundprüfungen verzögern.</string>
+    <string name="help_receipt_scan_faq_2_question" formatted="false">Wie werden Pfand und Rabatte behandelt?</string>
+    <string name="help_receipt_scan_faq_2_answer" formatted="false">Prüfe den Summenabgleich in der Vorschau. Pfand, Leergut und Rabatte werden getrennt von Vorratsartikeln berücksichtigt.</string>
+    <string name="help_receipt_scan_faq_3_question" formatted="false">Was bedeutet gelerntes Wissen?</string>
+    <string name="help_receipt_scan_faq_3_answer" formatted="false">Bestätigte Namenskorrekturen werden lokal gespeichert und bei späteren Belegen wiederverwendet.</string>
+    <string name="help_barcode_scan_faq_1_question" formatted="false">Was mache ich bei einem unbekannten Barcode?</string>
+    <string name="help_barcode_scan_faq_1_answer" formatted="false">Trage den Namen ein und prüfe Menge und MHD. Speichere die bestätigte Zuordnung für künftige Scans.</string>
+    <string name="help_barcode_scan_faq_2_question" formatted="false">Werden Nährwerte übernommen?</string>
+    <string name="help_barcode_scan_faq_2_answer" formatted="false">Vorhandene Produktdaten können ergänzt werden. Prüfe die Angaben an der Verpackung.</string>
+    <string name="help_barcode_scan_faq_3_question" formatted="false">Funktioniert der Scan offline?</string>
+    <string name="help_barcode_scan_faq_3_answer" formatted="false">Bekannte Codes können aus dem lokalen Katalog ergänzt werden. Neue Online-Treffer und Bilder benötigen Internet.</string>
+    <string name="help_article7_correction_title" formatted="false">Artikel korrigieren &amp; Bon-Lernen</string>
+    <string name="help_article7_correction_summary" formatted="false">Korrigiere einzelne Treffer, etwa Artikel 7, und prüfe die Bonsumme vor dem Speichern.</string>
+    <string name="help_article7_correction_step_1" formatted="false">Tippe in der Vorschau auf den betroffenen Artikel, zum Beispiel Artikel 7. Prüfe den automatisch vergrößerten Bonausschnitt.</string>
+    <string name="help_article7_correction_step_2" formatted="false">Öffne die Bearbeitung. Korrigiere Namen, Menge und Preis anhand des Originals oder wähle einen passenden Katalogvorschlag.</string>
+    <string name="help_article7_correction_step_3" formatted="false">Prüfe den Summenabgleich einschließlich Pfand, Leergut und Rabatten. Übernimm nur die gewünschten Artikel.</string>
+    <string name="help_article7_correction_step_4" formatted="false">Bestätige die Korrekturen und speichere den Einkauf. Gelernte Zuordnungen lassen sich in den Einstellungen ansehen oder nach Bestätigung zurücksetzen.</string>
+    <string name="help_article7_correction_faq_1_question" formatted="false">Ist Artikel 7 eine besondere Funktion?</string>
+    <string name="help_article7_correction_faq_1_answer" formatted="false">Nein. Artikel 7 ist ein Beispiel für einen einzelnen Treffer. Derselbe Ablauf gilt für jeden Artikel in der Vorschau.</string>
+    <string name="help_article7_correction_faq_2_question" formatted="false">Wie setze ich falsches Lernen zurück?</string>
+    <string name="help_article7_correction_faq_2_answer" formatted="false">Öffne die Einstellungen und wähle das Zurücksetzen des gelernten Wissens. Prüfe die Bestätigung, denn dabei werden gelernte Zuordnungen gelöscht.</string>
+    <string name="help_mhd_freshness_step_1" formatted="false">Prüfe das MHD an der Verpackung. Eine automatische Haltbarkeitsschätzung ersetzt das tatsächliche Datum nicht.</string>
+    <string name="help_mhd_freshness_step_2" formatted="false">Nutze die Ampel und die Filter für fällige Artikel. Ein überschrittenes MHD allein sagt nichts über den Verderb aus.</string>
+    <string name="help_mhd_freshness_step_3" formatted="false">Markiere angebrochene Packungen als geöffnet und prüfe die passende Aufbewahrung.</string>
+    <string name="help_mhd_freshness_step_4" formatted="false">Passe Vorwarnzeit und Haltbarkeit nach Anbruch in den Einstellungen an. Benachrichtigungen benötigen die Android-Freigabe.</string>
+    <string name="help_mhd_freshness_faq_1_question" formatted="false">Ist ein Produkt nach dem MHD automatisch verdorben?</string>
+    <string name="help_mhd_freshness_faq_1_answer" formatted="false">Das MHD ist eine Orientierung. Beachte Verpackung, Lagerung und produktspezifische Hinweise.</string>
+    <string name="help_mhd_freshness_faq_2_question" formatted="false">Wie ändere ich die Frischezeit nach Anbruch?</string>
+    <string name="help_mhd_freshness_faq_2_answer" formatted="false">Öffne die Einstellungen für Vorrat und Haltbarkeit und passe die Haltbarkeit nach Anbruch an.</string>
+    <string name="help_inventory_management_faq_1_question" formatted="false">Was bedeutet Mindestbestand?</string>
+    <string name="help_inventory_management_faq_1_answer" formatted="false">Er legt fest, ab welcher Restmenge ein Nachkauf vorgeschlagen werden soll. Prüfe die Vorschläge vor dem Einkauf.</string>
+    <string name="help_inventory_management_faq_2_question" formatted="false">Wie bearbeite ich mehrere Artikel?</string>
+    <string name="help_inventory_management_faq_2_answer" formatted="false">Halte eine Artikelkarte gedrückt, um die Mehrfachauswahl zu öffnen.</string>
+    <string name="help_email_receipt_setup_title" formatted="false">E-Mail-Kassenbons einrichten</string>
+    <string name="help_email_receipt_setup_summary" formatted="false">Nutze die bebilderte Anbieterhilfe für IMAP-Zugriff und automatische Belegimporte.</string>
+    <string name="help_email_receipt_setup_step_1" formatted="false">Öffne in den Einstellungen den digitalen Bonimport und trage deine E-Mail-Adresse ein.</string>
+    <string name="help_email_receipt_setup_step_2" formatted="false">Prüfe Server und Zugangsdaten. Aktiviere IMAP und verwende ein App-Passwort, wenn dein Anbieter es verlangt.</string>
+    <string name="help_email_receipt_setup_step_3" formatted="false">Öffne die bebilderte Anleitung. Der Anbieter-Tab wird anhand deiner E-Mail-Domain vorgeschlagen.</string>
+    <string name="help_email_receipt_setup_step_4" formatted="false">Starte einen Abruf und prüfe die erkannten Bons in der Vorschau. E-Mail-Abrufe benötigen Internet.</string>
+    <string name="help_email_receipt_setup_faq_1_question" formatted="false">Warum reicht mein normales Passwort nicht?</string>
+    <string name="help_email_receipt_setup_faq_1_answer" formatted="false">Manche Anbieter verlangen ein separates App-Passwort oder ein Passwort für E-Mail-Programme. Die Anbieterhilfe zeigt die passenden Schritte.</string>
+    <string name="help_email_receipt_setup_faq_2_question" formatted="false">Was gilt für Outlook, Hotmail und Live?</string>
+    <string name="help_email_receipt_setup_faq_2_answer" formatted="false">Persönliche Microsoft-Konten verlangen moderne Anmeldung mit OAuth2. Beachte die aktuelle Anbieterhilfe oder nutze eine eingerichtete Weiterleitung.</string>
+    <string name="help_email_receipt_setup_faq_3_question" formatted="false">Warum eine Weiterleitung einrichten?</string>
+    <string name="help_email_receipt_setup_faq_3_answer" formatted="false">Sie kann Bons in einem unterstützten Postfach sammeln. Prüfe Änderungen an POP3- und IMAP-Funktionen direkt bei deinem Anbieter.</string>
+    <string name="help_offers_radar_title" formatted="false">Angebotsradar &amp; Prospekte</string>
+    <string name="help_offers_radar_summary" formatted="false">Vergleiche Favoriten mit verfügbaren Händlerangeboten und öffne den passenden Prospekt.</string>
+    <string name="help_offers_radar_step_1" formatted="false">Füge Artikel über das Herz der Watchlist hinzu und hinterlege den gewünschten Händler.</string>
+    <string name="help_offers_radar_step_2" formatted="false">Prüfe Region und Händlereinstellungen im Angebotsradar.</string>
+    <string name="help_offers_radar_step_3" formatted="false">Öffne eine Angebotskarte, um den Händlerprospekt oder die Angebotsseite zu sehen.</string>
+    <string name="help_offers_radar_step_4" formatted="false">Übernimm passende Angebote auf die Einkaufsliste und prüfe Gültigkeit und Preis beim Händler.</string>
+    <string name="help_offers_radar_faq_1_question" formatted="false">Wie ändere ich meine Region?</string>
+    <string name="help_offers_radar_faq_1_answer" formatted="false">Öffne die Standortauswahl im Angebotsradar und ändere Postleitzahl oder Stadt.</string>
+    <string name="help_offers_radar_faq_2_question" formatted="false">Muss ein Favorit bereits im Vorrat sein?</string>
+    <string name="help_offers_radar_faq_2_answer" formatted="false">Die Watchlist kann auch Artikel enthalten, die du gerade nicht vorrätig hast. Angebote benötigen eine erreichbare Datenquelle und Internet.</string>
+    <string name="help_shopping_list_title" formatted="false">Einkaufsliste &amp; Budget</string>
+    <string name="help_shopping_list_summary" formatted="false">Sammle Nachkäufe, Mengen und Preisnotizen vor dem nächsten Einkauf.</string>
+    <string name="help_shopping_list_step_1" formatted="false">Öffne den Bereich Einkauf und füge benötigte Artikel hinzu.</string>
+    <string name="help_shopping_list_step_2" formatted="false">Prüfe Mengen, Händler und geschätzte Preise.</string>
+    <string name="help_shopping_list_step_3" formatted="false">Nutze Mindestbestand und Vorrat als Grundlage für Nachkaufvorschläge.</string>
+    <string name="help_shopping_list_step_4" formatted="false">Hake gekaufte Artikel ab und prüfe den Budgetstand.</string>
+    <string name="help_shopping_list_faq_1_question" formatted="false">Sind die Preise verbindlich?</string>
+    <string name="help_shopping_list_faq_1_answer" formatted="false">Preisnotizen und Prognosen dienen zur Planung. Maßgeblich ist der tatsächliche Händlerpreis.</string>
+    <string name="help_shopping_list_faq_2_question" formatted="false">Werden Vorschläge automatisch gekauft?</string>
+    <string name="help_shopping_list_faq_2_answer" formatted="false">Du entscheidest selbst, welche Vorschläge auf die Einkaufsliste kommen und gekauft werden.</string>
+    <string name="help_meal_planner_title" formatted="false">MHD-Retter &amp; Rezepte</string>
+    <string name="help_meal_planner_summary" formatted="false">Plane Mahlzeiten mit vorhandenen Zutaten und nutze Chefkoch für weitere Rezeptideen.</string>
+    <string name="help_meal_planner_step_1" formatted="false">Öffne den Plan und prüfe beim MHD-Retter die zuerst zu verwendenden Zutaten.</string>
+    <string name="help_meal_planner_step_2" formatted="false">Wähle passende Vorräte oder Zutaten für eine Rezeptsuche aus.</string>
+    <string name="help_meal_planner_step_3" formatted="false">Öffne Chefkoch über die angebotene Rezeptsuche. Die Website und neue Rezeptvorschläge benötigen Internet.</string>
+    <string name="help_meal_planner_step_4" formatted="false">Übernimm passende Gerichte in deinen Plan und prüfe Portionen, Notizen und fehlende Zutaten.</string>
+    <string name="help_meal_planner_faq_1_question" formatted="false">Was priorisiert der MHD-Retter?</string>
+    <string name="help_meal_planner_faq_1_answer" formatted="false">Er hilft, Vorräte mit nahendem Datum auszuwählen. Prüfe geschätzte Daten und den Zustand der Lebensmittel selbst.</string>
+    <string name="help_meal_planner_faq_2_question" formatted="false">Was funktioniert ohne Internet?</string>
+    <string name="help_meal_planner_faq_2_answer" formatted="false">Vorhandene Pläne und Notizen bleiben lokal verfügbar. Für neue Online-Rezepte wird eine Verbindung benötigt.</string>
+    <string name="help_statistics_sustainability_title" formatted="false">Statistik &amp; Nachhaltigkeit</string>
+    <string name="help_statistics_sustainability_summary" formatted="false">Vergleiche verbrauchte und entsorgte Artikel sowie erfasste Ausgaben.</string>
+    <string name="help_statistics_sustainability_step_1" formatted="false">Öffne den Statistik-Bereich in der unteren Navigation.</string>
+    <string name="help_statistics_sustainability_step_2" formatted="false">Wähle den gewünschten Zeitraum.</string>
+    <string name="help_statistics_sustainability_step_3" formatted="false">Prüfe Verbraucht-, Müll- und Kosten-Auswertungen anhand deiner erfassten Daten.</string>
+    <string name="help_statistics_sustainability_step_4" formatted="false">Nutze den Bericht zum Teilen, wenn du die Auswertung weitergeben möchtest.</string>
+    <string name="help_statistics_sustainability_faq_1_question" formatted="false">Wie buche ich verbrauchte und entsorgte Artikel?</string>
+    <string name="help_statistics_sustainability_faq_1_answer" formatted="false">Nutze die entsprechenden Kartenaktionen oder die eingerichteten Wischgesten.</string>
+    <string name="help_statistics_sustainability_faq_2_question" formatted="false">Warum können Auswertungen ungenau sein?</string>
+    <string name="help_statistics_sustainability_faq_2_answer" formatted="false">Mengen, Preise und Buchungen müssen stimmen. Korrigiere falsche Werte im jeweiligen Artikel.</string>
+    <string name="help_bluetooth_scale_title" formatted="false">Bluetooth-Küchenwaagen</string>
+    <string name="help_bluetooth_scale_summary" formatted="false">Übernimm Gewichte von unterstützten Bluetooth-Geräten.</string>
+    <string name="help_bluetooth_scale_step_1" formatted="false">Schalte die kompatible Waage ein und aktiviere Bluetooth am Smartphone.</string>
+    <string name="help_bluetooth_scale_step_2" formatted="false">Öffne die Waagenfunktion im Artikel-Editor oder Plus-Menü.</string>
+    <string name="help_bluetooth_scale_step_3" formatted="false">Erteile die angefragten Android-Berechtigungen und verbinde die Waage.</string>
+    <string name="help_bluetooth_scale_step_4" formatted="false">Prüfe Einheit und Messwert, bevor du den Artikel speicherst.</string>
+    <string name="help_bluetooth_scale_faq_1_question" formatted="false">Welche Waagen funktionieren?</string>
+    <string name="help_bluetooth_scale_faq_1_answer" formatted="false">Die Waage muss ein von der App unterstütztes Bluetooth-Profil verwenden. Prüfe das Ergebnis vor dem Speichern.</string>
+    <string name="help_bluetooth_scale_faq_2_question" formatted="false">Warum werden Geräte-Berechtigungen verlangt?</string>
+    <string name="help_bluetooth_scale_faq_2_answer" formatted="false">Android verlangt je nach Version Rechte für Geräte in der Nähe oder den Bluetooth-Scan.</string>
+    <string name="help_units_management_title" formatted="false">Verpackungseinheiten verwalten</string>
+    <string name="help_units_management_summary" formatted="false">Ergänze vorgeschlagene Einheiten für deine Artikel.</string>
+    <string name="help_units_management_step_1" formatted="false">Öffne die Einstellungen und den Bereich Verpackungseinheiten.</string>
+    <string name="help_units_management_step_2" formatted="false">Prüfe die vorhandenen Einheiten und trage eine neue Bezeichnung ein.</string>
+    <string name="help_units_management_step_3" formatted="false">Bestätige die neue Einheit und wähle sie im Artikel-Editor aus.</string>
+    <string name="help_units_management_step_4" formatted="false">Entferne nicht mehr benötigte eigene Vorschläge über das Löschen-Symbol.</string>
+    <string name="help_units_management_faq_1_question" formatted="false">Wie lösche ich eine eigene Einheit?</string>
+    <string name="help_units_management_faq_1_answer" formatted="false">Nutze das Löschen-Symbol am Einheiten-Chip in den Einstellungen.</string>
+    <string name="help_units_management_faq_2_question" formatted="false">Was passiert mit bestehenden Artikeln?</string>
+    <string name="help_units_management_faq_2_answer" formatted="false">Eine gelöschte Einheit verschwindet aus den Vorschlägen. Bestehende Artikel behalten ihren gespeicherten Wert.</string>
+    <string name="help_privacy_offline_security_title" formatted="false">Offline, Datenschutz &amp; Sicherungen</string>
+    <string name="help_privacy_offline_security_summary" formatted="false">Unterscheide lokale Room-Daten, Internetfunktionen und Geräteverbindungen.</string>
+    <string name="help_privacy_offline_security_step_1" formatted="false">Vorräte, Bearbeitungen und gelernte Zuordnungen werden lokal in Room gespeichert. Nutze die Übersicht unten für die Verbindungsanforderungen.</string>
+    <string name="help_privacy_offline_security_step_2" formatted="false">Prüfe den Offline-KI-Schalter in den Einstellungen. Andere Online-Funktionen wie IMAP, Bilder und Rezepte benötigen weiterhin eine Verbindung.</string>
+    <string name="help_privacy_offline_security_step_3" formatted="false">Exportiere ein JSON-Backup und bewahre es an einem selbst gewählten sicheren Ort auf.</string>
+    <string name="help_privacy_offline_security_step_4" formatted="false">Öffne zum Wiederherstellen den Backup-Import, wähle die Sicherung und prüfe anschließend die Daten.</string>
+    <string name="help_privacy_offline_security_faq_1_question" formatted="false">Wann werden externe Dienste verwendet?</string>
+    <string name="help_privacy_offline_security_faq_1_answer" formatted="false">Zum Beispiel bei Produktabfragen, Bildern, E-Mail-Abrufen, Angeboten und Online-Rezepten. Prüfe die aktivierten Funktionen und Freigaben.</string>
+    <string name="help_privacy_offline_security_faq_2_question" formatted="false">Wie ziehe ich auf ein neues Gerät um?</string>
+    <string name="help_privacy_offline_security_faq_2_answer" formatted="false">Exportiere eine Sicherung und importiere sie auf dem neuen Gerät. Prüfe danach Vorräte und Einstellungen.</string>
+    <string name="help_gestures_and_design_title" formatted="false">Wischgesten &amp; Darstellung</string>
+    <string name="help_gestures_and_design_summary" formatted="false">Passe Karten, Favoriten-Symbole und Bedienung an.</string>
+    <string name="help_gestures_and_design_step_1" formatted="false">Prüfe in den Einstellungen die Zuordnung der Wischgesten.</string>
+    <string name="help_gestures_and_design_step_2" formatted="false">Nutze an Artikelkarten die eingerichteten Aktionen für Verbraucht, Müll, Favorit und Geöffnet.</string>
+    <string name="help_gestures_and_design_step_3" formatted="false">Passe Kartenabstände und Rundungen mit den angebotenen Reglern und Plus-/Minus-Tasten an.</string>
+    <string name="help_gestures_and_design_step_4" formatted="false">Wähle ein Favoriten-Symbol und prüfe die Änderung an deinen Produktkarten.</string>
+    <string name="help_gestures_and_design_faq_1_question" formatted="false">Was bewirkt der Kompaktmodus?</string>
+    <string name="help_gestures_and_design_faq_1_answer" formatted="false">Er reduziert die Kartenabstände, damit mehr Artikel gleichzeitig sichtbar sind.</string>
+    <string name="help_gestures_and_design_faq_2_question" formatted="false">Wie stelle ich Werte genau ein?</string>
+    <string name="help_gestures_and_design_faq_2_answer" formatted="false">Nutze zusätzlich zum Schieben die Plus- und Minus-Tasten an den jeweiligen Reglern.</string>
+    <string name="help_pdf_folder_import_title" formatted="false">PDF teilen &amp; Ordner überwachen</string>
+    <string name="help_pdf_folder_import_summary" formatted="false">Importiere vorhandene eBons und richte die automatische Suche in einem freigegebenen Ordner ein.</string>
+    <string name="help_pdf_folder_import_step_1" formatted="false">Öffne einen digitalen Bon in deiner Datei- oder Händler-App und wähle Teilen mit FoodRadar.</string>
+    <string name="help_pdf_folder_import_step_2" formatted="false">Alternativ öffnest du über das Plus-Menü den Dateiimport und wählst PDF oder Bild aus.</string>
+    <string name="help_pdf_folder_import_step_3" formatted="false">Für automatische Prüfungen wählst du in den Einstellungen einen Ordner und das gewünschte Intervall. Bestätige den Android-Dateizugriff.</string>
+    <string name="help_pdf_folder_import_step_4" formatted="false">Prüfe Markt, Kaufdatum, Seiten und Summen in der Vorschau. Speichere nur bestätigte Artikel.</string>
+    <string name="help_pdf_folder_import_faq_1_question" formatted="false">Warum erscheint ein Beleg nicht sofort?</string>
+    <string name="help_pdf_folder_import_faq_1_answer" formatted="false">Android kann Hintergrundarbeit verzögern. Prüfe Ordnerfreigabe und Intervall oder starte den Dateiimport manuell.</string>
+    <string name="help_pdf_folder_import_faq_2_question" formatted="false">Brauche ich für eine PDF Internet?</string>
+    <string name="help_pdf_folder_import_faq_2_answer" formatted="false">Eine lokal gespeicherte Datei kann lokal gelesen werden. Online-Speicher, fehlende Erkennungsmodelle und ergänzende Produktdaten können eine Verbindung benötigen.</string>
+    <string name="help_wifi_family_sync_title" formatted="false">WLAN, Web-Companion &amp; Haushalt</string>
+    <string name="help_wifi_family_sync_summary" formatted="false">Greife im lokalen Netzwerk per Browser zu oder verbinde freigegebene Haushaltsgeräte.</string>
+    <string name="help_wifi_family_sync_step_1" formatted="false">Öffne den Web-Companion in den Einstellungen und starte den lokalen Server.</string>
+    <string name="help_wifi_family_sync_step_2" formatted="false">Verbinde Smartphone und Browsergerät mit demselben lokalen Netzwerk. Öffne die angezeigte Adresse und gib die aktuelle PIN ein.</string>
+    <string name="help_wifi_family_sync_step_3" formatted="false">Für Haushalts-Sync wählst du die verfügbare Familien- oder Quick-Share-Funktion und bestätigst die Geräteverbindung.</string>
+    <string name="help_wifi_family_sync_step_4" formatted="false">Prüfe die übertragenen Daten und beende den lokalen Server, wenn du den Browserzugriff nicht mehr benötigst.</string>
+    <string name="help_wifi_family_sync_faq_1_question" formatted="false">Braucht der Web-Companion Internet?</string>
+    <string name="help_wifi_family_sync_faq_1_answer" formatted="false">Für den lokalen Zugriff reicht das gemeinsame Netzwerk. Gastnetze oder Geräte-Isolation können Verbindungen blockieren.</string>
+    <string name="help_wifi_family_sync_faq_2_question" formatted="false">Welche Rechte braucht die Geräteverbindung?</string>
+    <string name="help_wifi_family_sync_faq_2_answer" formatted="false">Je nach Android-Version können Bluetooth, Geräte in der Nähe und WLAN-Freigaben erforderlich sein. Bestätige nur gewünschte Verbindungen.</string>
+    <string name="help_expand" formatted="false">Ausklappen</string>
+    <string name="help_collapse" formatted="false">Einklappen</string>
+    <string name="help_questions_heading" formatted="false">Häufige Fragen</string>
+    <string name="onboarding_btn_finish" formatted="false">Tour abschließen</string>
+    <string name="onboarding_title_fridge" formatted="false">Vorrat &amp; MHD im Blick</string>
+    <string name="onboarding_title_gestures" formatted="false">Schnelle Kartenaktionen</string>
+    <string name="onboarding_desc_welcome" formatted="false">Vorräte, Kassenbons und Einkaufsplanung an einem Ort. Die Tour zeigt dir die wichtigsten Einstiegspunkte.</string>
+    <string name="onboarding_desc_scan" formatted="false">Über den Plus-Button öffnest du Kamera-, Barcode- oder Dateiimport. Prüfe die Vorschau vor dem Speichern.</string>
+    <string name="onboarding_desc_offers" formatted="false">Öffne die Watchlist über das Herz. Verfügbare Angebote und Prospekte benötigen Internet.</string>
+    <string name="onboarding_desc_fridge" formatted="false">Wähle den Lagerort und nutze die MHD-Filter. Prüfe geschätzte Daten an der Verpackung.</string>
+    <string name="onboarding_desc_gestures" formatted="false">Halte eine Artikelkarte für die Mehrfachauswahl gedrückt. Die Wischaktionen kannst du in den Einstellungen prüfen.</string>
+    <string name="help_connection_overview" formatted="false">Was braucht welche Verbindung?</string>
+    <string name="help_connection_offline" formatted="false">Offline</string>
+    <string name="help_connection_online" formatted="false">Internet</string>
+    <string name="help_connection_local" formatted="false">Lokale Verbindung</string>
+    <string name="help_offline_inventory" formatted="false">Vorräte und Bearbeitung in Room</string>
+    <string name="help_offline_catalog" formatted="false">Gespeicherter Produktkatalog und gelernte Zuordnungen</string>
+    <string name="help_offline_ocr" formatted="false">Lokale Texterkennung mit bereits vorhandenen Modellen</string>
+    <string name="help_offline_plan" formatted="false">Vorhandene Pläne und lokale JSON-Sicherungen</string>
+    <string name="help_online_mail" formatted="false">IMAP-Abruf und Cloud-Dateien</string>
+    <string name="help_online_products" formatted="false">Neue OpenFoodFacts-Treffer, Bilder und Modell-Downloads</string>
+    <string name="help_online_recipes" formatted="false">Chefkoch und neue Online-Rezeptideen</string>
+    <string name="help_online_offers" formatted="false">Angebotsradar und Händlerprospekte</string>
+    <string name="help_local_sync" formatted="false">Web-Companion im WLAN und bestätigte Geräteverbindungen</string>
+    <string name="help_quick_import_tab" formatted="false">PDF &amp; E-Mail</string>
+    <string name="help_quick_pdf_step_1" formatted="false">PDF oder Bonbild in der ursprünglichen App öffnen und über Teilen an FoodRadar übergeben.</string>
+    <string name="help_quick_pdf_step_2" formatted="false">Alternativ im Plus-Menü eine Datei auswählen. Seiten, Datum und Summen vor dem Speichern prüfen.</string>
+    <string name="help_quick_email_hint" formatted="false">Für den automatischen Abruf richte ein unterstütztes Postfach ein. Der E-Mail-Abruf benötigt Internet.</string>
+    <string name="help_quick_email_button" formatted="false">E-Mail-Einrichtung öffnen</string>
+    <string name="help_quick_pdf_button" formatted="false">PDF-Importhinweise anzeigen</string>
 </resources>

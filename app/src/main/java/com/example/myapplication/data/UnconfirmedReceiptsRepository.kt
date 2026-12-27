@@ -46,7 +46,7 @@ object UnconfirmedReceiptsRepository {
         }
     }
 
-    private fun persist() {
+    @Synchronized private fun persist() {
         try {
             persistenceFile?.let { file ->
                 val json = gson.toJson(_unconfirmedItems.value)
@@ -70,8 +70,12 @@ object UnconfirmedReceiptsRepository {
 
     fun addItems(items: List<UnconfirmedReceiptItem>) {
         _unconfirmedItems.update { current ->
-            val existing = current.map { it.rawText.lowercase().trim() }.toSet()
-            val newItems = items.filterNot { it.rawText.lowercase().trim() in existing }
+            fun key(item: UnconfirmedReceiptItem) = if (item.id.startsWith("imap:")) item.id
+                else "text:" + item.rawText.lowercase().trim()
+            val existing = current.map(::key).toMutableSet()
+            val newItems = items.filter { item ->
+                if (item.id.startsWith("imap:")) existing.add(key(item)) else key(item) !in existing
+            }
             current + newItems
         }
         persist()
