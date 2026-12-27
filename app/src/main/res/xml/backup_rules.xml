@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- FIX: Sensible IMAP-Zugangsdaten und Billing-Cache aus Cloud-Backup ausgeschlossen. -->
+<!-- FIX: IMAP-Einstellungen, Kopplungen und Kaufstatus von Sicherung und Übertragung ausschließen. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="quick_share_trust.xml"/>
+    <exclude domain="sharedpref" path="email_fetch_prefs.xml"/>
     <exclude domain="sharedpref" path="settings.xml"/>
     <exclude domain="sharedpref" path="foodradar_billing_prefs.xml"/>
     <exclude domain="file" path="datastore/settings_datastore.preferences_pb"/>

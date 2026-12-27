@@ -36,6 +36,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -839,35 +840,33 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         return cost[rhsLength]
     }
 
+    private var catalogJob: kotlinx.coroutines.Job? = null
+
     fun searchCatalog(query: String) {
+        catalogJob?.cancel()
         val q = ReceiptImportSanitizer.intelligentSanitize(query)
         if (q.isBlank() || q.length < 2) {
             _searchResults.value = emptyList()
             return
         }
-        viewModelScope.launch(Dispatchers.IO) {
+        catalogJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 val dbDao = MarketProductDatabase.getInstance(getApplication()).marketProductDao()
                 // 1. Vorab-Filterung via SQLite mit den ersten 2-3 Buchstaben (LIKE 'AB%')
                 val prefix = q.take(3).lowercase()
-                val candidateList = dbDao.getMarketProductsByPrefix(prefix)
-                val searchCandidates = if (candidateList.isNotEmpty()) candidateList else dbDao.searchMarketProductsLike(q)
-
-                // 2. Levenshtein-Fuzzy-Suche nur auf der vorgefilterten kleinen Ergebnisliste anwenden (max ~500 Artikel)
-                val sortedResults = searchCandidates.map { entry ->
-                    val distPattern = calculateLevenshteinDistance(q, entry.receiptPattern)
-                    val distName = calculateLevenshteinDistance(q, entry.cleanName)
-                    val minDist = minOf(distPattern, distName)
-                    entry to minDist
-                }
-                .sortedBy { it.second }
-                .map { it.first }
-                .take(100)
-
-                _searchResults.value = sortedResults
+                // FIX: Späte Präfixtreffer nehmen am gleichen Ranking teil wie Seite eins.
+                fun distance(entry: MarketProductEntry) = minOf(
+                    calculateLevenshteinDistance(q, entry.receiptPattern),
+                    calculateLevenshteinDistance(q, entry.cleanName)
+                )
+                val best = dbDao.getMarketProductsByPrefix(prefix).bestMatches(100, ::distance)
+                val ranked = best.ifEmpty { dbDao.searchMarketProductsLike(q).sortedBy(::distance) }
+                if (isActive) _searchResults.value = ranked
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 e.printStackTrace()
-                _searchResults.value = emptyList()
+                if (isActive) _searchResults.value = emptyList()
             }
         }
     }

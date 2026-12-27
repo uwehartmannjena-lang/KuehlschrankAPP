@@ -79,7 +79,6 @@ class AppState private constructor(private val appContext: Context) {
                 .map { pagingData ->
                     pagingData.map { it.toProduct() }
                 }
-                .cachedIn(appScope)
         } catch (e: Exception) {
             Log.e(TAG, "Fehler bei Room-Paging für '$query'", e)
             emptyFlow()

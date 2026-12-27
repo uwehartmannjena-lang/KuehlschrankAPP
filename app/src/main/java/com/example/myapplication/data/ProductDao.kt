@@ -72,7 +72,7 @@ interface ProductDao {
                WHEN receiptPattern LIKE :query || '%' THEN 2 
                ELSE 3 
            END, 
-           purchase_count DESC
+           purchase_count DESC, id
     """)
     fun searchProducts(query: String): PagingSource<Int, ProductEntity>
 

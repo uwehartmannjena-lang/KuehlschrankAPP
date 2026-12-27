@@ -8,7 +8,7 @@
 
     <!-- FIX: App für Google Play Release vorbereitet und In-App-Billing (Abo-Modell/Paywall) integriert. -->
     <!-- FIX: AppFunctions für Android Auto Sprachsteuerung freigegeben -->
-    <!-- FIX: WAKE_LOCK, FOREGROUND_SERVICE, FOREGROUND_SERVICE_DATA_SYNC und foregroundServiceType="dataSync" für QuickShareSyncService, WebServerService und WorkManager-ForegroundService ergänzt. -->
+    <!-- FIX: WAKE_LOCK, FOREGROUND_SERVICE, FOREGROUND_SERVICE_DATA_SYNC und foregroundServiceType="dataSync" für QuickShareSyncService und WebServerService ergänzt. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -540,11 +540,7 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <service
-            android:name="androidx.work.impl.foreground.SystemForegroundService"
-            android:foregroundServiceType="dataSync"
-            tools:node="merge" />
-
+        <!-- FIX: WorkManager nutzt für den Mailabruf keinen eigenen dataSync-Typ. -->
         <!-- FIX: AppFunctions für Sprachsteuerung freigegeben (CarAppService-Filter entfernt) -->
         <service
             android:name=".FridgeAppFunctionServiceImpl"

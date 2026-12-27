@@ -25,8 +25,7 @@ data class MarketDictionaryEntry(
 
 object MarketDictionaryHelper {
     var currentMarket: String = "general"
-    private var marketDictionary: Map<String, MarketDictionaryEntry> = emptyMap()
-    private var generalDictionary: Map<String, MarketDictionaryEntry> = emptyMap()
+    @Volatile private var dictionaryContext: Context? = null
     private val learnedImages: MutableMap<String, String> = HashMap()
 
     fun addLearnedCorrectionWithImage(rawText: String, cleanName: String, imageUrl: String?) {
@@ -72,59 +71,48 @@ object MarketDictionaryHelper {
         }
     }
 
+    // FIX: Nur die Quelle behalten. Das Wörterbuch wird nie als vollständige Map geladen.
     fun loadDictionaries(context: Context) {
+        dictionaryContext = context.applicationContext
         try {
             runBlocking(Dispatchers.IO) {
-                val dbDao = MarketProductDatabase.getInstance(context).marketProductDao()
-                val count = dbDao.getMarketProductCount()
-                if (count > 0) {
-                    val marketEntries = if (currentMarket != "general") {
-                        dbDao.getProductsByMarket(currentMarket)
-                    } else emptyList()
+                MarketDictionaryImporter.seedDatabaseFromAssets(context)
+            }
+        } catch (error: Exception) {
+            AppLogger.log("Kataloginitialisierung fehlgeschlagen (${error.javaClass.simpleName})")
+        }
+    }
 
-                    val genEntries = dbDao.getGeneralProducts()
+    private fun MarketProductEntry.asEntry() = MarketDictionaryEntry(
+        receiptPattern, cleanName, category, defaultStorage, defaultShelfLifeDays
+    )
 
-                    marketDictionary = marketEntries.associate { entry ->
-                        entry.receiptPattern.lowercase() to MarketDictionaryEntry(
-                            receipt_pattern = entry.receiptPattern,
-                            clean_name = entry.cleanName,
-                            category = entry.category,
-                            default_storage = entry.defaultStorage,
-                            default_shelf_life_days = entry.defaultShelfLifeDays
-                        )
-                    }
-
-                    generalDictionary = genEntries.associate { entry ->
-                        entry.receiptPattern.lowercase() to MarketDictionaryEntry(
-                            receipt_pattern = entry.receiptPattern,
-                            clean_name = entry.cleanName,
-                            category = entry.category,
-                            default_storage = entry.defaultStorage,
-                            default_shelf_life_days = entry.defaultShelfLifeDays
-                        )
-                    }
+    private fun visitMarket(context: Context, market: String, pattern: String? = null, visit: (MarketProductEntry) -> Boolean) {
+        try {
+            runBlocking(Dispatchers.IO) {
+                val dao = MarketProductDatabase.getInstance(context).marketProductDao()
+                if (dao.getMarketProductCount() == 0) {
+                    AppDatabase.getDatabase(context).fridgeItemDao()
+                        .getAllMarketProductsForMarket(market).visitDictionary(visit)
                     return@runBlocking
                 }
-
-                MarketDictionaryImporter.seedDatabaseFromAssets(context)
-                val dao = AppDatabase.getDatabase(context).fridgeItemDao()
-                val entries = dao.getAllMarketProductsForMarket(currentMarket)
-                if (entries.isNotEmpty()) {
-                    val converted = entries.associate { entry ->
-                        entry.receiptPattern.lowercase() to MarketDictionaryEntry(
-                            receipt_pattern = entry.receiptPattern,
-                            clean_name = entry.cleanName,
-                            category = entry.category,
-                            default_storage = entry.defaultStorage,
-                            default_shelf_life_days = entry.defaultShelfLifeDays
-                        )
+                if (pattern != null) {
+                    val exact = dao.findExactMatchByMarket(pattern, market)
+                    if (exact != null && !visit(exact)) return@runBlocking
+                }
+                for (scope in listOf(market, "general").distinct()) {
+                    var start = Long.MIN_VALUE
+                    while (true) {
+                        val rows = dao.dictionaryWindow(scope, start)
+                        for (i in 0 until minOf(128, rows.size)) {
+                            if (!visit(rows[i].item)) return@runBlocking
+                        }
+                        start = rows.getOrNull(128)?.position ?: break
                     }
-                    marketDictionary = converted.filter { it.value.receipt_pattern.lowercase().contains(currentMarket) }
-                    generalDictionary = converted.filter { !it.value.receipt_pattern.lowercase().contains(currentMarket) }
                 }
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (error: Exception) {
+            AppLogger.log("Katalogabgleich fehlgeschlagen (${error.javaClass.simpleName})")
         }
     }
 
@@ -141,7 +129,7 @@ object MarketDictionaryHelper {
 
     fun getSuggestions(query: String, context: Context, limit: Int = 5): List<String> {
         val q = query.trim()
-        if (q.isBlank()) return emptyList()
+        if (q.isBlank() || limit <= 0) return emptyList()
         val qLower = q.lowercase()
 
         val results = mutableListOf<String>()
@@ -194,37 +182,38 @@ object MarketDictionaryHelper {
             }
         }
 
-        // 3. In-Memory Dictionaries (Gecachte Einträge)
-        if (results.size < limit) {
-            marketDictionary.values.forEach { entry ->
-                if (entry.clean_name.lowercase().contains(qLower) || entry.receipt_pattern.lowercase().contains(qLower)) {
-                    results.add(entry.clean_name)
+        // FIX: Exakte Treffer auch auf späten Seiten vorziehen. Nur die besten Namen halten.
+        val ranking = compareByDescending<String> { it.equals(q, ignoreCase = true) }
+            .thenByDescending { it.lowercase().startsWith(qLower) }
+            .thenByDescending { it.lowercase().contains(qLower) }
+        val top = results.filter(String::isNotBlank).distinct().sortedWith(ranking).take(limit).toMutableList()
+        val fuzzy = mutableListOf<String>()
+        if (top.firstOrNull()?.equals(q, true) != true || top.size < limit) {
+            visitMarket(context, currentMarket) { row ->
+                val name = row.cleanName
+                val candidate = name.lowercase()
+                if (name.isNotBlank() && (candidate.contains(qLower) || row.receiptPattern.lowercase().contains(qLower))) {
+                    if (name !in top) {
+                        top.add(name)
+                        top.sortWith(ranking)
+                        if (top.size > limit) top.removeAt(limit)
+                    }
+                } else if (top.size < limit && fuzzy.size < limit && name !in fuzzy &&
+                    kotlin.math.abs(candidate.length - qLower.length) <= 3) {
+                    val threshold = when {
+                        candidate.length <= 4 -> 1
+                        candidate.length <= 8 -> 2
+                        else -> 3
+                    }
+                    if (ReceiptImportSanitizer.calculateLevenshteinDistance(qLower, candidate) <= threshold)
+                        fuzzy.add(name)
                 }
-            }
-            generalDictionary.values.forEach { entry ->
-                if (entry.clean_name.lowercase().contains(qLower) || entry.receipt_pattern.lowercase().contains(qLower)) {
-                    results.add(entry.clean_name)
-                }
-            }
-        }
-
-        // 4. Levenshtein-Fuzzy-Fallback
-        if (results.size < limit) {
-            val candidates = (marketDictionary.values + generalDictionary.values)
-            for (entry in candidates) {
-                val candidateLower = entry.clean_name.lowercase()
-                val dist = ReceiptImportSanitizer.calculateLevenshteinDistance(qLower, candidateLower)
-                val maxDist = when {
-                    candidateLower.length <= 4 -> 1
-                    candidateLower.length <= 8 -> 2
-                    else -> 3
-                }
-                if (dist <= maxDist) {
-                    results.add(entry.clean_name)
-                    if (results.size >= limit * 2) break
-                }
+                true
             }
         }
+        results.clear()
+        results.addAll(top)
+        if (top.size < limit) results.addAll(fuzzy)
 
         // 5. Schnelle DB-Fallback-Suche (LIKE mit LIMIT 5) falls FTS keine Treffer lieferte
         if (results.isEmpty()) {
@@ -301,9 +290,39 @@ object MarketDictionaryHelper {
         val cleaned = ReceiptImportSanitizer.cleanReceiptText(separated).lowercase().trim()
         if (cleaned.length < 3) return null
 
-        // Exakter Match im In-Memory Speicher
-        marketDictionary[cleaned]?.let { return it }
-        generalDictionary[cleaned]?.let { return it }
+        val source = context ?: dictionaryContext
+        val market = currentMarket
+        var strict: MarketProductEntry? = null
+        var fuzzy: MarketProductEntry? = null
+        var bestDistance = Int.MAX_VALUE
+        var exact: MarketProductEntry? = null
+        if (source != null) {
+            visitMarket(source, market, cleaned) { row ->
+                val pattern = row.receiptPattern.lowercase()
+                if (pattern == cleaned) {
+                    exact = row
+                    return@visitMarket false
+                }
+                val length = row.cleanName.trim().length
+                if (strict == null && kotlin.math.abs(length - cleaned.length) * 4 <= maxOf(length, cleaned.length)
+                    && isMatchStrict(cleaned, row.receiptPattern, row.cleanName)) strict = row
+                if (strict == null && (fuzzy?.market != market || row.market == market) &&
+                    kotlin.math.abs(pattern.length - cleaned.length) <= 3) {
+                    val distance = ReceiptImportSanitizer.calculateLevenshteinDistance(cleaned, pattern)
+                    val threshold = when {
+                        pattern.length <= 4 -> 1
+                        pattern.length <= 8 -> 2
+                        else -> 3
+                    }
+                    if (distance <= threshold && distance < bestDistance) {
+                        bestDistance = distance
+                        fuzzy = row
+                    }
+                }
+                true
+            }
+        }
+        (exact ?: strict)?.let { return it.asEntry() }
 
         // 4 & 5. Smart-Guessing: Reststring zerlegen, längstes Token nehmen
         val ignoreTokens = setOf("der", "die", "das", "mit", "von", "und", "für", "dem", "den")
@@ -313,18 +332,6 @@ object MarketDictionaryHelper {
 
         val longestWord = words.maxByOrNull { it.length }
 
-        if (longestWord != null) {
-            val marketMatch = marketDictionary.values.find {
-                isMatchStrict(cleaned, it.receipt_pattern, it.clean_name)
-            }
-            if (marketMatch != null) return marketMatch
-
-            val genMatch = generalDictionary.values.find {
-                isMatchStrict(cleaned, it.receipt_pattern, it.clean_name)
-            }
-            if (genMatch != null) return genMatch
-        }
-
         // 5 & 15. Asynchrone DB Token-Suche via LIKE %:word% mit Try-Catch & Null-Sicherheit
         if (context != null) {
             try {
@@ -332,22 +339,22 @@ object MarketDictionaryHelper {
                 runBlocking(Dispatchers.IO) {
                     try {
                         val dao = MarketProductDatabase.getInstance(context).marketProductDao()
-                        if (currentMarket != "general") {
-                            entry = dao.findExactMatchByMarket(cleaned, currentMarket)
+                        if (market != "general") {
+                            entry = dao.findExactMatchByMarket(cleaned, market)
                         }
                         if (entry == null) {
                             entry = dao.findExactMatchGeneral(cleaned)
                         }
                         if (entry == null && longestWord != null) {
                             val likeResults = dao.searchMarketProductsLike(longestWord)
-                            val candidate = likeResults.find { it.market == currentMarket } ?: likeResults.firstOrNull()
+                            val candidate = likeResults.find { it.market == market } ?: likeResults.firstOrNull()
                             if (candidate != null && isMatchStrict(cleaned, candidate.receiptPattern, candidate.cleanName)) {
                                 entry = candidate
                             }
                         }
                         if (entry == null && cleaned.isNotBlank()) {
                             val ftsResults = dao.searchMarketProductsFts(cleaned)
-                            val candidate = ftsResults.find { it.market == currentMarket } ?: ftsResults.firstOrNull()
+                            val candidate = ftsResults.find { it.market == market } ?: ftsResults.firstOrNull()
                             if (candidate != null && isMatchStrict(cleaned, candidate.receiptPattern, candidate.cleanName)) {
                                 entry = candidate
                             }
@@ -371,48 +378,7 @@ object MarketDictionaryHelper {
             }
         }
 
-        // 6. Levenshtein-Fallback über gecachte Klar-Namen
-        var bestEntry: MarketDictionaryEntry? = null
-        var minDistance = Int.MAX_VALUE
-
-        val primaryList = marketDictionary.values
-        val fallbackList = generalDictionary.values
-
-        for (entry in primaryList) {
-            val candidate = entry.receipt_pattern.lowercase()
-            val dist = ReceiptImportSanitizer.calculateLevenshteinDistance(cleaned, candidate)
-
-            val maxAllowedDistance = when {
-                candidate.length <= 4 -> 1
-                candidate.length <= 8 -> 2
-                else -> 3
-            }
-
-            if (dist <= maxAllowedDistance && dist < minDistance) {
-                minDistance = dist
-                bestEntry = entry
-            }
-        }
-
-        if (bestEntry != null) return bestEntry
-
-        for (entry in fallbackList) {
-            val candidate = entry.receipt_pattern.lowercase()
-            val dist = ReceiptImportSanitizer.calculateLevenshteinDistance(cleaned, candidate)
-
-            val maxAllowedDistance = when {
-                candidate.length <= 4 -> 1
-                candidate.length <= 8 -> 2
-                else -> 3
-            }
-
-            if (dist <= maxAllowedDistance && dist < minDistance) {
-                minDistance = dist
-                bestEntry = entry
-            }
-        }
-
-        return bestEntry
+        return fuzzy?.asEntry()
     }
 
     /**

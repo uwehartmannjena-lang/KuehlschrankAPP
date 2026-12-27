@@ -2,6 +2,7 @@
 package com.example.myapplication.data
 
 import androidx.room.*
+import androidx.paging.PagingSource
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -302,8 +303,9 @@ interface FridgeItemDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMarketProducts(entries: List<MarketProductEntry>)
 
-    @Query("SELECT * FROM market_dictionary WHERE market = :market OR market = 'general' LIMIT 500")
-    suspend fun getAllMarketProductsForMarket(market: String): List<MarketProductEntry>
+    // FIX: Alle Marktartikel in stabilen Seiten, ohne festen Ergebnisschnitt.
+    @Query("SELECT * FROM market_dictionary WHERE market = :market OR market = 'general' ORDER BY CASE WHEN market = :market THEN 0 ELSE 1 END, purchase_count DESC, id")
+    fun getAllMarketProductsForMarket(market: String): PagingSource<Int, MarketProductEntry>
 
     @Query("SELECT COUNT(*) FROM market_dictionary")
     suspend fun getMarketProductCount(): Int

@@ -293,42 +293,14 @@ object InventoryCleanupHelper {
                 }
             }
 
-            // 3. MarketProductDatabase-Lookups pro eindeutigem Präfix einmalig auf Dispatchers.IO cachen
-            val neededPrefixes = initialNormalized.mapNotNull { (item, normalized) ->
-                if (normalized == item.name) {
-                    val clean = stripEdgeNoise(normalized)
-                    if (clean.length >= 6) clean.take(3).lowercase(Locale.GERMAN) else null
-                } else null
-            }.distinct()
-
-            val prefixCache = withContext(Dispatchers.IO) {
-                val cache = HashMap<String, List<CachedMarketCandidate>>(neededPrefixes.size)
-                if (marketDao != null) {
-                    for (prefix in neededPrefixes) {
-                        currentCoroutineContext().ensureActive()
-                        val rawCandidates = try {
-                            marketDao.getMarketProductsByPrefix(prefix)
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            emptyList()
-                        }
-                        cache[prefix] = rawCandidates.mapNotNull { entry ->
-                            val candClean = stripEdgeNoise(entry.cleanName)
-                            if (candClean.length < 6) return@mapNotNull null
-                            val wordCount = candClean.split(Regex("""\s+""")).count { it.isNotBlank() }
-                            if (wordCount == 0 || wordCount > 4) return@mapNotNull null
-                            val lowerCand = candClean.lowercase(Locale.GERMAN)
-                            CachedMarketCandidate(
-                                candClean = candClean,
-                                lowerCand = lowerCand,
-                                wordCount = wordCount,
-                                candBrands = extractProtectedBrands(lowerCand)
-                            )
-                        }
+            // FIX: Je Bestandsname nur den besten Vorschlag speichern, keine ganzen Präfixlisten.
+            val suggestions = mutableMapOf<String, String?>()
+            if (marketDao != null) withContext(Dispatchers.Default) {
+                for ((item, normalized) in initialNormalized) {
+                    if (normalized == item.name && normalized !in suggestions) {
+                        suggestions[normalized] = findStrictFuzzySuggestion(normalized, marketDao)
                     }
                 }
-                cache
             }
 
             // 4. CPU-Analyse (Fuzzy-Abgleich + Duplikaterkennung) auf Dispatchers.Default mit Fortschritts-Callback
@@ -353,7 +325,7 @@ object InventoryCleanupHelper {
                         effectiveNames[item.id] = normalized
                     } else {
                         effectiveNames[item.id] = original
-                        val fuzzyCandidate = findStrictFuzzySuggestionFromCache(normalized, prefixCache)
+                        val fuzzyCandidate = suggestions[normalized]
                         if (fuzzyCandidate != null && !fuzzyCandidate.equals(original, ignoreCase = true)) {
                             renameSuggestions.add(
                                 NameCleanupSuggestion(
@@ -641,9 +613,9 @@ object InventoryCleanupHelper {
         }
     }
 
-    private fun findStrictFuzzySuggestionFromCache(
+    private suspend fun findStrictFuzzySuggestion(
         name: String,
-        prefixCache: Map<String, List<CachedMarketCandidate>>
+        marketDao: com.example.myapplication.data.MarketProductDao
     ): String? {
         val clean = stripEdgeNoise(name)
         if (clean.length < 6) return null
@@ -651,35 +623,40 @@ object InventoryCleanupHelper {
         if (words.isEmpty() || words.size > 4) return null
 
         val prefix = clean.take(3).lowercase(Locale.GERMAN)
-        val candidates = prefixCache[prefix] ?: return null
-        if (candidates.isEmpty()) return null
-
         val lowerClean = clean.lowercase(Locale.GERMAN)
         val inputBrands = extractProtectedBrands(lowerClean)
 
         var bestName: String? = null
         var bestScore = 0.0
 
-        for (entry in candidates) {
-            if (entry.wordCount != words.size) continue
-            if (entry.lowerCand == lowerClean) return null // Bereits exakt vorhanden
+        marketDao.getMarketProductsByPrefix(prefix).visitDictionary { row ->
+            val candidate = stripEdgeNoise(row.cleanName)
+            if (candidate.length < 6) return@visitDictionary true
+            val lower = candidate.lowercase(Locale.GERMAN)
+            val entry = CachedMarketCandidate(candidate, lower,
+                candidate.split(Regex("""\s+""")).count { it.isNotBlank() }, extractProtectedBrands(lower))
+            if (entry.wordCount != words.size) return@visitDictionary true
+            if (entry.lowerCand == lowerClean) {
+                bestName = null
+                return@visitDictionary false
+            }
 
             // Marken-Schutz: Eigenständige Marken niemals vermischen oder entfernen
-            if (inputBrands != entry.candBrands) continue
-            if (hasConflictingFoodGroups(lowerClean, entry.lowerCand)) continue
+            if (inputBrands != entry.candBrands) return@visitDictionary true
+            if (hasConflictingFoodGroups(lowerClean, entry.lowerCand)) return@visitDictionary true
 
             val maxLen = max(lowerClean.length, entry.lowerCand.length)
             val dist = levenshteinDistance(lowerClean, entry.lowerCand)
             val maxAllowedDist = if (maxLen <= 8) 1 else 2
-            if (dist == 0 || dist > maxAllowedDist) continue
+            if (dist == 0 || dist > maxAllowedDist) return@visitDictionary true
 
             val similarity = 1.0 - (dist.toDouble() / maxLen.toDouble())
             if (similarity >= 0.85 && similarity > bestScore) {
                 bestScore = similarity
                 bestName = normalizeInventoryName(entry.candClean)
             }
+            true
         }
-
         return bestName
     }
 

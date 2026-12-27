@@ -2,7 +2,7 @@
 // FIX: IMAP-Abruffenster auf 150-200 Mails erweitert, REWE-PDF-Erkennung für application/octet-stream ergänzt und klare Auth-Fehlermeldungen für Gmail/T-Online eingebaut.
 // FIX: Jetpack AppState für UI/Background-Entkopplung integriert
 // FIX: E-Mail-Inhalte für Logging maskiert (Play Console Compliance)
-// FIX: EmailFetchWorker als Foreground Service gegen Doze-Mode-Kills abgesichert
+// FIX: WorkManager verwaltet beschleunigte Aufträge ab Android 12 ohne dataSync-Dienst.
 // FIX: IMAP Message-UIDs (UIDFETCH) anstelle von flüchtigen Postfachnummern verwendet, um Verwechslungen beim Löschen zu verhindern (RFC 9051).
 package com.example.myapplication
 
@@ -10,7 +10,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.SharedPreferences
-import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Environment
 import android.util.Base64
@@ -139,34 +138,27 @@ class EmailFetchWorker(
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
 
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ForegroundInfo(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        } else {
-            ForegroundInfo(NOTIFICATION_ID, notification)
-        }
+        return ForegroundInfo(NOTIFICATION_ID, notification)
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val manager = appContext.getSystemService(NotificationManager::class.java)
+        val tag = id.toString()
+        var posted = false
         try {
             try {
-                setForeground(getForegroundInfo())
-            } catch (fgErr: IllegalStateException) {
-                AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.IMPORT, "EmailFetchWorker: Foreground-Promotion übersprungen (${fgErr.javaClass.simpleName})")
-                Log.w(TAG, "Foreground-Start für EmailFetchWorker nicht möglich: ${maskSensitiveData(fgErr.message)}", fgErr)
-            } catch (fgErr: SecurityException) {
-                AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.IMPORT, "EmailFetchWorker: Foreground-Berechtigung fehlt (${fgErr.javaClass.simpleName})")
-                Log.w(TAG, "SecurityException bei setForeground: ${maskSensitiveData(fgErr.message)}", fgErr)
-            } catch (fgErr: Exception) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && fgErr is android.app.ForegroundServiceStartNotAllowedException) {
-                    AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.IMPORT, "EmailFetchWorker: Foreground-Start im Hintergrund vom System verweigert")
-                } else {
-                    AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.IMPORT, "EmailFetchWorker: Foreground-Promotion fehlgeschlagen (${fgErr.javaClass.simpleName})")
+                // FIX: Ab Android 12 übernimmt der JobScheduler die Beschleunigung.
+                // Die sichtbare Statusmeldung bleibt auch ohne eigenen Vordergrunddienst erhalten.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                    setForeground(getForegroundInfo())
+                } else if (manager?.areNotificationsEnabled() == true) {
+                    manager.notify(tag, NOTIFICATION_ID, getForegroundInfo().notification)
+                    posted = true
                 }
-                Log.w(TAG, "Foreground-Start für EmailFetchWorker nicht möglich: ${maskSensitiveData(fgErr.message)}", fgErr)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: RuntimeException) {
+                Log.w(TAG, "Abruf ohne Statusmeldung (${failure.javaClass.simpleName})")
             }
             AppLogger.log("EmailFetchWorker gestartet")
             Log.d(TAG, "EmailFetchWorker gestartet")
@@ -198,31 +190,33 @@ class EmailFetchWorker(
                 )
             } catch (e: SocketTimeoutException) {
                 AppLogger.log("Zeitüberschreitung (SocketTimeout) beim Lesen der E-Mails von Google.")
-                Log.w(TAG, "SocketTimeoutException im EmailFetchWorker, plane Retry ein", e)
+                Log.w(TAG, "SocketTimeoutException im EmailFetchWorker, plane Retry ein")
                 return@withContext Result.retry()
             } catch (e: java.io.IOException) {
-                val safeErr = maskSensitiveData(e.message)
-                AppLogger.log("Netzwerkausfall beim IMAP-Abruf: $safeErr. Wiederhole Vorgang...")
-                Log.w(TAG, "Netzwerkausfall im EmailFetchWorker, plane Retry ein: $safeErr", e)
+                AppLogger.log("Netzwerkausfall beim IMAP-Abruf: ${e.javaClass.simpleName}. Wiederhole Vorgang...")
+                Log.w(TAG, "Netzwerkausfall im EmailFetchWorker, plane Retry ein: ${e.javaClass.simpleName}")
                 return@withContext Result.retry()
             }
 
             AppLogger.log("EmailFetchWorker erfolgreich beendet (${products.size} Artikel importiert)")
             Log.d(TAG, "EmailFetchWorker beendet, ${products.size} Artikel importiert")
             Result.success()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
-            val safeErr = maskSensitiveData(e.message ?: "Unbekannter Fehler")
             if (e is SocketTimeoutException || e.cause is SocketTimeoutException || e is java.io.IOException || e.cause is java.io.IOException) {
-                AppLogger.log("Netzwerkausfall oder Zeitüberschreitung beim E-Mail-Abruf: $safeErr")
-                Log.w(TAG, "Netzwerkfehler im EmailFetchWorker, plane Retry ein: $safeErr", e)
+                AppLogger.log("Netzwerkausfall oder Zeitüberschreitung beim E-Mail-Abruf: ${e.javaClass.simpleName}")
+                Log.w(TAG, "Netzwerkfehler im EmailFetchWorker, plane Retry ein: ${e.javaClass.simpleName}")
                 Result.retry()
             } else {
                 val errorMsg = e.message ?: "Unbekannter Fehler beim E-Mail-Abruf."
                 val safeMsg = maskSensitiveData(errorMsg)
-                AppLogger.log("Fehler / Absturz: ${e.javaClass.simpleName} - $safeMsg")
-                Log.e(TAG, "Fehler im EmailFetchWorker: $safeMsg", e)
+                AppLogger.log("Fehler / Absturz: ${e.javaClass.simpleName}")
+                Log.e(TAG, "Fehler im EmailFetchWorker: ${e.javaClass.simpleName}")
                 Result.failure(workDataOf("ERROR_MESSAGE" to safeMsg))
             }
+        } finally {
+            if (posted) manager?.cancel(tag, NOTIFICATION_ID)
         }
     }
 
@@ -375,7 +369,7 @@ class EmailFetchWorker(
                 System.arraycopy(encryptedBytes, 0, combined, iv.size, encryptedBytes.size)
                 Base64.encodeToString(combined, Base64.NO_WRAP)
             } catch (e: Exception) {
-                Log.e(TAG, "Verschlüsselungsfehler: ${e.message}", e)
+                Log.e(TAG, "Verschlüsselungsfehler: ${e.javaClass.simpleName}")
                 throw IllegalStateException("Verschlüsselung fehlgeschlagen", e)
             }
         }
@@ -393,7 +387,7 @@ class EmailFetchWorker(
                 val decoded = decoder.decode(java.nio.ByteBuffer.wrap(rawBytes)).toString()
                 if (decoded.isNotEmpty() && decoded.none { it.isISOControl() }) decoded else null
             } catch (e: Exception) {
-                Log.d(TAG, "Legacy-Base64-Dekodierung übersprungen: ${e.message}")
+                Log.d(TAG, "Legacy-Base64-Dekodierung übersprungen: ${e.javaClass.simpleName}")
                 null
             }
         }
@@ -419,6 +413,7 @@ class EmailFetchWorker(
                     Pair(String(decryptedBytes, Charsets.UTF_8), false)
                 }
             } catch (e: Exception) {
+                Log.d(TAG, "Prüfe früheres Speicherformat (${e.javaClass.simpleName})")
                 val legacy = tryDecodeLegacyBase64(cipherText)
                 Pair(legacy ?: cipherText, true)
             }
@@ -476,7 +471,7 @@ class EmailFetchWorker(
             val dataStorePrefs = try {
                 context.settingsDataStore.data.first()
             } catch (e: Exception) {
-                Log.w(TAG, "DataStore konnte nicht gelesen werden: ${maskSensitiveData(e.message)}", e)
+                Log.w(TAG, "DataStore konnte nicht gelesen werden: ${e.javaClass.simpleName}")
                 null
             }
 
@@ -592,7 +587,7 @@ class EmailFetchWorker(
                     try {
                         rawName = java.net.URLDecoder.decode(rawName, "UTF-8")
                     } catch (e: Exception) {
-                        Log.d(TAG, "URL-Dekodierung für Dateiname fehlgeschlagen: ${e.message}")
+                        Log.d(TAG, "URL-Dekodierung für Dateiname fehlgeschlagen: ${e.javaClass.simpleName}")
                     }
                 }
                 rawName = decodeMimeEncodedWords(rawName)
@@ -623,7 +618,7 @@ class EmailFetchWorker(
                 pass.trim()
             }
 
-            AppLogger.log("IMAPS-Login gestartet für ${maskSensitiveData(cleanUser)} auf $cleanHost:$port...")
+            AppLogger.log("IMAPS-Anmeldung gestartet")
             val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
             val rawSocket = Socket()
             var socket: SSLSocket? = null
@@ -633,15 +628,7 @@ class EmailFetchWorker(
                 val sslSocket = factory.createSocket(rawSocket, cleanHost, port, true) as SSLSocket
                 socket = sslSocket
                 sslSocket.soTimeout = 60000
-                val allowedProtocols = arrayOf("TLSv1.3", "TLSv1.2")
-                    .filter { it in sslSocket.supportedProtocols }
-                    .toTypedArray()
-                if (allowedProtocols.isNotEmpty()) {
-                    sslSocket.enabledProtocols = allowedProtocols
-                }
-                val sslParams = sslSocket.sslParameters
-                sslParams.endpointIdentificationAlgorithm = "HTTPS"
-                sslSocket.sslParameters = sslParams
+                configureImapTls(sslSocket)
                 sslSocket.startHandshake()
                 if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(cleanHost, sslSocket.session)) {
                     throw SSLPeerUnverifiedException("Hostname-Verifizierung fehlgeschlagen für $cleanHost")
@@ -657,25 +644,22 @@ class EmailFetchWorker(
             val reader = BufferedReader(InputStreamReader(verifiedSocket.inputStream, "UTF-8"))
             val writer = PrintWriter(OutputStreamWriter(verifiedSocket.outputStream, "UTF-8"), true)
 
-            val banner = reader.readLine()
-            Log.d(TAG, "IMAP Server Banner: $banner")
+            reader.readLine()
 
             val escapedUser = cleanUser.replace("\\", "\\\\").replace("\"", "\\\"")
             val escapedPass = cleanPass.replace("\\", "\\\\").replace("\"", "\\\"")
             sendImapCommand(writer, "A01 LOGIN \"$escapedUser\" \"$escapedPass\"")
             var loginResponse = reader.readLine()
-            Log.d(TAG, "IMAP Login Response: ${maskSensitiveData(loginResponse)}")
             while (loginResponse != null && !loginResponse.startsWith("A01 ")) {
                 loginResponse = reader.readLine()
-                Log.d(TAG, "IMAP Login Response: ${maskSensitiveData(loginResponse)}")
             }
             if (loginResponse?.startsWith("A01 OK") != true) {
-                val failMsg = maskSensitiveData("IMAP Login fehlgeschlagen: $loginResponse")
+                val failMsg = "IMAP-Anmeldung fehlgeschlagen"
                 AppLogger.log(failMsg)
                 Log.w(TAG, failMsg)
-                try { reader.close() } catch (closeErr: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Readers: ${closeErr.message}") }
-                try { writer.close() } catch (closeErr: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Writers: ${closeErr.message}") }
-                try { verifiedSocket.close() } catch (closeErr: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Sockets: ${closeErr.message}") }
+                try { reader.close() } catch (closeErr: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Readers: ${closeErr.javaClass.simpleName}") }
+                try { writer.close() } catch (closeErr: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Writers: ${closeErr.javaClass.simpleName}") }
+                try { verifiedSocket.close() } catch (closeErr: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Sockets: ${closeErr.javaClass.simpleName}") }
                 throw IllegalStateException(buildAuthFailureMessage(cleanHost, cleanUser, loginResponse))
             }
             AppLogger.log("Login erfolgreich.")
@@ -704,7 +688,7 @@ class EmailFetchWorker(
             val emailPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val port = emailPrefs.getInt(KEY_IMAP_PORT, 993)
 
-            AppLogger.log("Suche E-Mail-Kassenbons für ${maskSensitiveData(finalUser)} auf $finalHost:$port...")
+            AppLogger.log("Suche E-Mail-Kassenbons")
             val results = mutableListOf<EmailReceiptInfo>()
             var socket: Socket? = null
             var reader: BufferedReader? = null
@@ -754,7 +738,7 @@ class EmailFetchWorker(
                         sinceIds.clear()
                     }
                 } catch (e: Exception) {
-                    Log.w(TAG, "IMAP SEARCH SINCE fehlgeschlagen, nutze Fallback: ${maskSensitiveData(e.message)}", e)
+                    Log.w(TAG, "IMAP SEARCH SINCE fehlgeschlagen, nutze Fallback: ${e.javaClass.simpleName}")
                     sinceIds.clear()
                 }
 
@@ -931,9 +915,8 @@ class EmailFetchWorker(
                                 supermarket = detectedSupermarket
                             )
                             results.add(info)
-                            AppLogger.log("Gefundener Bon: [${info.supermarket}] $mailSubject (UID: $stableUid) von ${maskSensitiveData(mailSender)}")
                         } catch (itemErr: Exception) {
-                            Log.w(TAG, "Fehler beim Lesen der Header für ID $seqId: ${maskSensitiveData(itemErr.message)}")
+                            Log.w(TAG, "Fehler beim Lesen der Header: ${itemErr.javaClass.simpleName}")
                         }
                     }
                 }
@@ -947,18 +930,16 @@ class EmailFetchWorker(
                 sendImapCommand(w, "A99 LOGOUT")
                 succeeded = true
             } catch (e: Exception) {
-                val safeErr = maskSensitiveData(e.message)
                 if (e is SocketTimeoutException || e.cause is SocketTimeoutException) {
                     AppLogger.log("Zeitüberschreitung (Timeout) beim Lesen der E-Mails von Google.")
                     throw if (e is SocketTimeoutException) e else (e.cause as? SocketTimeoutException ?: e)
                 } else if (e is java.io.IOException || e.cause is java.io.IOException) {
-                    AppLogger.log("Netzwerkausfall beim IMAP-Zugriff: $safeErr")
+                    AppLogger.log("Netzwerkausfall beim IMAP-Zugriff: ${e.javaClass.simpleName}")
                     throw if (e is java.io.IOException) e else (e.cause as? java.io.IOException ?: e)
                 } else {
-                    val imapErr = "Fehler / Absturz: ${e.javaClass.simpleName} - $safeErr"
-                    AppLogger.log(imapErr)
+                    AppLogger.log("IMAP-Abruf fehlgeschlagen (${e.javaClass.simpleName})")
                 }
-                Log.e(TAG, "Fehler bei der E-Mail-Bon-Suche: $safeErr", e)
+                Log.e(TAG, "Fehler bei der E-Mail-Bon-Suche: ${e.javaClass.simpleName}")
                 throw if (e is IllegalStateException) e else IllegalStateException("E-Mail-Login fehlgeschlagen. Bitte Zugangsdaten prüfen.", e)
             } finally {
                 if (succeeded) {
@@ -968,9 +949,9 @@ class EmailFetchWorker(
                 } else {
                     com.example.myapplication.data.BackgroundTaskMonitor.hide()
                 }
-                try { reader?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Readers: ${e.message}") }
-                try { writer?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Writers: ${e.message}") }
-                try { socket?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Sockets: ${e.message}") }
+                try { reader?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Readers: ${e.javaClass.simpleName}") }
+                try { writer?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Writers: ${e.javaClass.simpleName}") }
+                try { socket?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Sockets: ${e.javaClass.simpleName}") }
             }
 
             results
@@ -999,7 +980,7 @@ class EmailFetchWorker(
             val emailPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val port = emailPrefs.getInt(KEY_IMAP_PORT, 993)
 
-            AppLogger.log("Importiere ${selectedReceipts.size} ausgewählte Bons von $finalHost...")
+            AppLogger.log("Importiere ${selectedReceipts.size} ausgewählte Bons")
             val products = mutableListOf<Product>()
             val scannerService = ReceiptScannerService(context)
             var socket: Socket? = null
@@ -1028,7 +1009,6 @@ class EmailFetchWorker(
                         product.copy(mailImportHash = "${receipt.id}:$indexInReceipt")
                     }
                     try {
-                        AppLogger.log("Lade Inhalt für Bon UID $uid (${receipt.subject})...")
                         val fetchTag = "F${index + 1}"
                         val bodyCmd = FetchProfile.toImap(FetchProfile.Item.FULL_BODY)
                         sendImapCommand(w, "$fetchTag UID FETCH $uid ($bodyCmd)")
@@ -1044,7 +1024,6 @@ class EmailFetchWorker(
                         val rawText = emailContent.toString()
                         val pdfAttachment = extractPdfAttachmentFromRawEmail(rawText)
                         if (pdfAttachment != null) {
-                            AppLogger.log("Gefundener Anhang: ${pdfAttachment.filename}")
                             val tempFile = File.createTempFile("email_receipt_", ".pdf", context.cacheDir)
                             FileOutputStream(tempFile).use { fos ->
                                 fos.write(pdfAttachment.bytes)
@@ -1058,7 +1037,7 @@ class EmailFetchWorker(
                                 emailSubject = pdfAttachment.subject ?: receipt.subject,
                                 emailDate = emailDate
                             )) } finally { tempFile.delete() }
-                            AppLogger.log("Kassenbon UID $uid (${pdfAttachment.filename}): ${imported.size} Artikel erkannt")
+                            AppLogger.log("Kassenbon: ${imported.size} Artikel erkannt")
                             products.addAll(imported)
                             receipt.extractedProducts = imported
                         } else {
@@ -1078,7 +1057,7 @@ class EmailFetchWorker(
                                     val sanitized = identify(ReceiptImportSanitizer.prepareForImport(context, productsWithMeta))
                                     products.addAll(sanitized)
                                     receipt.extractedProducts = sanitized
-                                    AppLogger.log("Kassenbon UID $uid (${receipt.subject}): ${sanitized.size} Artikel aus E-Mail-Text erkannt")
+                                    AppLogger.log("Kassenbon: ${sanitized.size} Artikel aus E-Mail-Text erkannt")
                                 } else {
                                     receipt.importFailed = true
                                     receipt.failureReason = "Keine Artikel im E-Mail-Inhalt gefunden"
@@ -1107,22 +1086,21 @@ class EmailFetchWorker(
                     } catch (itemErr: Exception) {
                         val safeItemErr = maskSensitiveData(itemErr.message)
                         receipt.importFailed = true
-                        receipt.failureReason = safeItemErr ?: "Unbekannter Fehler"
-                        AppLogger.log("Fehler bei E-Mail UID $uid: $safeItemErr")
-                        Log.e(TAG, "Fehler beim Verarbeiten von E-Mail UID $uid: $safeItemErr", itemErr)
+                        receipt.failureReason = safeItemErr.ifBlank { "Unbekannter Fehler" }
+                        AppLogger.log("Fehler bei E-Mail: ${itemErr.javaClass.simpleName}")
+                        Log.e(TAG, "Fehler beim Verarbeiten von E-Mail: ${itemErr.javaClass.simpleName}")
                     }
                 }
 
                 sendImapCommand(w, "A99 LOGOUT")
             } catch (e: Exception) {
-                val safeErr = maskSensitiveData(e.message)
-                AppLogger.log("Fehler beim Importieren der ausgewählten Bons: $safeErr")
-                Log.e(TAG, "Fehler beim Importieren der ausgewählten Bons: $safeErr", e)
+                AppLogger.log("Fehler beim Importieren der ausgewählten Bons: ${e.javaClass.simpleName}")
+                Log.e(TAG, "Fehler beim Importieren der ausgewählten Bons: ${e.javaClass.simpleName}")
                 throw e
             } finally {
-                try { reader?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Readers: ${e.message}") }
-                try { writer?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Writers: ${e.message}") }
-                try { socket?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Sockets: ${e.message}") }
+                try { reader?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Readers: ${e.javaClass.simpleName}") }
+                try { writer?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Writers: ${e.javaClass.simpleName}") }
+                try { socket?.close() } catch (e: Exception) { Log.d(TAG, "Fehler beim Schließen des IMAP-Sockets: ${e.javaClass.simpleName}") }
             }
 
             emailPrefs.edit().putLong(KEY_LAST_FETCH_TIME, System.currentTimeMillis()).apply()
@@ -1144,8 +1122,7 @@ class EmailFetchWorker(
             } catch (e: Exception) {
                 if (e.cause is SocketTimeoutException) throw (e.cause as SocketTimeoutException)
                 if (e.cause is java.io.IOException) throw (e.cause as java.io.IOException)
-                val safeErr = maskSensitiveData(e.message)
-                Log.w(TAG, "Fehler bei discoverEmailReceipts in fetchEmailReceiptsDirectly: $safeErr")
+                Log.w(TAG, "Fehler bei discoverEmailReceipts in fetchEmailReceiptsDirectly: ${e.javaClass.simpleName}")
                 emptyList()
             }
 
@@ -1162,7 +1139,6 @@ class EmailFetchWorker(
             val scannerService = ReceiptScannerService(context)
             for (file in localFiles) {
                 try {
-                    AppLogger.log("Verarbeite lokale PDF-Datei: ${file.name}")
                     val products = scannerService.processEmailReceipt(
                         context = context,
                         pdfFile = file,
@@ -1175,13 +1151,11 @@ class EmailFetchWorker(
                         emailSubject = file.name,
                         emailDate = file.lastModified()
                     )
-                    AppLogger.log("Lokale PDF ${file.name}: ${products.size} Artikel importiert")
+                    AppLogger.log("Lokale PDF: ${products.size} Artikel importiert")
                     importedProducts.addAll(products)
                 } catch (e: Exception) {
-                    val safeErr = maskSensitiveData(e.message)
-                    val err = "Fehler beim Verarbeiten lokaler PDF-Datei: $safeErr"
-                    AppLogger.log(err)
-                    Log.e(TAG, err, e)
+                    AppLogger.log("PDF-Import fehlgeschlagen (${e.javaClass.simpleName})")
+                    Log.e(TAG, "PDF-Import fehlgeschlagen (${e.javaClass.simpleName})")
                 }
             }
 
@@ -1316,9 +1290,8 @@ class EmailFetchWorker(
                 while (resp != null && !resp.startsWith("$tag ")) {
                     resp = reader.readLine()
                 }
-                AppLogger.log("E-Mail ID $id als gelesen markiert ($flagStr)")
             } catch (e: Exception) {
-                Log.w(TAG, "Fehler beim Markieren von E-Mail ID $id as $flag: ${e.message}")
+                Log.w(TAG, "Fehler beim Markieren von E-Mail: ${e.javaClass.simpleName}")
             }
         }
 
@@ -1336,11 +1309,11 @@ class EmailFetchWorker(
                         val cs = java.nio.charset.Charset.forName(charsetName)
                         String(Base64.decode(match.groupValues[2], Base64.DEFAULT), cs)
                     } catch (e: Exception) {
-                        Log.d(TAG, "MIME-Base64-Dekodierung mit Charset $charsetName fehlgeschlagen: ${e.message}")
+                        Log.d(TAG, "MIME-Base64-Dekodierung fehlgeschlagen: ${e.javaClass.simpleName}")
                         try {
                             String(Base64.decode(match.groupValues[2], Base64.DEFAULT), Charsets.UTF_8)
                         } catch (fallbackErr: Exception) {
-                            Log.d(TAG, "MIME-Base64-UTF-8-Fallback fehlgeschlagen: ${fallbackErr.message}")
+                            Log.d(TAG, "MIME-Base64-UTF-8-Fallback fehlgeschlagen: ${fallbackErr.javaClass.simpleName}")
                             match.value
                         }
                     }
@@ -1352,12 +1325,12 @@ class EmailFetchWorker(
                     try {
                         decodeQuotedPrintable(match.groupValues[2].replace("_", " "), charsetName)
                     } catch (e: Exception) {
-                        Log.d(TAG, "MIME-Quoted-Printable-Dekodierung fehlgeschlagen: ${e.message}")
+                        Log.d(TAG, "MIME-Quoted-Printable-Dekodierung fehlgeschlagen: ${e.javaClass.simpleName}")
                         match.value
                     }
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "Fehler bei decodeMimeEncodedWords: ${e.message}")
+                Log.w(TAG, "Fehler bei decodeMimeEncodedWords: ${e.javaClass.simpleName}")
             }
             return result
         }
@@ -1404,7 +1377,7 @@ class EmailFetchWorker(
             return try {
                 Base64.decode(candidate, Base64.DEFAULT)
             } catch (e: Exception) {
-                Log.d(TAG, "Base64-Payload-Dekodierung fehlgeschlagen: ${e.message}")
+                Log.d(TAG, "Base64-Payload-Dekodierung fehlgeschlagen: ${e.javaClass.simpleName}")
                 null
             }
         }
@@ -1475,7 +1448,7 @@ class EmailFetchWorker(
                     }
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Fehler beim Extrahieren des PDF-Anhangs: ${e.message}", e)
+                Log.e(TAG, "Fehler beim Extrahieren des PDF-Anhangs: ${e.javaClass.simpleName}")
             }
             return null
         }
@@ -1499,7 +1472,7 @@ class EmailFetchWorker(
                                     val cleanB64 = body.replace("\r", "").replace("\n", "").replace(" ", "").trim()
                                     body = String(Base64.decode(cleanB64, Base64.DEFAULT), Charsets.UTF_8)
                                 } catch (e: Exception) {
-                                    Log.d(TAG, "Base64-Body-Dekodierung fehlgeschlagen: ${e.message}")
+                                    Log.d(TAG, "Base64-Body-Dekodierung fehlgeschlagen: ${e.javaClass.simpleName}")
                                 }
                             } else if (partHeaders.contains("quoted-printable", ignoreCase = true)) {
                                 val charsetMatch = Regex("""(?i)charset=["']?([^"';\r\n]+)["']?""").find(partHeaders)
@@ -1512,7 +1485,7 @@ class EmailFetchWorker(
                 }
                 return raw
             } catch (e: Exception) {
-                Log.w(TAG, "Fehler beim Extrahieren des E-Mail-Bodys: ${e.message}")
+                Log.w(TAG, "Fehler beim Extrahieren des E-Mail-Bodys: ${e.javaClass.simpleName}")
                 return raw
             }
         }
@@ -1545,11 +1518,11 @@ class EmailFetchWorker(
                         val parsed = fmt.parse(dateStr)
                         if (parsed != null) return parsed.time
                     } catch (e: Exception) {
-                        Log.d(TAG, "Datumsformat ${fmt.toPattern()} passte nicht: ${e.message}")
+                        Log.d(TAG, "Datumsformat ${fmt.toPattern()} passte nicht: ${e.javaClass.simpleName}")
                     }
                 }
             } catch (e: Exception) {
-                Log.d(TAG, "Fehler beim Parsen des E-Mail-Datums: ${e.message}")
+                Log.d(TAG, "Fehler beim Parsen des E-Mail-Datums: ${e.javaClass.simpleName}")
             }
             return null
         }
@@ -1574,7 +1547,7 @@ class EmailFetchWorker(
                                 i += 3
                                 continue
                             } catch (e: Exception) {
-                                Log.d(TAG, "Ungültige Quoted-Printable-Sequenz: ${e.message}")
+                                Log.d(TAG, "Ungültige Quoted-Printable-Sequenz: ${e.javaClass.simpleName}")
                             }
                         }
                     }
@@ -1584,12 +1557,12 @@ class EmailFetchWorker(
                 val cs = try {
                     java.nio.charset.Charset.forName(charsetName)
                 } catch (e: Exception) {
-                    Log.d(TAG, "Unbekannter Zeichensatz $charsetName, nutze UTF-8: ${e.message}")
+                    Log.d(TAG, "Unbekannter Zeichensatz, nutze UTF-8: ${e.javaClass.simpleName}")
                     Charsets.UTF_8
                 }
                 return String(baos.toByteArray(), cs)
             } catch (e: Exception) {
-                Log.d(TAG, "Fehler bei decodeQuotedPrintable: ${e.message}")
+                Log.d(TAG, "Fehler bei decodeQuotedPrintable: ${e.javaClass.simpleName}")
                 return input
             }
         }

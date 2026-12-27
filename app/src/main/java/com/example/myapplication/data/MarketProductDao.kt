@@ -2,6 +2,9 @@
 package com.example.myapplication.data
 
 import androidx.room.*
+import androidx.paging.PagingSource
+
+data class DictionaryRow(val position: Long, @Embedded val item: MarketProductEntry)
 
 @Dao
 interface MarketProductDao {
@@ -16,10 +19,9 @@ interface MarketProductDao {
         SELECT * FROM market_dictionary 
         WHERE LOWER(receiptPattern) LIKE LOWER(:prefix) || '%' 
            OR LOWER(cleanName) LIKE LOWER(:prefix) || '%' 
-        ORDER BY purchase_count DESC 
-        LIMIT 500
+        ORDER BY purchase_count DESC, id
     """)
-    suspend fun getMarketProductsByPrefix(prefix: String): List<MarketProductEntry>
+    fun getMarketProductsByPrefix(prefix: String): PagingSource<Int, MarketProductEntry>
 
     @Query("""
         SELECT m.* FROM market_dictionary m
@@ -46,19 +48,24 @@ interface MarketProductDao {
     @Query("SELECT * FROM market_dictionary WHERE LOWER(receiptPattern) LIKE '%' || LOWER(:query) || '%' OR LOWER(cleanName) LIKE '%' || LOWER(:query) || '%' ORDER BY purchase_count DESC LIMIT 5")
     suspend fun searchTop5MarketProductsLike(query: String): List<MarketProductEntry>
 
-    @Query("SELECT * FROM market_dictionary WHERE market = :market OR market = 'general' LIMIT 500")
-    suspend fun getAllMarketProductsForMarket(market: String): List<MarketProductEntry>
+    // FIX: Alle Marktartikel in stabilen Seiten, ohne festen Ergebnisschnitt.
+    @Query("SELECT * FROM market_dictionary WHERE market = :market OR market = 'general' ORDER BY CASE WHEN market = :market THEN 0 ELSE 1 END, purchase_count DESC, id")
+    fun getAllMarketProductsForMarket(market: String): PagingSource<Int, MarketProductEntry>
 
-    @Query("SELECT * FROM market_dictionary WHERE market = :market LIMIT 500")
-    suspend fun getProductsByMarket(market: String): List<MarketProductEntry>
+    @Query("SELECT * FROM market_dictionary WHERE market = :market ORDER BY purchase_count DESC, id")
+    fun getProductsByMarket(market: String): PagingSource<Int, MarketProductEntry>
 
-    @Query("SELECT * FROM market_dictionary WHERE market = 'general' LIMIT 500")
-    suspend fun getGeneralProducts(): List<MarketProductEntry>
+    @Query("SELECT * FROM market_dictionary WHERE market = 'general' ORDER BY purchase_count DESC, id")
+    fun getGeneralProducts(): PagingSource<Int, MarketProductEntry>
 
-    @Query("SELECT * FROM market_dictionary LIMIT 500")
-    suspend fun getAllMarketProducts(): List<MarketProductEntry>
+    @Query("SELECT * FROM market_dictionary ORDER BY purchase_count DESC, id")
+    fun getAllMarketProducts(): PagingSource<Int, MarketProductEntry>
 
-    @Query("SELECT * FROM market_dictionary WHERE LOWER(receiptPattern) = LOWER(:pattern) AND market = :market LIMIT 1")
+    // FIX: Fortsetzung über den Marktindex und die SQLite-Zeilennummer statt wiederholter Sortierung aller vorherigen Seiten.
+    @Query("SELECT rowid AS position, * FROM market_dictionary WHERE market = :market AND rowid >= :start ORDER BY rowid LIMIT 129")
+    suspend fun dictionaryWindow(market: String, start: Long): List<DictionaryRow>
+
+    @Query("SELECT * FROM market_dictionary WHERE LOWER(receiptPattern) = LOWER(:pattern) AND market = :market ORDER BY purchase_count DESC, id LIMIT 1")
     suspend fun findExactMatchByMarket(pattern: String, market: String): MarketProductEntry?
 
     @Query("SELECT * FROM market_dictionary WHERE LOWER(receiptPattern) = LOWER(:pattern) LIMIT 1")

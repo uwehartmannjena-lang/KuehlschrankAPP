@@ -75,7 +75,9 @@ class ProductViewModel(
         return try {
             Pager(
                 config = PagingConfig(
+                    // FIX: Nur die Umgebung der aktuellen Katalogseite im Speicher halten.
                     pageSize = 20,
+                    maxSize = 120,
                     prefetchDistance = 5,
                     enablePlaceholders = false
                 ),
@@ -84,7 +86,6 @@ class ProductViewModel(
                 .map { pagingData ->
                     pagingData.map { it.toProduct() }
                 }
-                .cachedIn(viewModelScope)
         } catch (e: Exception) {
             Log.e("ProductViewModel", "Fehler bei der Paging-Abfrage für '$query'", e)
             emptyFlow()
