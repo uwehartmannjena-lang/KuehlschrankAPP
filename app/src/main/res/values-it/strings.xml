@@ -903,4 +903,33 @@
     <string name="fr_left">Disponibile per la spesa: %1$.2f €</string>
     <string name="fr_over">Budget superato di %1$.2f €</string>
     <string name="fr_approx">circa %1$.2f €</string>
+    <!-- // FIX: it · FoodRadar 6cdb32b -->
+    <string name="widget_use_today">Da consumare oggi</string>
+    <string name="rescue_contrast">Contrasto elevato</string>
+    <string name="rescue_contrast_detail">Colori più intensi per le scadenze, contorni netti e schede opache</string>
+    <string name="rescue_privacy">Privacy in breve</string>
+    <string name="rescue_privacy_body">FoodRadar salva le credenziali IMAP sul dispositivo e le usa per accedere al servizio di posta. Scontrini, scorte e termini appresi vengono elaborati e salvati sul dispositivo. Sincronizzazione, condivisione e backup possono creare copie fuori dall’app. Il file JSON include, tra gli altri dati, scorte e termini appresi, ma non le password IMAP né le immagini degli scontrini. Proteggi il file nella cartella Download.</string>
+    <string name="rescue_export">Esporta dati in JSON</string>
+    <string name="rescue_delete_terms">Elimina termini appresi e correzioni locali</string>
+    <string name="rescue_delete_logs">Cancella il registro locale dell’app</string>
+    <string name="rescue_confirm">Eliminare definitivamente solo questi dati dal dispositivo? Le scorte, gli scontrini e i backup esistenti verranno conservati.</string>
+    <string name="rescue_deleted">Dati di apprendimento locali eliminati</string>
+    <string name="rescue_failed">Operazione non riuscita. Riprova.</string>
+    <string name="rescue_logs">Condividi registro errori anonimizzato</string>
+    <string name="rescue_no_logs">Nessun avviso o errore.</string>
+    <string name="rescue_soon">Quasi finiti</string>
+    <string name="rescue_wizard">Avvia il piano antispreco settimanale</string>
+    <string name="rescue_empty">Nessun alimento corrispondente.</string>
+    <string name="rescue_step">Piano antispreco · %1$d di 3</string>
+    <string name="rescue_select">Sono preselezionati gli alimenti in scadenza oggi o nei prossimi cinque giorni. Controllali prima di consumarli.</string>
+    <string name="rescue_combine">Scegli un’idea con ciò che hai in casa.</string>
+    <string name="rescue_pan">Avanzi in padella · taglia e fai rosolare</string>
+    <string name="rescue_soup">Vellutata · cuoci finché gli ingredienti sono morbidi e frulla</string>
+    <string name="rescue_bowl">Ciotola per la colazione · taglia a cubetti e incorpora</string>
+    <string name="rescue_extras">Cosa manca nella lista della spesa?</string>
+    <string name="rescue_ready">Hai già tutti gli ingredienti o sono nella lista.</string>
+    <string name="rescue_next">Avanti</string>
+    <string name="rescue_share">Condividi il risparmio settimanale come immagine</string>
+    <string name="rescue_euros">Circa %1$.2f € risparmiati</string>
+    <string name="rescue_co2">Circa %1$.2f kg di CO₂e evitati</string>
 </resources>

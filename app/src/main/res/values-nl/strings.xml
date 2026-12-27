@@ -903,4 +903,33 @@
     <string name="fr_left">Beschikbaar voor deze boodschappen: %1$.2f €</string>
     <string name="fr_over">Budget met %1$.2f € overschreden</string>
     <string name="fr_approx">ca. %1$.2f €</string>
+    <!-- // FIX: nl · FoodRadar 6cdb32b -->
+    <string name="widget_use_today">Vandaag opmaken</string>
+    <string name="rescue_contrast">Hoog contrast</string>
+    <string name="rescue_contrast_detail">Duidelijke houdbaarheidskleuren, scherpe randen en ondoorzichtige kaarten</string>
+    <string name="rescue_privacy">Privacy in het kort</string>
+    <string name="rescue_privacy_body">FoodRadar bewaart je IMAP-inloggegevens op dit apparaat en gebruikt ze om in te loggen bij je mailprovider. Kassabonnen, voorraad en aangeleerde termen worden op je apparaat verwerkt en opgeslagen. Bij synchroniseren, delen of het maken van back-ups kunnen kopieën buiten de app ontstaan. Het JSON-bestand bevat onder meer je voorraad en aangeleerde termen, maar geen IMAP-wachtwoorden of bonafbeeldingen. Bewaar het bestand veilig in Downloads.</string>
+    <string name="rescue_export">Gegevens exporteren als JSON</string>
+    <string name="rescue_delete_terms">Lokale termen en correcties wissen</string>
+    <string name="rescue_delete_logs">Lokaal applogboek wissen</string>
+    <string name="rescue_confirm">Alleen deze gegevens definitief van dit apparaat wissen? Je voorraad, bonnen en bestaande back-ups blijven behouden.</string>
+    <string name="rescue_deleted">Lokale leergegevens gewist</string>
+    <string name="rescue_failed">Dat is niet gelukt. Probeer het opnieuw.</string>
+    <string name="rescue_logs">Geanonimiseerd foutenlogboek delen</string>
+    <string name="rescue_no_logs">Geen waarschuwingen of fouten.</string>
+    <string name="rescue_soon">Bijna op</string>
+    <string name="rescue_wizard">Start het restjesplan voor deze week</string>
+    <string name="rescue_empty">Geen passende producten gevonden.</string>
+    <string name="rescue_step">Restjesplan · %1$d van 3</string>
+    <string name="rescue_select">Producten die vandaag of binnen vijf dagen hun houdbaarheidsdatum bereiken, zijn alvast geselecteerd. Controleer ze voor je ze eet.</string>
+    <string name="rescue_combine">Kies een idee met wat je in huis hebt.</string>
+    <string name="rescue_pan">Restjes uit de pan · snijd klein en bak</string>
+    <string name="rescue_soup">Romige soep · kook zacht en pureer</string>
+    <string name="rescue_bowl">Ontbijtkom · snijd in blokjes en schep erdoor</string>
+    <string name="rescue_extras">Wat ontbreekt er op je boodschappenlijst?</string>
+    <string name="rescue_ready">Je hebt alle ingrediënten in huis of ze staan al op de lijst.</string>
+    <string name="rescue_next">Verder</string>
+    <string name="rescue_share">Weekbesparing als afbeelding delen</string>
+    <string name="rescue_euros">Ongeveer € %1$.2f bespaard</string>
+    <string name="rescue_co2">Ongeveer %1$.2f kg CO₂e vermeden</string>
 </resources>

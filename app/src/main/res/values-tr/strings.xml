@@ -904,4 +904,33 @@ Alt gezinme bölümünde</string>
     <string name="fr_left">Bu alışveriş için kalan: %1$.2f €</string>
     <string name="fr_over">Bütçe aşımı: %1$.2f €</string>
     <string name="fr_approx">yaklaşık %1$.2f €</string>
+    <!-- // FIX: tr · FoodRadar 6cdb32b -->
+    <string name="widget_use_today">Bugün tüket</string>
+    <string name="rescue_contrast">Yüksek kontrast</string>
+    <string name="rescue_contrast_detail">Tüketim tarihleri için belirgin renkler, net kenarlıklar ve opak kartlar</string>
+    <string name="rescue_privacy">Gizliliğe genel bakış</string>
+    <string name="rescue_privacy_body">FoodRadar, IMAP giriş bilgilerinizi cihazda saklar ve e-posta sağlayıcınızda oturum açmak için kullanır. Fişler, stok bilgileri ve öğrenilen terimler cihazda işlenir ve saklanır. Senkronizasyon, paylaşım veya yedekleme sırasında uygulama dışında kopyalar oluşabilir. JSON dosyası stok bilgileri ve öğrenilen terimler gibi verileri içerir ancak IMAP parolalarını veya fiş görsellerini içermez. İndirilenler klasöründeki dosyayı güvende tutun.</string>
+    <string name="rescue_export">Verileri JSON olarak dışa aktar</string>
+    <string name="rescue_delete_terms">Yerel öğrenilmiş terimleri ve düzeltmeleri sil</string>
+    <string name="rescue_delete_logs">Yerel uygulama günlüğünü temizle</string>
+    <string name="rescue_confirm">Yalnızca bu veriler bu cihazdan kalıcı olarak silinsin mi? Stoklar, fişler ve mevcut yedekler korunacak.</string>
+    <string name="rescue_deleted">Yerel öğrenme verileri silindi</string>
+    <string name="rescue_failed">İşlem başarısız oldu. Tekrar deneyin.</string>
+    <string name="rescue_logs">Anonimleştirilmiş hata günlüğünü paylaş</string>
+    <string name="rescue_no_logs">Uyarı veya hata yok.</string>
+    <string name="rescue_soon">Tükenmek üzere</string>
+    <string name="rescue_wizard">Haftalık kurtarma planını başlat</string>
+    <string name="rescue_empty">Uygun gıda bulunamadı.</string>
+    <string name="rescue_step">Haftalık plan · Adım %1$d/3</string>
+    <string name="rescue_select">Tüketim tarihi bugün veya önümüzdeki beş gün içinde olan ürünler seçildi. Tüketmeden önce gıdaları kontrol edin.</string>
+    <string name="rescue_combine">Elinizdeki malzemelerle bir yemek fikri seçin.</string>
+    <string name="rescue_pan">Kalanlarla sote · küçük doğrayıp kavurun</string>
+    <string name="rescue_soup">Kremalı çorba · yumuşayana kadar pişirip blenderdan geçirin</string>
+    <string name="rescue_bowl">Kahvaltı kasesi · küp küp doğrayıp karıştırın</string>
+    <string name="rescue_extras">Alışveriş listenizde ne eksik?</string>
+    <string name="rescue_ready">Tüm malzemeler elinizde veya listenizde.</string>
+    <string name="rescue_next">İleri</string>
+    <string name="rescue_share">Haftalık tasarrufu görsel olarak paylaş</string>
+    <string name="rescue_euros">Yaklaşık %1$.2f € tasarruf</string>
+    <string name="rescue_co2">Yaklaşık %1$.2f kg CO₂e salımı önlendi</string>
 </resources>

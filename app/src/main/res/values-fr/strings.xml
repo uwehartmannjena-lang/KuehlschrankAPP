@@ -904,4 +904,33 @@ Balance de cuisine</string>
     <string name="fr_left">Disponible pour ces courses : %1$.2f €</string>
     <string name="fr_over">Dépassement du budget : %1$.2f €</string>
     <string name="fr_approx">env. %1$.2f €</string>
+    <!-- // FIX: fr · FoodRadar 6cdb32b -->
+    <string name="widget_use_today">À consommer aujourd’hui</string>
+    <string name="rescue_contrast">Contraste élevé</string>
+    <string name="rescue_contrast_detail">Dates limites plus visibles, contours nets et cartes opaques</string>
+    <string name="rescue_privacy">Confidentialité en bref</string>
+    <string name="rescue_privacy_body">FoodRadar conserve vos identifiants IMAP sur cet appareil et les utilise pour se connecter à votre messagerie. Les tickets, les stocks et les termes appris sont traités et enregistrés sur l’appareil. La synchronisation, le partage ou les sauvegardes peuvent créer des copies hors de l’appli. Le fichier JSON contient notamment les stocks et les termes appris, mais ni mots de passe IMAP ni images des tickets. Protégez ce fichier dans Téléchargements.</string>
+    <string name="rescue_export">Exporter les données en JSON</string>
+    <string name="rescue_delete_terms">Effacer les termes appris et les corrections locales</string>
+    <string name="rescue_delete_logs">Effacer le journal local de l’appli</string>
+    <string name="rescue_confirm">Supprimer définitivement ces seules données sur cet appareil ? Les stocks, les tickets et les sauvegardes seront conservés.</string>
+    <string name="rescue_deleted">Données d’apprentissage locales effacées</string>
+    <string name="rescue_failed">Échec de l’opération. Réessayez.</string>
+    <string name="rescue_logs">Partager le journal d’erreurs anonymisé</string>
+    <string name="rescue_no_logs">Aucun avertissement ni erreur.</string>
+    <string name="rescue_soon">Presque épuisé</string>
+    <string name="rescue_wizard">Lancer le plan anti-gaspi de la semaine</string>
+    <string name="rescue_empty">Aucun aliment correspondant.</string>
+    <string name="rescue_step">Plan anti-gaspi · %1$d sur 3</string>
+    <string name="rescue_select">Les aliments à consommer aujourd’hui ou dans les cinq prochains jours sont présélectionnés. Vérifiez leur état avant de les manger.</string>
+    <string name="rescue_combine">Choisissez une idée avec vos provisions.</string>
+    <string name="rescue_pan">Poêlée de restes · coupez et faites revenir</string>
+    <string name="rescue_soup">Velouté · laissez bien cuire puis mixez</string>
+    <string name="rescue_bowl">Bol du matin · coupez en dés et incorporez</string>
+    <string name="rescue_extras">Que manque-t-il sur votre liste de courses ?</string>
+    <string name="rescue_ready">Vous avez tous les ingrédients ou ils sont déjà sur la liste.</string>
+    <string name="rescue_next">Suivant</string>
+    <string name="rescue_share">Partager le bilan de la semaine en image</string>
+    <string name="rescue_euros">Environ %1$.2f € économisés</string>
+    <string name="rescue_co2">Environ %1$.2f kg de CO₂e évités</string>
 </resources>

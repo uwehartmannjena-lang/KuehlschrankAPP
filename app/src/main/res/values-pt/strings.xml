@@ -906,4 +906,33 @@ Internet</string>
     <string name="fr_left">Disponível para esta compra: %1$.2f €</string>
     <string name="fr_over">Orçamento excedido em %1$.2f €</string>
     <string name="fr_approx">aprox. %1$.2f €</string>
+    <!-- // FIX: pt · FoodRadar 6cdb32b -->
+    <string name="widget_use_today">Consumir hoje</string>
+    <string name="rescue_contrast">Alto contraste</string>
+    <string name="rescue_contrast_detail">Cores mais fortes para os prazos de validade, contornos nítidos e cartões opacos</string>
+    <string name="rescue_privacy">Privacidade em resumo</string>
+    <string name="rescue_privacy_body">O FoodRadar guarda as credenciais IMAP no dispositivo e usa-as para iniciar sessão no serviço de e-mail. Os talões, as existências e os termos aprendidos são processados e guardados no dispositivo. A sincronização, a partilha e as cópias de segurança podem criar cópias fora da aplicação. O ficheiro JSON inclui, entre outros dados, as existências e os termos aprendidos, mas não as palavras-passe IMAP nem as imagens dos talões. Proteja o ficheiro na pasta Transferências.</string>
+    <string name="rescue_export">Exportar dados em JSON</string>
+    <string name="rescue_delete_terms">Apagar termos aprendidos e correções locais</string>
+    <string name="rescue_delete_logs">Apagar registo local da aplicação</string>
+    <string name="rescue_confirm">Apagar definitivamente apenas estes dados deste dispositivo? As existências, os talões e as cópias de segurança serão mantidos.</string>
+    <string name="rescue_deleted">Dados de aprendizagem locais apagados</string>
+    <string name="rescue_failed">A operação falhou. Tente novamente.</string>
+    <string name="rescue_logs">Partilhar registo de erros anonimizado</string>
+    <string name="rescue_no_logs">Sem avisos ou erros.</string>
+    <string name="rescue_soon">Quase a acabar</string>
+    <string name="rescue_wizard">Iniciar plano semanal sem desperdício</string>
+    <string name="rescue_empty">Não há alimentos correspondentes.</string>
+    <string name="rescue_step">Plano semanal · %1$d de 3</string>
+    <string name="rescue_select">Os alimentos cujo prazo termina hoje ou nos próximos cinco dias já estão selecionados. Verifique o seu estado antes de os consumir.</string>
+    <string name="rescue_combine">Escolha uma ideia com o que tem em casa.</string>
+    <string name="rescue_pan">Sobras salteadas · corte e salteie</string>
+    <string name="rescue_soup">Creme · coza até amolecer e triture</string>
+    <string name="rescue_bowl">Taça de pequeno-almoço · corte em cubos e envolva</string>
+    <string name="rescue_extras">O que falta na lista de compras?</string>
+    <string name="rescue_ready">Já tem todos os ingredientes ou estão na lista.</string>
+    <string name="rescue_next">Seguinte</string>
+    <string name="rescue_share">Partilhar a poupança semanal como imagem</string>
+    <string name="rescue_euros">Poupança de cerca de %1$.2f €</string>
+    <string name="rescue_co2">Cerca de %1$.2f kg de CO₂e evitados</string>
 </resources>

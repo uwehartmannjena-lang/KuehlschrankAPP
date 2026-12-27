@@ -903,4 +903,33 @@
     <string name="fr_left">Na te zakupy pozostało: %1$.2f €</string>
     <string name="fr_over">Przekroczenie budżetu: %1$.2f €</string>
     <string name="fr_approx">ok. %1$.2f €</string>
+    <!-- // FIX: pl · FoodRadar 6cdb32b -->
+    <string name="widget_use_today">Zużyj dziś</string>
+    <string name="rescue_contrast">Wysoki kontrast</string>
+    <string name="rescue_contrast_detail">Wyraziste kolory terminów ważności, wyraźne obramowania i nieprzezroczyste karty</string>
+    <string name="rescue_privacy">Prywatność w skrócie</string>
+    <string name="rescue_privacy_body">FoodRadar przechowuje dane logowania IMAP na urządzeniu i używa ich do logowania u dostawcy poczty. Paragony, zapasy i zapamiętane terminy są przetwarzane i przechowywane na urządzeniu. Synchronizacja, udostępnianie i tworzenie kopii zapasowych mogą powodować powstawanie kopii poza aplikacją. Plik JSON zawiera m.in. zapasy i zapamiętane terminy, ale nie zawiera haseł IMAP ani zdjęć paragonów. Zabezpiecz plik w folderze Pobrane.</string>
+    <string name="rescue_export">Eksportuj dane do JSON</string>
+    <string name="rescue_delete_terms">Usuń lokalne terminy i poprawki</string>
+    <string name="rescue_delete_logs">Wyczyść lokalny dziennik aplikacji</string>
+    <string name="rescue_confirm">Trwale usunąć tylko te dane z tego urządzenia? Zapasy, paragony i kopie zapasowe pozostaną bez zmian.</string>
+    <string name="rescue_deleted">Usunięto lokalne dane uczenia</string>
+    <string name="rescue_failed">Nie udało się wykonać operacji. Spróbuj ponownie.</string>
+    <string name="rescue_logs">Udostępnij zanonimizowany dziennik błędów</string>
+    <string name="rescue_no_logs">Brak ostrzeżeń i błędów.</string>
+    <string name="rescue_soon">Na wyczerpaniu</string>
+    <string name="rescue_wizard">Zaplanuj tydzień bez marnowania</string>
+    <string name="rescue_empty">Brak pasujących produktów.</string>
+    <string name="rescue_step">Plan tygodnia · %1$d z 3</string>
+    <string name="rescue_select">Wstępnie zaznaczono produkty z terminem ważności na dziś i najbliższe pięć dni. Sprawdź ich stan przed spożyciem.</string>
+    <string name="rescue_combine">Wybierz pomysł na danie z tego, co masz.</string>
+    <string name="rescue_pan">Resztki z patelni · pokrój i podsmaż</string>
+    <string name="rescue_soup">Zupa krem · ugotuj do miękkości i zblenduj</string>
+    <string name="rescue_bowl">Miska śniadaniowa · pokrój w kostkę i wymieszaj</string>
+    <string name="rescue_extras">Czego brakuje na liście zakupów?</string>
+    <string name="rescue_ready">Masz już wszystkie składniki lub są one na liście.</string>
+    <string name="rescue_next">Dalej</string>
+    <string name="rescue_share">Udostępnij tygodniowe oszczędności jako obraz</string>
+    <string name="rescue_euros">Oszczędność: ok. %1$.2f €</string>
+    <string name="rescue_co2">Emisje mniejsze o ok. %1$.2f kg CO₂e</string>
 </resources>

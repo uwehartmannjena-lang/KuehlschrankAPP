@@ -903,4 +903,33 @@
     <string name="fr_left">Available for this shop: %1$.2f €</string>
     <string name="fr_over">Over budget by %1$.2f €</string>
     <string name="fr_approx">approx. %1$.2f €</string>
+    <!-- // FIX: en · FoodRadar 6cdb32b -->
+    <string name="widget_use_today">Use today</string>
+    <string name="rescue_contrast">High contrast</string>
+    <string name="rescue_contrast_detail">Bolder expiry colours, clear outlines and solid cards</string>
+    <string name="rescue_privacy">Privacy at a glance</string>
+    <string name="rescue_privacy_body">FoodRadar stores your IMAP credentials locally and uses them to sign in to your email provider. Receipts, inventory and learned terms are processed and stored on your device. Sync, sharing or backups may create copies outside the app. The JSON export includes your inventory and learned terms, but no IMAP passwords or receipt images. Keep the file safe in Downloads.</string>
+    <string name="rescue_export">Export data as JSON</string>
+    <string name="rescue_delete_terms">Delete learned terms and corrections on this device</string>
+    <string name="rescue_delete_logs">Clear local app log</string>
+    <string name="rescue_confirm">Permanently delete only this data from this device? Your inventory, receipts and existing backups will be kept.</string>
+    <string name="rescue_deleted">Local learning data deleted</string>
+    <string name="rescue_failed">Something went wrong. Please try again.</string>
+    <string name="rescue_logs">Share anonymised error log</string>
+    <string name="rescue_no_logs">No warnings or errors.</string>
+    <string name="rescue_soon">Running low</string>
+    <string name="rescue_wizard">Start weekly rescue plan</string>
+    <string name="rescue_empty">No matching food items.</string>
+    <string name="rescue_step">Weekly rescue · %1$d of 3</string>
+    <string name="rescue_select">Items due today or in the next five days are preselected. Check the food before eating it.</string>
+    <string name="rescue_combine">Pick an idea using what you have.</string>
+    <string name="rescue_pan">Leftover stir-fry · chop and fry</string>
+    <string name="rescue_soup">Creamy soup · cook until soft and blend</string>
+    <string name="rescue_bowl">Breakfast bowl · dice and fold in</string>
+    <string name="rescue_extras">What’s missing from your shopping list?</string>
+    <string name="rescue_ready">You have everything or it’s already on your list.</string>
+    <string name="rescue_next">Next</string>
+    <string name="rescue_share">Share weekly savings as an image</string>
+    <string name="rescue_euros">About €%1$.2f saved</string>
+    <string name="rescue_co2">About %1$.2f kg CO₂e avoided</string>
 </resources>
