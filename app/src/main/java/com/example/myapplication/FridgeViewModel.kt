@@ -126,6 +126,26 @@ class FridgeViewModelFactory(private val dao: FridgeItemDao, private val context
     override fun <T : ViewModel> create(modelClass: Class<T>): T = FridgeViewModel(dao, context.applicationContext) as T
 }
 
+// FIX: Ungültige MHD-Angaben ohne Kalenderüberlauf ablehnen.
+internal fun parseExpiryDateFromText(text: String): Long? {
+    val dateRegex = Regex("""\b(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\b""")
+    val match = dateRegex.find(text) ?: return null
+    return try {
+        val day = match.groupValues[1].toInt()
+        val month = match.groupValues[2].toInt() - 1
+        var year = match.groupValues[3].toInt()
+        if (year < 100) year += 2000
+        val cal = Calendar.getInstance()
+        cal.isLenient = false
+        cal.clear()
+        cal.set(year, month, day, 23, 59, 59)
+        cal.set(Calendar.MILLISECOND, 0)
+        cal.timeInMillis
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}
+
 // FIX: Ein Mindestbestand von null deaktiviert den Nachkauf bei Teilverbrauch.
 internal fun needsPartialRestock(minStock: Int, remaining: Int) = minStock > 0 && remaining <= minStock
 
@@ -1692,21 +1712,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     // --- 7 ADVANCED FEATURES IMPLEMENTATION ---
 
     // Feature 1: Echtzeit-MHD-Erkennung per ML-Kit
-    fun detectExpiryDateFromText(text: String): Long? {
-        val dateRegex = Regex("""\b(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\b""")
-        val match = dateRegex.find(text) ?: return null
-        return try {
-            val day = match.groupValues[1].toInt()
-            val month = match.groupValues[2].toInt() - 1
-            var year = match.groupValues[3].toInt()
-            if (year < 100) year += 2000
-            val cal = Calendar.getInstance()
-            cal.set(year, month, day, 23, 59, 59)
-            cal.timeInMillis
-        } catch (_: Exception) {
-            null
-        }
-    }
+    fun detectExpiryDateFromText(text: String): Long? = parseExpiryDateFromText(text)
 
     // Feature 2: Intelligente Verbrauchs-Statistiken
     suspend fun getWasteTrendStats(timeFrame: StatisticsTimeFrame) =

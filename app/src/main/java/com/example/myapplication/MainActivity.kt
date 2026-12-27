@@ -175,7 +175,9 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
         try {
             val builder = android.os.StrictMode.VmPolicy.Builder()
             android.os.StrictMode.setVmPolicy(builder.build())
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w("StrictMode", e.javaClass.simpleName)
+        }
 
         currentIntentState.value = intent
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
@@ -671,7 +673,7 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
             throw e
         } catch (e: Throwable) {
             AppLogger.log(AppLogger.Level.ERROR, AppLogger.Category.IMPORT, "Intent-Verarbeitung fehlgeschlagen (${e.javaClass.simpleName})")
-            Log.e("ReceiptDebug", "Fehler beim Verarbeiten des Intents", e)
+            Log.w("ShareIntent", e.javaClass.simpleName)
             onShowMessage("Fehler beim Empfangen des Kassenbons.")
         }
     }
@@ -684,8 +686,9 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
                 cacheFile.delete()
             }
             val openStream: () -> java.io.InputStream? = {
-                if (uri.scheme == "file" && uri.path != null) {
-                    val p = uri.path!!
+                // FIX: Pfad einmal lesen, sonst weiterhin den ContentResolver verwenden.
+                val p = uri.path
+                if (uri.scheme == "file" && p != null) {
                     val candidatePaths = listOf(
                         p,
                         p.replace("/sdcard/", "/storage/emulated/0/"),
@@ -730,12 +733,20 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
                 null
             }
         } catch (e: CancellationException) {
-            try { if (cacheFile.exists()) cacheFile.delete() } catch (_: Exception) {}
+            try {
+                if (cacheFile.exists() && !cacheFile.delete()) Log.w("ShareCache", "Cleanup failed")
+            } catch (cleanup: Exception) {
+                Log.w("ShareCache", cleanup.javaClass.simpleName)
+            }
             throw e
         } catch (e: Throwable) {
-            try { if (cacheFile.exists()) cacheFile.delete() } catch (_: Exception) {}
+            try {
+                if (cacheFile.exists() && !cacheFile.delete()) Log.w("ShareCache", "Cleanup failed")
+            } catch (cleanup: Exception) {
+                Log.w("ShareCache", cleanup.javaClass.simpleName)
+            }
             AppLogger.log(AppLogger.Level.ERROR, AppLogger.Category.IMPORT, "Cache-Kopie fehlgeschlagen (${e.javaClass.simpleName})")
-            Log.e("ReceiptDebug", "Fehler beim Kopieren der URI in den Cache", e)
+            Log.w("ShareCache", e.javaClass.simpleName)
             null
         }
     }

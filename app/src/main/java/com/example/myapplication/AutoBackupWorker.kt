@@ -46,26 +46,20 @@ class AutoBackupWorker(
 
             val backupDir = File(context.filesDir, "autobackups").apply { mkdirs() }
             val dateStr = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.GERMANY).format(Date())
-            val tmp = File(backupDir, "foodradar_backup_$dateStr.json.tmp")
+            // FIX: Eigene temporäre Datei pro Lauf, Aufräumen auch bei Abbruch.
+            val tmp = File.createTempFile("foodradar_backup_${dateStr}_", ".json.tmp", backupDir)
             tempFile = tmp
             val targetFile = File(backupDir, "foodradar_backup_$dateStr.json")
 
             BufferedWriter(OutputStreamWriter(FileOutputStream(tmp), Charsets.UTF_8)).use { writer ->
                 Gson().toJson(backupPayload, writer)
             }
-            if (tmp.exists()) {
-                val success = tmp.renameTo(targetFile)
-                if (!success) {
-                    tmp.delete()
-                    AppLogger.log(
-                        AppLogger.Level.ERROR,
-                        AppLogger.Category.DB,
-                        "Auto-Backup fehlgeschlagen: Temporäre Datei konnte nicht umbenannt werden."
-                    )
-                    Log.e(TAG, "Auto-Backup: Umbenennen der temporären Backup-Datei fehlgeschlagen")
-                    return@withContext Result.failure()
-                }
+            if (!tmp.renameTo(targetFile)) {
+                AppLogger.log(AppLogger.Level.ERROR, AppLogger.Category.DB,
+                    "Auto-Backup: Temporäre Datei konnte nicht umbenannt werden.")
+                return@withContext Result.failure()
             }
+            tempFile = null
 
             val existingFiles = backupDir.listFiles()?.filter { it.isFile && it.name.startsWith("foodradar_backup_") && it.name.endsWith(".json") }
                 ?.sortedByDescending { it.lastModified() } ?: emptyList()
@@ -79,7 +73,7 @@ class AutoBackupWorker(
                             AppLogger.Category.DB,
                             "Altes Auto-Backup konnte nicht entfernt werden (${deleteErr.javaClass.simpleName})"
                         )
-                        Log.e(TAG, "Altes Backup konnte nicht gelöscht werden", deleteErr)
+                        Log.w(TAG, deleteErr.javaClass.simpleName)
                     }
                 }
             }
@@ -88,40 +82,21 @@ class AutoBackupWorker(
             prefs.edit().putString("last_auto_backup", SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date())).apply()
 
             Result.success()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
-            tempFile?.let { file ->
-                try {
-                    if (file.exists()) {
-                        file.delete()
-                    }
-                } catch (deleteErr: Exception) {
-                    AppLogger.log(
-                        AppLogger.Level.WARN,
-                        AppLogger.Category.DB,
-                        "Temporäre Backup-Datei konnte im Fehlerfall nicht gelöscht werden (${deleteErr.javaClass.simpleName})"
-                    )
-                    Log.e(TAG, "Temporäre Backup-Datei konnte nicht gelöscht werden", deleteErr)
-                }
-            }
-            AppLogger.log(
-                AppLogger.Level.ERROR,
-                AppLogger.Category.DB,
-                "Auto-Backup fehlgeschlagen (${e.javaClass.simpleName})"
-            )
-            Log.e(TAG, "Auto-Backup fehlgeschlagen", e)
+            AppLogger.log(AppLogger.Level.ERROR, AppLogger.Category.DB,
+                "Auto-Backup fehlgeschlagen (${e.javaClass.simpleName})")
             Result.failure()
         } finally {
             tempFile?.let { file ->
-                if (file.exists()) {
-                    try {
-                        file.delete()
-                    } catch (deleteErr: Exception) {
-                        AppLogger.log(
-                            AppLogger.Level.WARN,
-                            AppLogger.Category.DB,
-                            "Temporäre Backup-Datei konnte im finally-Block nicht entfernt werden (${deleteErr.javaClass.simpleName})"
-                        )
+                try {
+                    if (!file.delete() && file.exists()) {
+                        AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.DB,
+                            "Temporäre Backup-Datei konnte nicht entfernt werden.")
                     }
+                } catch (e: Exception) {
+                    Log.w(TAG, e.javaClass.simpleName)
                 }
             }
         }
