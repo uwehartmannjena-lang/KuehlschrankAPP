@@ -15,6 +15,7 @@ import java.util.UUID
 @Entity(
     tableName = "market_products",
     indices = [
+        Index(value = ["market_id"]), // FIX: Suchindex auch bei Neuinstallation.
         Index(value = ["receiptPattern"], name = "idx_market_products_receipt_pattern"),
         Index(value = ["cleanName"], name = "idx_market_products_clean_name")
     ]

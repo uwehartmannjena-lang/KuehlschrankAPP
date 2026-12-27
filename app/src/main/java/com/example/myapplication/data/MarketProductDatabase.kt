@@ -11,7 +11,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [MarketProductEntry::class, MarketProductFts::class, ProductEntity::class],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class MarketProductDatabase : RoomDatabase() {
@@ -181,6 +181,13 @@ abstract class MarketProductDatabase : RoomDatabase() {
             }
         }
 
+        // FIX: Suchindizes ohne Änderung der Bestandsdaten ergänzen.
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_market_products_market_id ON market_products (market_id)")
+            }
+        }
+
         val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 val hasMarketId = db.query("PRAGMA table_info(market_products)").use { cursor ->
@@ -304,6 +311,7 @@ abstract class MarketProductDatabase : RoomDatabase() {
                     """.trimIndent())
                     db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_products_receipt_pattern` ON `market_products` (`receiptPattern`)")
                     db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_products_clean_name` ON `market_products` (`cleanName`)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_market_products_market_id ON market_products (market_id)")
                     db.execSQL("""
                         INSERT INTO `market_products` (
                             `id`, `cleanName`, `receiptPattern`, `category`, `defaultStorage`,
@@ -335,7 +343,7 @@ abstract class MarketProductDatabase : RoomDatabase() {
                     "market_products.db"
                 )
                 .createFromAsset("database/market_products.db", legacyAssetCallback)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .build()
                 INSTANCE = instance
                 instance

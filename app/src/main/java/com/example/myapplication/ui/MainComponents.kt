@@ -2350,13 +2350,15 @@ fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
         )
     }
 
-    if (showFullReceiptImage && viewModel.receiptBitmap.value != null) {
+    // FIX: Dieselbe Bonaufnahme prüfen und anzeigen.
+    val fullReceipt = viewModel.receiptBitmap.value
+    if (showFullReceiptImage && fullReceipt != null) {
         AlertDialog(
             onDismissRequest = { showFullReceiptImage = false },
             confirmButton = { TextButton(onClick = { showFullReceiptImage = false }) { Text("Schließen") } },
             text = {
                 Image(
-                    bitmap = viewModel.receiptBitmap.value!!.asImageBitmap(),
+                    bitmap = fullReceipt.asImageBitmap(),
                     contentDescription = "Vollbild Bon",
                     modifier = Modifier.fillMaxWidth().heightIn(max = 450.dp),
                     contentScale = ContentScale.Fit
@@ -3556,9 +3558,10 @@ fun ModernFridgeItemCard(
                     }
 
                     // MHD-Fortschrittsbalken (Ampel-Farben)
-                    if (item.expiryDate != null) {
+                    val expiry = item.expiryDate
+                    if (expiry != null) {
                         Spacer(modifier = Modifier.height(4.dp))
-                        val totalDuration = (item.expiryDate!! - item.purchaseDate).coerceAtLeast(1L)
+                        val totalDuration = (expiry - item.purchaseDate).coerceAtLeast(1L)
                         val passedDuration = (System.currentTimeMillis() - item.purchaseDate).coerceAtLeast(0L)
                         val progress = (1f - (passedDuration.toFloat() / totalDuration.toFloat())).coerceIn(0f, 1f)
                         val barColor = when {
@@ -5259,8 +5262,13 @@ fun ProductInfoDialog(item: FridgeItem, viewModel: FridgeViewModel, onDismiss: (
                 }
 
                 // Status info (Ampelsystem)
+                val opened = item.openedDate
                 val (statusColor, statusInfo) = when {
-                    item.openedDate != null -> Pair(Color(0xFFFBC02D), "Geöffnet am ${SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(Date(item.openedDate!!))} (Noch $daysLeft Tage)")
+                    opened != null -> {
+                        val date = java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT).format(Date(opened))
+                        Pair(Color(0xFFFBC02D), if (daysLeft == null) stringResource(R.string.fr_opened, date)
+                            else stringResource(R.string.fr_opened_days, date, daysLeft))
+                    }
                     daysLeft == null -> Pair(Color(0xFF9E9E9E), "Kein Ablaufdatum")
                     daysLeft < 0 -> Pair(Color(0xFFE53935), "Abgelaufen!")
                     daysLeft <= 2 -> Pair(Color(0xFFFBC02D), if (daysLeft == 0) "Läuft heute ab" else "Bald fällig (noch $daysLeft Tage)")
@@ -5461,7 +5469,9 @@ fun WebCompanionDialog(
                             modifier = Modifier.clickable {
                                 try {
                                     uriHandler.openUri(url)
-                                } catch (e: Exception) {}
+                                } catch (e: Exception) {
+                                    android.util.Log.w("ProductLink", "Link konnte nicht geöffnet werden: ${e.javaClass.simpleName}")
+                                }
                             }
                         )
                     }
@@ -5672,9 +5682,10 @@ fun CarouselView(items: List<FridgeItem>, viewModel: FridgeViewModel, onEdit: (F
 
 @Composable
 fun CalendarView(items: List<FridgeItem>, viewModel: FridgeViewModel, onEdit: (FridgeItem) -> Unit, onLongClick: (FridgeItem) -> Unit) {
-    val grouped = items.filter { it.expiryDate != null }.groupBy { 
-        SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(Date(it.expiryDate!!))
-    }.toSortedMap(compareBy { SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).parse(it)?.time ?: 0L })
+    val grouped = items.mapNotNull { item ->
+        item.expiryDate?.let { date -> SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(Date(date)) to item }
+    }.groupBy({ it.first }, { it.second }).toSortedMap(compareBy { SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).parse(it)?.time ?: 0L })
+
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         grouped.forEach { (dateStr, items) ->

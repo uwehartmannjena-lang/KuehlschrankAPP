@@ -126,6 +126,9 @@ class FridgeViewModelFactory(private val dao: FridgeItemDao, private val context
     override fun <T : ViewModel> create(modelClass: Class<T>): T = FridgeViewModel(dao, context.applicationContext) as T
 }
 
+// FIX: Ein Mindestbestand von null deaktiviert den Nachkauf bei Teilverbrauch.
+internal fun needsPartialRestock(minStock: Int, remaining: Int) = minStock > 0 && remaining <= minStock
+
 class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Context) : ViewModel() {
     companion object {
         val STORAGE_LOCATIONS = listOf("Kühlschrank", "Gefrierfach", "Vorratskammer")
@@ -506,8 +509,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             val matchesSearch = criteria.searchInput.isBlank() || item.name.contains(criteria.searchInput, ignoreCase = true)
             val matchesExpiry = when (criteria.filterExpiryDays) {
                 0 -> true
-                -1 -> item.expiryDate != null && item.expiryDate!! < now
-                else -> item.expiryDate != null && (item.expiryDate!! - now) < TimeUnit.DAYS.toMillis(criteria.filterExpiryDays.toLong())
+                -1 -> item.expiryDate?.let { expiry -> expiry < now } == true
+                else -> item.expiryDate?.let { expiry -> (expiry - now) < TimeUnit.DAYS.toMillis(criteria.filterExpiryDays.toLong()) } == true
             }
             val matchesCategoryFilter = when (criteria.filterCategory) {
                 null, "Alle Kategorien" -> true
@@ -518,7 +521,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             }
             val locFilter = criteria.filterLocation
             val matchesLocation = if (locFilter == "BALD_ABLAUFEND") {
-                item.expiryDate != null && (item.expiryDate!! - now) < threeDaysMs
+                item.expiryDate?.let { expiry -> (expiry - now) < threeDaysMs } == true
             } else {
                 locFilter == null || item.storageLocation.equals(locFilter, ignoreCase = true)
             }
@@ -547,8 +550,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         val now = System.currentTimeMillis()
         val threeDaysMs = TimeUnit.DAYS.toMillis(3)
 
-        val expiredCount = items.count { it.expiryDate != null && it.expiryDate!! < now }
-        val expiringCount = items.count { it.expiryDate != null && (it.expiryDate!! - now) in 0..threeDaysMs }
+        val expiredCount = items.count { it.expiryDate?.let { expiry -> expiry < now } == true }
+        val expiringCount = items.count { it.expiryDate?.let { expiry -> (expiry - now) in 0..threeDaysMs } == true }
         val freshCount = (total - expiredCount - expiringCount).coerceAtLeast(0)
         val freshPct = if (total > 0) ((freshCount.toDouble() / total) * 100).toInt() else 100
 
@@ -815,7 +818,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Generiere Rezeptvorschläge...", "", null)
             val inventory = allFridgeItems.first()
             val soonExpiring = inventory.filter {
-                it.expiryDate != null && (it.expiryDate!! - System.currentTimeMillis()) < TimeUnit.DAYS.toMillis(4)
+                it.expiryDate?.let { expiry -> (expiry - System.currentTimeMillis()) < TimeUnit.DAYS.toMillis(4) } == true
             }
 
             val suggestions = mutableListOf<String>()
@@ -1524,7 +1527,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 dao.insertPriceRecord(PriceRecord(itemId = item.id, itemName = item.name, price = item.price, quantity = item.quantity, barcode = item.barcode))
                 val df = SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
                 val dateStr = df.format(Date(item.purchaseDate))
-                val storeStr = if (!item.supermarket.isNullOrBlank() && item.supermarket != "Supermarkt") item.supermarket!! else "Kaufland"
+                val storeStr = item.supermarket?.takeIf { it.isNotBlank() && it != "Supermarkt" } ?: "Kaufland"
                 dao.insertPurchaseHistoryEntry(
                     PurchaseHistoryEntry(
                         productName = item.name,
@@ -1724,7 +1727,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             val inventory = allFridgeItems.first()
             val now = System.currentTimeMillis()
             val expiringSoon = inventory.filter {
-                it.expiryDate != null && (it.expiryDate!! - now) <= TimeUnit.DAYS.toMillis(3)
+                it.expiryDate?.let { expiry -> (expiry - now) <= TimeUnit.DAYS.toMillis(3) } == true
             }.map { it.name }
 
             val ingredients = if (expiringSoon.isNotEmpty()) expiringSoon else inventory.take(3).map { it.name }
@@ -1784,12 +1787,14 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             if (remaining > 0.05) {
                 val newQty = remaining.toInt().coerceAtLeast(1)
                 dao.updateItem(item.copy(quantity = newQty))
-                if (newQty <= item.minStock) {
+                if (needsPartialRestock(item.minStock, newQty)) {
                     addToShoppingList(ShoppingItem(name = item.name, quantity = (item.minStock - newQty + 1).coerceAtLeast(1), unit = item.unit, urgency = "STOCK", note = "Mindestbestand unterschritten"))
                 }
             } else {
                 dao.deleteItem(item)
-                addToShoppingList(ShoppingItem(name = item.name, quantity = item.minStock.coerceAtLeast(1), unit = item.unit, urgency = "STOCK", note = "Teilmenge aufgebraucht"))
+                if (needsPartialRestock(item.minStock, 0)) {
+                    addToShoppingList(ShoppingItem(name = item.name, quantity = item.minStock.coerceAtLeast(1), unit = item.unit, urgency = "STOCK", note = "Teilmenge aufgebraucht"))
+                }
             }
             logAction("Teilmenge verbraucht ($consumedAmount)", item.name)
         }
@@ -2136,8 +2141,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 val fileName = getFileName(context, uri) ?: "unknown_image"
 
                 val tempFile = File(context.cacheDir, "temp_shared_image.jpg")
-                if (uri.scheme == "file" && uri.path != null && File(uri.path!!).exists() && File(uri.path!!).length() > 0) {
-                    val srcFile = File(uri.path!!)
+                val localFile = uri.path?.let { File(it) }
+                if (uri.scheme == "file" && localFile != null && localFile.exists() && localFile.length() > 0) {
+                    val srcFile = localFile
                     if (srcFile.absolutePath != tempFile.absolutePath) {
                         srcFile.copyTo(tempFile, overwrite = true)
                     }
@@ -2304,8 +2310,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 val fileName = getFileName(context, uri) ?: "unknown_pdf"
 
                 val tempFile = File(context.cacheDir, "temp_shared_receipt.pdf")
-                if (uri.scheme == "file" && uri.path != null && File(uri.path!!).exists() && File(uri.path!!).length() > 0) {
-                    val srcFile = File(uri.path!!)
+                val localFile = uri.path?.let { File(it) }
+                if (uri.scheme == "file" && localFile != null && localFile.exists() && localFile.length() > 0) {
+                    val srcFile = localFile
                     if (srcFile.absolutePath != tempFile.absolutePath) {
                         srcFile.copyTo(tempFile, overwrite = true)
                     }
@@ -2413,8 +2420,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
                     if (isPdfFile) {
                         val tempFile = File(context.cacheDir, "temp_multi_${index}.pdf")
-                        if (uri.scheme == "file" && uri.path != null && File(uri.path!!).exists()) {
-                            File(uri.path!!).copyTo(tempFile, overwrite = true)
+                        val localFile = uri.path?.let { File(it) }
+                        if (uri.scheme == "file" && localFile != null && localFile.exists()) {
+                            localFile.copyTo(tempFile, overwrite = true)
                         } else {
                             context.contentResolver.openInputStream(uri)?.use { input ->
                                 FileOutputStream(tempFile).use { output -> input.copyTo(output) }
@@ -2440,8 +2448,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         }
                     } else {
                         val tempFile = File(context.cacheDir, "temp_multi_${index}.jpg")
-                        if (uri.scheme == "file" && uri.path != null && File(uri.path!!).exists()) {
-                            File(uri.path!!).copyTo(tempFile, overwrite = true)
+                        val localFile = uri.path?.let { File(it) }
+                        if (uri.scheme == "file" && localFile != null && localFile.exists()) {
+                            localFile.copyTo(tempFile, overwrite = true)
                         } else {
                             context.contentResolver.openInputStream(uri)?.use { input ->
                                 FileOutputStream(tempFile).use { output -> input.copyTo(output) }
@@ -2586,8 +2595,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             val query = customQuery?.ifBlank { null } ?: cleanSearchTerm(item.name)
             try {
                 // 1. Suche per Barcode (falls vorhanden), sonst per bereinigtem Namen
-                val productData = if (!item.barcode.isNullOrBlank()) {
-                    val res = api.getProduktByBarcode(item.barcode!!)
+                val barcodeValue = item.barcode
+                val productData = if (!barcodeValue.isNullOrBlank()) {
+                    val res = api.getProduktByBarcode(barcodeValue)
                     if (res.status == 1) res.product else null
                 } else {
                     val searchRes = api.searchProduktByName(query)
@@ -2782,8 +2792,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         val isUserTaught = learnedEntry != null && learnedEntry.correctedName.isNotBlank()
 
         var name = when {
-            isUserTaught -> learnedEntry!!.correctedName
-            rawName.isNotBlank() && effectiveCorrections.containsKey(rawName) -> effectiveCorrections[rawName]!!
+            isUserTaught && learnedEntry != null -> learnedEntry.correctedName
+            rawName.isNotBlank() && effectiveCorrections.containsKey(rawName) -> effectiveCorrections[rawName] ?: item.name.trim()
             else -> item.name.trim()
         }
 
@@ -2954,9 +2964,10 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 val itemNotes = (p.rawText?.let { "RAW:$it" } ?: "") + marketTag + dateTag
 
                 // FIX: Keyword-Filterung für Haushalt und Tiernahrung integriert.
+                val suggestedStorage = p.defaultStorage
                 val defaultStorageLoc = when {
                     ReceiptImportSanitizer.isNonFood(p.name) || ReceiptImportSanitizer.isPetFood(p.name) -> "Vorratskammer"
-                    !p.defaultStorage.isNullOrBlank() -> p.defaultStorage!!
+                    !suggestedStorage.isNullOrBlank() -> suggestedStorage
                     else -> "Kühlschrank"
                 }
 
@@ -3236,8 +3247,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 // Finale Korrektur abspeichern, falls der Name manuell geändert wurde
                 teachItemCorrection(item, newName = item.name)
 
-                if (item.isDuplicate && item.importHash != null) {
-                    val existingList = dao.getItemsByImportHash(item.importHash!!)
+                val duplicateHash = item.importHash
+                if (item.isDuplicate && duplicateHash != null) {
+                    val existingList = dao.getItemsByImportHash(duplicateHash)
                     if (existingList.isNotEmpty()) {
                         existingList.forEach { existing ->
                             existing.name = item.name

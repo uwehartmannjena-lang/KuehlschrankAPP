@@ -18,6 +18,7 @@ import kotlinx.serialization.Transient
 @Entity(
     tableName = "fridge_items",
     indices = [
+        Index(value = ["item_name"]), // FIX: Suchindex auch bei Neuinstallation.
         Index(value = ["importHash"], unique = true),
         Index(value = ["expiry_date"]),
         Index(value = ["storage_location"]),

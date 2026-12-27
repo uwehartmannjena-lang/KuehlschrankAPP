@@ -1,3 +1,4 @@
+// FIX: Lokalisierte Anzeige, bestehende Datenwerte beibehalten.
 // FIX: Wochenplan-Buttons (Gekocht/Rezept) und Reste-Roulette einzeilig ohne Abschneiden gestaltet, Bottom-Padding für Heute-Tab erhöht und Sub-Tab-Callback für FAB-Steuerung ergänzt.
 package com.example.myapplication.ui
 
@@ -50,7 +51,7 @@ import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Eco
-import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Today
@@ -189,7 +190,7 @@ fun PlanScreen(
                             rouletteIngredients = inventory.shuffled().take(3)
                             showRouletteDialog = true
                         } else {
-                            Toast.makeText(context, "Kühlschrank ist leer!", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.fr_empty), Toast.LENGTH_SHORT).show()
                         }
                     }
                 )
@@ -208,7 +209,7 @@ fun PlanScreen(
                             rouletteIngredients = inventory.shuffled().take(3)
                             showRouletteDialog = true
                         } else {
-                            Toast.makeText(context, "Kühlschrank ist leer!", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.fr_empty), Toast.LENGTH_SHORT).show()
                         }
                     }
                 )
@@ -227,7 +228,7 @@ fun PlanScreen(
                     viewModel.consumeItem(item)
                 }
                 viewModel.deleteMealPlan(plan.id)
-                Toast.makeText(context, "'${plan.recipeTitle}' gekocht! Vorräte wurden abgebucht.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.fr_cooked, plan.recipeTitle), Toast.LENGTH_SHORT).show()
                 showCookedDialog = null
             }
         )
@@ -240,7 +241,7 @@ fun PlanScreen(
             onDismiss = { showAddMissingDialog = null },
             onAdd = { ingredientName ->
                 viewModel.addToShoppingList(ShoppingItem(name = ingredientName, quantity = 1, isChecked = false))
-                Toast.makeText(context, "'$ingredientName' zur Einkaufsliste hinzugefügt", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.fr_added, ingredientName), Toast.LENGTH_SHORT).show()
             }
         )
     }
@@ -253,12 +254,12 @@ fun PlanScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Casino, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Reste-Roulette", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.fr_roulette), fontWeight = FontWeight.Bold)
                 }
             },
             text = {
                 Column {
-                    Text("Dein Zufallstopf für heute:", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.fr_random), style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(8.dp))
                     rouletteIngredients.forEach { item ->
                         Row(
@@ -285,17 +286,17 @@ fun PlanScreen(
                 }) {
                     Icon(Icons.Default.Restaurant, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Chefkoch Suche")
+                    Text(stringResource(R.string.fr_search))
                 }
             },
             dismissButton = {
                 TextButton(onClick = {
-                    val recipeTitle = "Reste-Pfanne mit " + rouletteIngredients.joinToString(", ") { it.name }
+                    val recipeTitle = context.getString(R.string.fr_pan, rouletteIngredients.joinToString(", ") { it.name })
                     viewModel.addMealPlan(MealPlan(date = System.currentTimeMillis(), recipeTitle = recipeTitle))
-                    Toast.makeText(context, "Als Mahlzeit geplant!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.fr_planned), Toast.LENGTH_SHORT).show()
                     showRouletteDialog = false
                 }) {
-                    Text("Heute planen")
+                    Text(stringResource(R.string.fr_today))
                 }
             }
         )
@@ -311,7 +312,7 @@ fun PlanScreen(
                     mealType = mealType,
                     missingIngredients = missingIngredients,
                     onComplete = {
-                        Toast.makeText(context, "'$title' für Plan eingetragen!", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.fr_scheduled, title), Toast.LENGTH_SHORT).show()
                     }
                 )
                 showPlanMealDialog = false
@@ -517,7 +518,7 @@ fun TodayPlanTab(
                         ) {
                             topExpiring.forEach { item ->
                                 val color = getItemUrgencyColor(item.expiryDate)
-                                val displayName = if (item.name.isNotBlank()) item.name else "Unbekannter Artikel"
+                                val displayName = if (item.name.isNotBlank()) item.name else stringResource(R.string.fr_unknown)
                                 FilterChip(
                                     selected = true,
                                     onClick = {},
@@ -531,7 +532,7 @@ fun TodayPlanTab(
                         }
                     } else {
                         Text(
-                            "Aktuell keine dringend ablaufenden Vorräte.",
+                            stringResource(R.string.fr_fresh),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -657,14 +658,14 @@ fun WeeklyPlanTab(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Wochenplan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.fr_week), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
         }
 
         if (plans.isEmpty()) {
             item {
                 Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    Text("Keine geplanten Mahlzeiten vorhanden.", color = Color.Gray)
+                    Text(stringResource(R.string.fr_none), color = Color.Gray)
                 }
             }
         } else {
@@ -704,10 +705,10 @@ fun ChefkochLeftoversTab(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Restaurant, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Chefkoch Reste-Suche", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.fr_leftovers), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text("Wähle Zutaten aus deinem Vorrat und finde sofort Rezepte auf Chefkoch.de:", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    Text(stringResource(R.string.fr_choose), style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                     
                     Spacer(Modifier.height(12.dp))
 
@@ -744,7 +745,7 @@ fun ChefkochLeftoversTab(
                             Icon(Icons.Outlined.Casino, null, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                text = "Reste-Roulette",
+                                text = stringResource(R.string.fr_roulette),
                                 fontSize = 12.sp,
                                 maxLines = 1,
                                 softWrap = false,
@@ -766,9 +767,9 @@ fun ChefkochLeftoversTab(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.Eco, contentDescription = "Saison", tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Icon(Icons.Outlined.Eco, contentDescription = stringResource(R.string.fr_season), tint = MaterialTheme.colorScheme.onSecondaryContainer)
                             Spacer(Modifier.width(8.dp))
-                            Text("Frisch aus der Region", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Text(stringResource(R.string.fr_local), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(seasonal.joinToString(" • "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
@@ -778,7 +779,7 @@ fun ChefkochLeftoversTab(
         }
 
         item {
-            Text("Verfügbare Vorräte auswählen:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.fr_select), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
 
         items(inventory, key = { it.id }) { item ->
@@ -835,7 +836,7 @@ fun MealPlanCard(
     onAddMissing: () -> Unit
 ) {
     val context = LocalContext.current
-    val dateStr = remember(plan.date) { SimpleDateFormat("EEEE, dd.MM.yyyy", Locale.GERMANY).format(Date(plan.date)) }
+    val dateStr = remember(plan.date, Locale.getDefault()) { SimpleDateFormat("EEEE, dd.MM.yyyy", Locale.getDefault()).format(Date(plan.date)) }
 
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
@@ -849,7 +850,7 @@ fun MealPlanCard(
             ) {
                 Text(dateStr, fontWeight = FontWeight.Bold, color = viewModel.themeColor.value, style = MaterialTheme.typography.labelMedium)
                 IconButton(onClick = { viewModel.deleteMealPlan(plan.id) }) {
-                    Icon(Icons.Default.Delete, "Löschen", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Delete, stringResource(R.string.loeschen), tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
                 }
             }
 
@@ -872,7 +873,7 @@ fun MealPlanCard(
                     Icon(Icons.Outlined.Check, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "Gekocht",
+                        text = stringResource(R.string.plan_gekocht),
                         fontSize = 12.sp,
                         maxLines = 1,
                         softWrap = false,
@@ -892,10 +893,10 @@ fun MealPlanCard(
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Outlined.MenuBook, null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.AutoMirrored.Outlined.MenuBook, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "Rezept",
+                        text = stringResource(R.string.plan_rezept),
                         fontSize = 12.sp,
                         maxLines = 1,
                         softWrap = false,
@@ -907,7 +908,7 @@ fun MealPlanCard(
                     onClick = onAddMissing,
                     modifier = Modifier.size(40.dp)
                 ) {
-                    Icon(Icons.Outlined.AddShoppingCart, "Einkaufsliste", tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Outlined.AddShoppingCart, stringResource(R.string.shortcut_shopping_short), tint = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -933,10 +934,10 @@ fun CookedDeductDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Gekocht & Abbuchen", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.plan_meal_cooked), fontWeight = FontWeight.Bold) },
         text = {
             Column {
-                Text("Welche Vorräte wurden für '${plan.recipeTitle}' verbraucht?", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.fr_used, plan.recipeTitle), style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
                 LazyColumn(modifier = Modifier.heightIn(max = 240.dp)) {
                     items(inventory, key = { it.id }) { item ->
@@ -968,11 +969,11 @@ fun CookedDeductDialog(
                     onConfirmDeduct(selected)
                 }
             ) {
-                Text("Abbuchen & Erledigt")
+                Text(stringResource(R.string.fr_deduct))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Abbrechen") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.abbrechen)) }
         }
     )
 }
@@ -987,15 +988,15 @@ fun AddMissingIngredientsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Fehlende Zutat hinzufügen") },
+        title = { Text(stringResource(R.string.fr_missing)) },
         text = {
             Column {
-                Text("Füge eine fehlende Zutat für '$recipeTitle' zur Einkaufsliste hinzu:")
+                Text(stringResource(R.string.fr_add_missing, recipeTitle))
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = ingredientName,
                     onValueChange = { ingredientName = it },
-                    label = { Text("Zutat (z. B. Sahne, Knoblauch)") },
+                    label = { Text(stringResource(R.string.fr_ingredient)) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -1006,10 +1007,10 @@ fun AddMissingIngredientsDialog(
                     onAdd(ingredientName.trim())
                     ingredientName = ""
                 }
-            }) { Text("Auf die Einkaufsliste") }
+            }) { Text(stringResource(R.string.fr_shopping)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Schließen") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.email_guide_close)) }
         }
     )
 }
@@ -1031,7 +1032,8 @@ fun PlanMealDialog(
 ) {
     var mealTitle by remember { mutableStateOf("") }
     var missingIngredients by remember { mutableStateOf("") }
-    var selectedMealType by remember { mutableStateOf("Abendessen") }
+    val dinner = stringResource(R.string.meal_dinner)
+    var selectedMealType by remember(dinner) { mutableStateOf(dinner) }
 
     val labelHeute = stringResource(R.string.plan_heute)
     val labelMorgen = stringResource(R.string.plan_morgen)
@@ -1082,13 +1084,13 @@ fun PlanMealDialog(
                 OutlinedTextField(
                     value = mealTitle,
                     onValueChange = { mealTitle = it },
-                    label = { Text("Gericht / Rezept") },
-                    placeholder = { Text("z. B. Spaghetti Bolognese") },
+                    label = { Text(stringResource(R.string.fr_dish)) },
+                    placeholder = { Text(stringResource(R.string.fr_example)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Tag auswählen:", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.fr_day), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
 
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(
@@ -1104,7 +1106,7 @@ fun PlanMealDialog(
                     }
                 }
 
-                Text("Mahlzeit-Kategorie:", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.fr_type), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
 
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(
@@ -1123,9 +1125,9 @@ fun PlanMealDialog(
                 OutlinedTextField(
                     value = missingIngredients,
                     onValueChange = { missingIngredients = it },
-                    label = { Text("Fehlende Zutaten (optional)") },
-                    placeholder = { Text("z. B. Sahne, Knoblauch, Tomaten") },
-                    supportingText = { Text("Wird automatisch auf die Einkaufsliste gesetzt") },
+                    label = { Text(stringResource(R.string.fr_optional)) },
+                    placeholder = { Text(stringResource(R.string.fr_examples)) },
+                    supportingText = { Text(stringResource(R.string.plan_auto_shopping_note)) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -1140,12 +1142,12 @@ fun PlanMealDialog(
                 },
                 enabled = mealTitle.isNotBlank()
             ) {
-                Text("Planen")
+                Text(stringResource(R.string.plan_btn_plan))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Abbrechen")
+                Text(stringResource(R.string.abbrechen))
             }
         }
     )

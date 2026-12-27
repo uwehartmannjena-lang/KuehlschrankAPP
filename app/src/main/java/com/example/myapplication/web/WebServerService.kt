@@ -46,7 +46,7 @@ class WebServerService : Service() {
             createNotificationChannel()
             val notification = createNotification()
             val foregroundType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE // FIX: LAN-Verbindung zum Browser.
             } else {
                 0
             }
@@ -94,7 +94,8 @@ class WebServerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun acquireLocks() {
-        lockTimeoutHandler.removeCallbacks(releaseLocksRunnable)
+        // FIX: Wiederholte Starts verlängern das laufende Zeitlimit nicht.
+        if (wakeLock?.isHeld == true || wifiLock?.isHeld == true) return
         try {
             if (wakeLock?.isHeld != true) {
                 val powerManager = getSystemService(POWER_SERVICE) as PowerManager
@@ -125,10 +126,12 @@ class WebServerService : Service() {
                     acquire()
                 }
             }
-            lockTimeoutHandler.postDelayed(releaseLocksRunnable, LOCK_TIMEOUT_MS)
         } catch (e: Exception) {
             AppLogger.log(AppLogger.Level.ERROR, AppLogger.Category.UI, "WebServerService: WifiLock fehlgeschlagen (${e.javaClass.simpleName})")
             Log.e(TAG, "Fehler beim Anfordern des WifiLock", e)
+        } finally {
+            lockTimeoutHandler.removeCallbacks(releaseLocksRunnable)
+            lockTimeoutHandler.postDelayed(releaseLocksRunnable, LOCK_TIMEOUT_MS)
         }
     }
 

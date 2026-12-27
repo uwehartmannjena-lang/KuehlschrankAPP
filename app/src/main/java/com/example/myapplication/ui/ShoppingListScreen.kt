@@ -1,3 +1,4 @@
+// FIX: Lokalisierte Anzeige, bestehende Datenwerte beibehalten.
 // FIX: Supermarkt-Tour-Kopfbereich komprimiert, Kassensturz-Text "im Wagen" / "Wagen:" zweizeilig getrennt und Einheiten über getLocalizedUnit ("Packung") normalisiert.
 // FIX: Einkaufsliste-Layout repariert (LazyColumn mit weight(1f) direkt unter Eingabefeld, Budget-/Smart-Stock-Karten scrollbar integriert) und EditShoppingItemDialog-States per remember(item.id) abgesichert.
 // FIX: Alle verbliebenen deutschen UI-Texte, 3-Punkte-Menü, FAB-Überlagerung und Bottom-Nav-Labels in allen 9 Sprachen umgesetzt.
@@ -163,7 +164,7 @@ fun ShoppingListScreen(
                         value = newItemName,
                         onValueChange = { newItemName = it },
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("Neuer Artikel (z.B. Milch, Brot)...") },
+                        placeholder = { Text(stringResource(R.string.shop_add_placeholder)) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -188,7 +189,7 @@ fun ShoppingListScreen(
                     ) {
                         Icon(
                             Icons.Default.Add,
-                            contentDescription = "Hinzufügen",
+                            contentDescription = stringResource(R.string.hinzufuegen),
                             tint = MaterialTheme.colorScheme.onPrimary
                         )
                     }
@@ -226,13 +227,13 @@ fun ShoppingListScreen(
                         }
                         Spacer(Modifier.height(16.dp))
                         Text(
-                            text = "Deine Einkaufsliste ist leer",
+                            text = stringResource(R.string.shop_leere_hinweis),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "Füge neue Artikel oben hinzu oder plane deinen nächsten Einkauf.",
+                            text = stringResource(R.string.fr_hint),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -347,7 +348,7 @@ fun ShoppingListScreen(
                                         ) {
                                             Icon(
                                                 Icons.Default.RemoveCircleOutline,
-                                                contentDescription = "Weniger",
+                                                contentDescription = stringResource(R.string.fr_less),
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -363,7 +364,7 @@ fun ShoppingListScreen(
                                         ) {
                                             Icon(
                                                 Icons.Default.AddCircleOutline,
-                                                contentDescription = "Mehr",
+                                                contentDescription = stringResource(R.string.fr_more),
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -374,7 +375,7 @@ fun ShoppingListScreen(
                                         ) {
                                             Icon(
                                                 Icons.Default.Delete,
-                                                contentDescription = "Löschen",
+                                                contentDescription = stringResource(R.string.loeschen),
                                                 tint = MaterialTheme.colorScheme.error,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -508,13 +509,13 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                     ) {
                         Icon(
                             imageVector = Icons.Default.Checklist,
-                            contentDescription = "Einkaufsliste",
+                            contentDescription = stringResource(R.string.shortcut_shopping_short),
                             tint = if (!isSupermarketMode) Color(0xFF2E7D32) else MaterialTheme.colorScheme.outline,
                             modifier = Modifier.size(19.dp)
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "Einkaufsliste",
+                            stringResource(R.string.shortcut_shopping_short),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = if (!isSupermarketMode) FontWeight.Bold else FontWeight.Normal,
                             maxLines = 1,
@@ -574,7 +575,7 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Was möchtest du einkaufen?")
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, context.getString(R.string.fr_prompt))
                             }
                             speechRecognizerLauncher.launch(intent)
                         },
@@ -583,7 +584,7 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                             CircleShape
                         )
                     ) {
-                        Icon(Icons.Default.Mic, "Spracheingabe", tint = viewModel.themeColor.value)
+                        Icon(Icons.Default.Mic, stringResource(R.string.fr_voice), tint = viewModel.themeColor.value)
                     }
 
                     // Schnelleingabe Button
@@ -594,7 +595,7 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                             CircleShape
                         )
                     ) {
-                        Icon(Icons.Default.Speed, "Schnelleingabe", tint = viewModel.themeColor.value)
+                        Icon(Icons.Default.Speed, stringResource(R.string.fr_quick), tint = viewModel.themeColor.value)
                     }
 
                     // Messenger Teilen
@@ -605,7 +606,7 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                             CircleShape
                         )
                     ) {
-                        Icon(Icons.Default.Share, "Teilen", tint = viewModel.themeColor.value)
+                        Icon(Icons.Default.Share, stringResource(R.string.shop_teilen), tint = viewModel.themeColor.value)
                     }
 
                     // Options / Aufräumen Menu
@@ -617,14 +618,14 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                                 CircleShape
                             )
                         ) {
-                            Icon(Icons.Default.MoreVert, "Optionen")
+                            Icon(Icons.Default.MoreVert, stringResource(R.string.fr_opts))
                         }
                         DropdownMenu(
                             expanded = showCleanupMenu,
                             onDismissRequest = { showCleanupMenu = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Abgehakte aufräumen") },
+                                text = { Text(stringResource(R.string.shop_clean_up)) },
                                 onClick = {
                                     viewModel.clearCheckedShoppingItems()
                                     showCleanupMenu = false
@@ -632,7 +633,7 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                                 leadingIcon = { Icon(Icons.Outlined.DeleteSweep, null) }
                             )
                             DropdownMenuItem(
-                                text = { Text("Alle abgehakten einlagern") },
+                                text = { Text(stringResource(R.string.shop_store_all_checked)) },
                                 onClick = {
                                     viewModel.transferAllCheckedShoppingItemsToInventory()
                                     showCleanupMenu = false
@@ -640,7 +641,7 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                                 leadingIcon = { Icon(Icons.Outlined.Archive, null) }
                             )
                             DropdownMenuItem(
-                                text = { Text("In Zwischenablage kopieren") },
+                                text = { Text(stringResource(R.string.shop_copy_clipboard)) },
                                 onClick = {
                                     viewModel.copyShoppingListToClipboard(context, items)
                                     showCleanupMenu = false
@@ -685,7 +686,7 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                             BarcodeScannerIconButton(controller = barcodeScanner)
                             if (newItemInput.isNotBlank()) {
                                 IconButton(onClick = { newItemInput = "" }) {
-                                    Icon(Icons.Default.Close, "Löschen")
+                                    Icon(Icons.Default.Close, stringResource(R.string.loeschen))
                                 }
                             }
                         }
@@ -709,7 +710,7 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                     shape = RoundedCornerShape(16.dp),
                     contentPadding = PaddingValues(12.dp)
                 ) {
-                    Icon(Icons.Default.Add, "Hinzufügen")
+                    Icon(Icons.Default.Add, stringResource(R.string.hinzufuegen))
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -755,13 +756,13 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                             )
                             Spacer(Modifier.height(12.dp))
                             Text(
-                                "Deine Einkaufsliste ist leer",
+                                stringResource(R.string.shop_leere_hinweis),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Füge Artikel oben ein oder wähle Nachfüll-Vorschläge.",
+                                stringResource(R.string.fr_refill),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -951,8 +952,8 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                 itemToTransfer = null
                 coroutineScope.launch {
                     if (snackbarHostState.showSnackbar(
-                            message = "${item.name} nur abgehakt",
-                            actionLabel = "RÜCKGÄNGIG"
+                            message = context.getString(R.string.fr_checked, item.name),
+                            actionLabel = context.getString(R.string.freeze_undo)
                         ) == SnackbarResult.ActionPerformed
                     ) {
                         viewModel.setShoppingItemChecked(item, checked = false)
@@ -1031,7 +1032,7 @@ fun LiveBudgetCard(
 
                 if (totalCost > 0) {
                     Text(
-                        " ca.\u00A0${String.format(Locale.GERMANY, "%.2f\u00A0€", totalCost)}",
+                        stringResource(R.string.fr_approx, totalCost),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = if (isSupermarketMode) MaterialTheme.colorScheme.primary else themeColor,
@@ -1075,7 +1076,7 @@ fun LiveBudgetCard(
 
                     if (isSupermarketMode && totalCost > 0) {
                         Text(
-                            text = String.format(Locale.GERMANY, "Wagen: %.2f €  •  Offen: %.2f €", inCartCost, openCost),
+                            text = stringResource(R.string.fr_cart, inCartCost, openCost),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -1089,9 +1090,9 @@ fun LiveBudgetCard(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = if (remaining >= 0.0) {
-                            String.format(Locale.GERMANY, "Für diesen Einkauf noch verfügbar: %.2f €", remaining)
+                            stringResource(R.string.fr_left, remaining)
                         } else {
-                            String.format(Locale.GERMANY, "Einkaufsrahmen um %.2f € überschritten", -remaining)
+                            stringResource(R.string.fr_over, -remaining)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold,
@@ -1146,7 +1147,7 @@ fun AisleCategoryHeader(
                     color = themeColor
                 )
                 Text(
-                    "Supermarkt-Station $stationNumber von $totalStations",
+                    stringResource(R.string.fr_station, stationNumber, totalStations),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1179,7 +1180,11 @@ fun ModernShoppingItemCard(
     LaunchedEffect(item.name) {
         try {
             latestHistory = viewModel.getLatestPurchaseHistory(item.name)
-        } catch (_: Exception) {}
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("ShoppingList", "Kaufverlauf nicht verfügbar: ${e.javaClass.simpleName}")
+        }
     }
 
     ElevatedCard(
@@ -1259,7 +1264,7 @@ fun ModernShoppingItemCard(
                     ) {
                         Icon(
                             imageVector = getFavoriteIconVector(viewModel.favoriteIconName.value),
-                            contentDescription = if (item.isFavorite) "Favorit entfernen" else "Als Favorit markieren",
+                            contentDescription = if (item.isFavorite) stringResource(R.string.fr_remove) else stringResource(R.string.fr_fav),
                             tint = if (item.isFavorite) viewModel.favoriteIconColor.value else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
                             modifier = Modifier.size(20.dp)
                         )
@@ -1325,7 +1330,7 @@ fun ModernShoppingItemCard(
 
                     if (item.priceEstimate > 0) {
                         Text(
-                            "ca.\u00A0${String.format(Locale.GERMANY, "%.2f\u00A0€", item.priceEstimate * item.quantity)}",
+                            stringResource(R.string.fr_approx, item.priceEstimate * item.quantity),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary,
                             maxLines = 1,
@@ -1340,7 +1345,7 @@ fun ModernShoppingItemCard(
                             onClick = { viewModel.updateShoppingItemQuantity(item, item.quantity - 1) },
                             modifier = Modifier.size(28.dp)
                         ) {
-                            Icon(Icons.Default.RemoveCircleOutline, "Minus", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.RemoveCircleOutline, stringResource(R.string.fr_less), modifier = Modifier.size(18.dp))
                         }
 
                         Text(
@@ -1354,16 +1359,16 @@ fun ModernShoppingItemCard(
                             onClick = { viewModel.updateShoppingItemQuantity(item, item.quantity + 1) },
                             modifier = Modifier.size(28.dp)
                         ) {
-                            Icon(Icons.Default.AddCircleOutline, "Plus", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.AddCircleOutline, stringResource(R.string.fr_more), modifier = Modifier.size(18.dp))
                         }
 
                         IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Default.Edit, "Bearbeiten", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Icons.Default.Edit, stringResource(R.string.bearbeiten), modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 } else if (isSupermarketMode && !item.isChecked) {
                     IconButton(onClick = onToggle) {
-                        Icon(Icons.Default.ShoppingCart, "Gekauft", tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Default.ShoppingCart, stringResource(R.string.fr_bought), tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -1390,27 +1395,28 @@ fun TransferToInventoryDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
-                Text("Gekauft – In den Bestand einräumen?", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.shop_bought_dialog_title), fontWeight = FontWeight.Bold)
             }
         },
         text = {
             Column {
                 Text(
-                    "Soll '${item.name}' (${item.quantity} ${item.unit}) direkt mit Standard-MHD in deine Vorräte übernommen werden?",
+                    stringResource(R.string.fr_store, item.name, item.quantity, getLocalizedUnit(item.unit)),
                     style = MaterialTheme.typography.bodyMedium
                 )
 
                 Spacer(Modifier.height(12.dp))
 
-                Text("Lagerort wählen:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.shop_select_location), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    listOf("Kühlschrank", "Gefrierfach", "Vorratskammer").forEach { loc ->
+                    listOf("Kühlschrank" to R.string.kuehlschrank, "Gefrierfach" to R.string.gefrierfach,
+                        "Vorratskammer" to R.string.vorratskammer).forEach { (loc, labelId) ->
                         FilterChip(
                             selected = selectedLocation == loc,
                             onClick = { selectedLocation = loc },
-                            label = { Text(loc, style = MaterialTheme.typography.bodySmall) },
+                            label = { Text(stringResource(labelId), style = MaterialTheme.typography.bodySmall) },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -1424,12 +1430,12 @@ fun TransferToInventoryDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "Standard-Haltbarkeit:",
+                        stringResource(R.string.fr_life),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        "+ $expiryDays Tage (${detectedCategory.displayName})",
+                        stringResource(R.string.fr_days, expiryDays, detectedCategory.displayName),
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -1445,7 +1451,7 @@ fun TransferToInventoryDialog(
                 Icon(Icons.Default.Archive, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 // FIX: Zeilenumbruch-Schutz ergänzt
-                Text("In Bestand einräumen", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.shop_store_in_pantry), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
         },
         dismissButton = {
@@ -1454,7 +1460,7 @@ fun TransferToInventoryDialog(
                 shape = RoundedCornerShape(12.dp)
             ) {
                 // FIX: Zeilenumbruch-Schutz ergänzt
-                Text("Nur abhaken", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.shop_just_check), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
         }
     )
@@ -1478,14 +1484,14 @@ fun EditShoppingItemDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Artikel bearbeiten: ${item.name}", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.shop_edit_item_title, item.name), fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Notiz
                 OutlinedTextField(
                     value = noteInput,
                     onValueChange = { noteInput = it },
-                    label = { Text("Notiz (z.B. 'nur Bio', 'REWE Hausmarke')") },
+                    label = { Text(stringResource(R.string.shop_note_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1494,34 +1500,34 @@ fun EditShoppingItemDialog(
                 OutlinedTextField(
                     value = priceInput,
                     onValueChange = { priceInput = it },
-                    label = { Text("Geschätzter Preis in €") },
+                    label = { Text(stringResource(R.string.shop_estimated_price_label) + " (€)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 // Dringlichkeit (Urgency Traffic Light)
-                Text("Dringlichkeit:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.shop_urgency_label), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     FilterChip(
                         selected = selectedUrgency == "URGENT",
                         onClick = { selectedUrgency = "URGENT" },
                         leadingIcon = { Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFE53935))) },
-                        label = { Text("Dringend") },
+                        label = { Text(stringResource(R.string.shop_urgency_high)) },
                         modifier = Modifier.weight(1f)
                     )
                     FilterChip(
                         selected = selectedUrgency == "NORMAL",
                         onClick = { selectedUrgency = "NORMAL" },
                         leadingIcon = { Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFFB8C00))) },
-                        label = { Text("Normal") },
+                        label = { Text(stringResource(R.string.shop_urgency_normal)) },
                         modifier = Modifier.weight(1f)
                     )
                     FilterChip(
                         selected = selectedUrgency == "STOCK",
                         onClick = { selectedUrgency = "STOCK" },
                         leadingIcon = { Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF757575))) },
-                        label = { Text("Vorrat") },
+                        label = { Text(stringResource(R.string.shop_urgency_stock)) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -1538,13 +1544,13 @@ fun EditShoppingItemDialog(
                 }
             ) {
                 // FIX: Zeilenumbruch-Schutz ergänzt
-                Text("Speichern", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.speichern), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 // FIX: Zeilenumbruch-Schutz ergänzt
-                Text("Abbrechen", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.abbrechen), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
         }
     )
@@ -1563,13 +1569,13 @@ fun QuickInputDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Speed, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
-                Text("Schnelleingabe (Mehrere Artikel)", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.shop_quick_input_title), fontWeight = FontWeight.Bold)
             }
         },
         text = {
             Column {
                 Text(
-                    "Mehrere Artikel durch Komma oder neue Zeilen getrennt eingeben:",
+                    stringResource(R.string.fr_multi),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1577,7 +1583,7 @@ fun QuickInputDialog(
                 OutlinedTextField(
                     value = inputText,
                     onValueChange = { inputText = it },
-                    placeholder = { Text("z.B. Milch, Butter, 6 Eier, 2x Saft, 500g Hackfleisch") },
+                    placeholder = { Text(stringResource(R.string.shop_quick_input_placeholder)) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(140.dp),
@@ -1596,12 +1602,12 @@ fun QuickInputDialog(
             ) {
                 Icon(Icons.Default.Add, null)
                 Spacer(Modifier.width(4.dp))
-                Text("Alle hinzufügen")
+                Text(stringResource(R.string.shop_add_all))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Abbrechen")
+                Text(stringResource(R.string.abbrechen))
             }
         }
     )

@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     BudgetConfig::class, Receipt::class, CachedProduct::class, UserCorrection::class, UserLearnedCorrection::class,
     MarketProductEntry::class, MarketProductFts::class,
     PurchaseHistoryEntry::class, ProductRecall::class, ImportedReceiptEntity::class
-], version = 42, exportSchema = true)
+], version = 43, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun fridgeItemDao(): FridgeItemDao
     abstract fun userLearnedDao(): UserLearnedDao
@@ -168,6 +168,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // FIX: Suchindizes ohne Änderung der Bestandsdaten ergänzen.
+        val MIGRATION_42_43 = object : Migration(42, 43) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_fridge_items_expiry_date ON fridge_items (expiry_date)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_fridge_items_storage_location ON fridge_items (storage_location)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_fridge_items_barcode ON fridge_items (barcode)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_fridge_items_item_name ON fridge_items (item_name)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_fridge_items_isDeleted ON fridge_items (isDeleted)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_fridge_items_householdId ON fridge_items (householdId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_user_learned_corrections_ean ON UserLearnedCorrections (eanCode)")
+            }
+        }
+
         // FIX: Exakte Room-Indexnamen für fridge_items und UserLearnedCorrections in MIGRATION_41_42 ergänzt (behebt IllegalStateException beim App-Start).
         val MIGRATION_41_42 = object : Migration(41, 42) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -301,7 +314,7 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                 .addMigrations(
                     MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37,
-                    MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42
+                    MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43
                 )
                 .addMigrations(
                     legacyMigrationTo41(1), legacyMigrationTo41(2), legacyMigrationTo41(3), legacyMigrationTo41(4),
