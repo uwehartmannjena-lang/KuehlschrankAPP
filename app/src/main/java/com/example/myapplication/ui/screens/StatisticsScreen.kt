@@ -78,6 +78,7 @@ fun StatisticsScreen(
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 140.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        item { WeeklyBalanceShare(consumedItems) }
         // 1. Header mit Zeitraum-Filter & PDF-/Share-Export
         item {
             Row(

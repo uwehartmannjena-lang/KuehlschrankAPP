@@ -77,6 +77,28 @@ data class CostProjection(
 )
 
 object StatisticsHelper {
+    // FIX: Der Verbrauchsverlauf enthält weder Kaufpreis noch CO₂. Modellwerte offen ausweisen.
+    data class WeekBalance(val count: Long, val euros: Double, val co2Kg: Double)
+
+    fun weeklyBalance(consumed: List<ConsumedItem>, now: Long = System.currentTimeMillis()): WeekBalance {
+        val start = now - TimeUnit.DAYS.toMillis(7)
+        var count = 0L
+        var kg = 0.0
+        for (item in consumed) {
+            if (item.consumeDate <= start || item.consumeDate > now || item.quantity <= 0) continue
+            if (com.example.myapplication.ReceiptImportSanitizer.isNonFood(item.name) ||
+                com.example.myapplication.ReceiptImportSanitizer.isPetFood(item.name)) continue
+            count++
+            kg += item.quantity * when (item.unit.trim().lowercase(Locale.ROOT)) {
+                "g", "gramm", "ml", "milliliter" -> 0.001
+                "kg", "kilogramm", "l", "liter" -> 1.0
+                "cl" -> 0.01
+                else -> 0.25
+            }
+        }
+        return WeekBalance(count, kg * 4.0, kg * 2.0)
+    }
+
 
     fun calculateCostProjection(wasted: List<WastedItem>, timeFrame: StatisticsTimeFrame, now: Long = System.currentTimeMillis()): CostProjection {
         if (timeFrame != StatisticsTimeFrame.DIESER_MONAT) return CostProjection(0.0, false)

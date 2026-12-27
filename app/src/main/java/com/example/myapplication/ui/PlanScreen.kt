@@ -71,7 +71,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -142,7 +142,11 @@ fun PlanScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Navigation Tabs
-        TabRow(
+        // FIX: Zusätzliche Planerziele bleiben auch bei großer Schrift erreichbar.
+        var assistant by remember { mutableStateOf(false) }
+        if (assistant) RescueAssistant(viewModel, inventory) { assistant = false }
+        ScrollableTabRow(
+            edgePadding = 4.dp,
             selectedTabIndex = selectedTab,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
@@ -164,7 +168,13 @@ fun PlanScreen(
                 text = { Text(stringResource(R.string.plan_reste), fontWeight = FontWeight.Bold) },
                 icon = { Icon(Icons.Outlined.Restaurant, contentDescription = null, modifier = Modifier.size(20.dp)) }
             )
+            Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 },
+                text = { Text(stringResource(R.string.rescue_soon)) },
+                icon = { Icon(Icons.Outlined.Eco, null, Modifier.size(20.dp)) })
         }
+        androidx.compose.material3.FilledTonalButton(
+            onClick = { assistant = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+        ) { Text(stringResource(R.string.rescue_wizard)) }
 
         Spacer(Modifier.height(8.dp))
 
@@ -176,6 +186,7 @@ fun PlanScreen(
             label = "plan_tab_transition"
         ) { tab ->
             when (tab) {
+                3 -> SoonestInventory(inventory)
                 0 -> TodayPlanTab(
                     viewModel = viewModel,
                     mealPlanViewModel = mealPlanViewModel,

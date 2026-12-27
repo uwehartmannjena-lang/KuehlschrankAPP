@@ -283,6 +283,9 @@ class SettingsViewModel(val applicationContext: Context) : ViewModel() {
     private val _uiAppearance = MutableStateFlow(getUiAppearanceConfig(applicationContext))
     val uiAppearance: StateFlow<UiAppearanceConfig> = _uiAppearance.asStateFlow()
 
+    // FIX: Nur den Schalter speichern, damit die ursprüngliche Ampel erhalten bleibt.
+    fun setHighContrastMode(enabled: Boolean) = updateUiAppearance { it.copy(highContrastMode = enabled) }
+
     fun updateUiAppearance(update: (UiAppearanceConfig) -> UiAppearanceConfig) {
         val newConfig = update(_uiAppearance.value)
         _uiAppearance.value = newConfig
@@ -317,6 +320,7 @@ class SettingsViewModel(val applicationContext: Context) : ViewModel() {
                 layoutDensity = defaults.layoutDensity,
                 appFontScale = defaults.appFontScale,
                 highContrastText = defaults.highContrastText,
+                highContrastMode = defaults.highContrastMode,
                 productImageMode = defaults.productImageMode,
                 mhdDisplayMode = defaults.mhdDisplayMode,
                 navBarStyle = defaults.navBarStyle,
@@ -516,6 +520,23 @@ class SettingsViewModel(val applicationContext: Context) : ViewModel() {
         val safeDays = days.coerceIn(1, 30)
         _openedShelfLife.value = safeDays
         settingsPrefs.edit().putInt(PREF_OPENED_SHELF_LIFE, safeDays).apply()
+    }
+
+    // FIX: Beide lokalen Lernspeicher gemeinsam löschen, keine Bestandsdaten.
+    fun eraseLocalLearningOnly() {
+        viewModelScope.launch {
+            try {
+                db.fridgeItemDao().eraseLocalLearningOnly()
+                ReceiptImportSanitizer.setLearnedCorrections(emptyMap())
+                loadLearnedCorrections()
+                Toast.makeText(applicationContext, R.string.rescue_deleted, Toast.LENGTH_SHORT).show()
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                AppLogger.log(AppLogger.Level.ERROR, AppLogger.Category.DB, error.javaClass.simpleName)
+                Toast.makeText(applicationContext, R.string.rescue_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     fun clearLearnedCorrections() {

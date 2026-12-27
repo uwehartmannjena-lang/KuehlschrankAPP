@@ -140,6 +140,7 @@ data class UiAppearanceConfig(
     val layoutDensity: LayoutDensity = LayoutDensity.STANDARD,
     val appFontScale: Float = 1.0f,
     val highContrastText: Boolean = false,
+    val highContrastMode: Boolean = false,
     val productImageMode: ProductImageMode = ProductImageMode.LARGE,
     val mhdDisplayMode: MhdDisplayFormat = MhdDisplayFormat.DAYS_LEFT,
 

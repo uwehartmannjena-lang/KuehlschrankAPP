@@ -3321,7 +3321,8 @@ fun ModernFridgeItemCard(
     val daysLeft = item.expiryDate?.let { calculateDaysRemaining(it) }
     
     // Farbliches Ampelsystem: Grün (haltbar), Gelb (bald ablaufend in den nächsten 2 Tagen), Rot (abgelaufen)
-    val indicatorColor = when {
+    val contrastMode = com.example.myapplication.data.LocalUiAppearanceConfig.current.highContrastMode
+    val indicatorColor = if (contrastMode) contrastExpiryColor(daysLeft, 2) else when {
         daysLeft == null -> Color(0xFF9E9E9E)
         daysLeft < 0 -> Color(0xFFE53935)       // Rot (abgelaufen)
         daysLeft <= 2 -> Color(0xFFFBC02D)      // Gelb (bald ablaufend: <= 2 Tage)
@@ -3408,6 +3409,7 @@ fun ModernFridgeItemCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .offset { IntOffset(offsetX.roundToInt(), 0) }
+                .then(if (contrastMode) Modifier.border(2.dp, MaterialTheme.colorScheme.outline, cardShape) else Modifier)
                 .draggable(
                     state = draggableState,
                     orientation = Orientation.Horizontal,
@@ -3525,7 +3527,7 @@ fun ModernFridgeItemCard(
                         text = statusText,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (daysLeft != null && daysLeft < 0) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface,
+                        color = if (contrastMode) indicatorColor else if (daysLeft != null && daysLeft < 0) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
@@ -3564,7 +3566,7 @@ fun ModernFridgeItemCard(
                         val totalDuration = (expiry - item.purchaseDate).coerceAtLeast(1L)
                         val passedDuration = (System.currentTimeMillis() - item.purchaseDate).coerceAtLeast(0L)
                         val progress = (1f - (passedDuration.toFloat() / totalDuration.toFloat())).coerceIn(0f, 1f)
-                        val barColor = when {
+                        val barColor = if (contrastMode) indicatorColor else when {
                             daysLeft == null -> Color(0xFF9E9E9E)
                             daysLeft < 0 -> Color(0xFFE53935)
                             daysLeft <= 2 -> Color(0xFFFBC02D)
@@ -4108,6 +4110,8 @@ fun StatisticsView(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // FIX: Auch der Statistik-Reiter der Hauptnavigation nutzt die Wochenkarte.
+        item { com.example.myapplication.ui.screens.WeeklyBalanceShare(consumedItems) }
         // 1. Zeitraum-Filter & Teilen
         item {
             Row(

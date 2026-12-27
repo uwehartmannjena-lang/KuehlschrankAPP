@@ -83,7 +83,8 @@ fun FridgeItemCard(
     val isLowConfidence = item.confidence < 0.85f
     val config = com.example.myapplication.data.LocalUiAppearanceConfig.current
 
-    val statusColor = when {
+    val statusColor = if (config.highContrastMode)
+        com.example.myapplication.ui.contrastExpiryColor(days, 3) else when {
         days == null -> Color(0xFF9E9E9E)
         days < 0 -> Color(0xFFE53935) // Rot
         days <= 3 -> Color(0xFFFFB300) // Gelb / Bernstein
@@ -130,7 +131,9 @@ fun FridgeItemCard(
         )
     }
 
-    val cardBg = when (config.inventoryCardStyle) {
+    val cardBg = if (config.highContrastMode) {
+        if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+    } else when (config.inventoryCardStyle) {
         InventoryCardStyle.GLASSMORPHISM -> MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
         InventoryCardStyle.TICKET -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
         else -> when {
@@ -142,7 +145,8 @@ fun FridgeItemCard(
         }
     }
 
-    val cardBorder = when (config.inventoryCardStyle) {
+    val cardBorder = if (config.highContrastMode)
+        BorderStroke(if (isSelected) 3.dp else 2.dp, MaterialTheme.colorScheme.outline) else when (config.inventoryCardStyle) {
         InventoryCardStyle.GLASSMORPHISM -> BorderStroke(1.dp, Color.White.copy(alpha = 0.6f))
         InventoryCardStyle.TICKET -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         else -> if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null

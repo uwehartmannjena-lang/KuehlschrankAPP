@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -22,6 +23,18 @@ import com.example.myapplication.data.ExpiryCalendar
  */
 fun calculateDaysRemaining(expiryDateMs: Long): Int =
     ExpiryCalendar.daysRemaining(expiryDateMs)
+
+// FIX: Dunkle Ampel auf hellen Karten, helle Ampel im Nachtmodus.
+@Composable
+internal fun contrastExpiryColor(days: Int?, threshold: Int): Color {
+    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    return when {
+        days == null -> if (light) Color(0xFF334155) else Color(0xFFE2E8F0)
+        days < 0 -> if (light) Color(0xFF930019) else Color(0xFFFFA4AE)
+        days <= threshold -> if (light) Color(0xFF714000) else Color(0xFFFFDA70)
+        else -> if (light) Color(0xFF005331) else Color(0xFF82F6BD)
+    }
+}
 
 @Composable
 fun ExpiryLabel(expiryDateMs: Long, householdSize: Int = 1) {
@@ -40,7 +53,8 @@ fun ExpiryLabel(expiryDateMs: Long, householdSize: Int = 1) {
         else -> stringResource(R.string.mhd_days_left, daysRemaining)
     }
 
-    val labelColor = when {
+    val labelColor = if (com.example.myapplication.data.LocalUiAppearanceConfig.current.highContrastMode)
+        contrastExpiryColor(daysRemaining, warningThreshold) else when {
         daysRemaining < 0 -> Color(0xFFD32F2F) // Dunkelrot
         daysRemaining <= warningThreshold -> Color(0xFFF57C00) // Orange
         else -> Color(0xFF388E3C) // Grün

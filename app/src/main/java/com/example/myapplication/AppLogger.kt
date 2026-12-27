@@ -68,6 +68,19 @@ object AppLogger {
         log(Level.INFO, Category.IMPORT, "=== NEUE SCAN-SESSION STARTET (Quelle: $source) ===")
     }
 
+    // FIX: Nur bekannte Fehlertypen ausgeben. Auch freie Namen, Pfade, IPs,
+    // Mailadressen und mehrzeilige Boninhalte dürfen den Export nie erreichen.
+    private val privateToken = Regex("""(?<!\S)\S*[@/\\.:\d]\S*""")
+    private val diagnostic = Regex("""\b(?:IOException|SocketTimeoutException|SecurityException|IllegalArgumentException|SQLiteException|UnknownHostException|FileNotFoundException|TimeoutCancellationException|OutOfMemoryError|SSLHandshakeException)\b""")
+
+    fun exportAnonymizedErrorLogs(): String = _entries.value.asSequence()
+        .filter { it.level == Level.WARN || it.level == Level.ERROR }
+        .map { entry ->
+            val masked = privateToken.replace(entry.message, "…")
+            val reason = diagnostic.find(masked)?.value ?: "[maskiert]"
+            "[${entry.level}] [${entry.category}] $reason"
+        }.groupingBy { it }.eachCount().entries.joinToString("\n") { "${it.value} × ${it.key}" }
+
     fun exportAsText(): String {
         return _entries.value.joinToString("\n") { it.toString() }
     }

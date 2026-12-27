@@ -7,6 +7,33 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface FridgeItemDao {
+    // FIX: Nur verfügbare MHD-Artikel laden. Alte Widget-Aktionen nicht erneut verbuchen.
+    @Query("SELECT * FROM fridge_items WHERE isDeleted = 0 AND quantity > 0 AND expiry_date IS NOT NULL ORDER BY expiry_date, id LIMIT 3")
+    fun urgentWidgetItems(): Flow<List<FridgeItem>>
+
+    @Transaction
+    suspend fun consumeFromWidget(id: String, version: Long) {
+        val item = getItemById(id) ?: return
+        if (item.isDeleted || item.quantity <= 0 || item.expiryDate == null || item.lastModified != version) return
+        insertConsumedItem(ConsumedItem(name = item.name, quantity = item.quantity, unit = item.unit,
+            category = item.category, kcal = item.kcal))
+        deleteItem(item)
+    }
+
+    // FIX: Vergleich und Mengenänderung in derselben Room-Transaktion.
+    @Query("SELECT * FROM shopping_list WHERE urgency = 'STOCK' AND isChecked = 0 ORDER BY id")
+    suspend fun pendingStock(): List<ShoppingItem>
+
+    @Transaction
+    suspend fun addStock(item: ShoppingItem) {
+        val existing = pendingStock().firstOrNull { sameStockLine(it, item) }
+        if (existing == null) insertShoppingItem(item)
+        else updateShoppingItem(existing.copy(
+            quantity = Math.addExact(existing.quantity, item.quantity),
+            priceEstimate = existing.priceEstimate.takeIf { it > 0 } ?: item.priceEstimate
+        ))
+    }
+
 
     @Query("SELECT * FROM fridge_items WHERE isDeleted = 0 ORDER BY expiry_date ASC")
     fun getAllFridgeItems(): Flow<List<FridgeItem>>
@@ -249,6 +276,18 @@ interface FridgeItemDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertUserLearnedCorrection(correction: UserLearnedCorrection)
 
+    @Query("DELETE FROM learning_data")
+    suspend fun eraseLocalLearning()
+
+    @Query("DELETE FROM UserLearnedCorrections")
+    suspend fun eraseLocalCorrections()
+
+    @Transaction
+    suspend fun eraseLocalLearningOnly() {
+        eraseLocalLearning()
+        eraseLocalCorrections()
+    }
+
     @Query("SELECT * FROM learning_data")
     fun getAllLearningData(): Flow<List<LearningEntry>>
 
@@ -373,4 +412,11 @@ private fun logSyncConflict(reason: String) {
 private fun nextLocalTimestamp(previous: Long, proposed: Long): Long {
     val next = if (previous == Long.MAX_VALUE) Long.MAX_VALUE else previous + 1L
     return maxOf(next, proposed, System.currentTimeMillis())
+}
+
+internal fun sameStockLine(a: ShoppingItem, b: ShoppingItem): Boolean {
+    fun key(value: String?) = value.orEmpty().trim().lowercase().replace(Regex("""\s+"""), " ")
+    return !a.isChecked && !b.isChecked && a.urgency == "STOCK" && b.urgency == "STOCK" &&
+        key(a.name) == key(b.name) && key(a.unit) == key(b.unit) &&
+        key(a.category) == key(b.category) && key(a.store) == key(b.store)
 }

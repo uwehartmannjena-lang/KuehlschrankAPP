@@ -216,11 +216,19 @@ fun KuehlschrankProfiTheme(
     )
 
     androidx.compose.runtime.CompositionLocalProvider(
-        LocalUiAppearanceConfig provides config,
+        // FIX: Kontrast nur zur Darstellung anwenden.
+        LocalUiAppearanceConfig provides if (config.highContrastMode) config.copy(
+            mhdTrafficLightStyle = com.example.myapplication.data.MhdTrafficLightStyle.HIGH_CONTRAST,
+            highContrastText = true, cardOpacity = 1f
+        ) else config,
         androidx.compose.ui.platform.LocalDensity provides customDensity
     ) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = if (config.highContrastMode && !darkTheme) colorScheme.copy(
+                surface = Color.White, onSurface = Color.Black, onSurfaceVariant = Color(0xFF151B24),
+                outline = Color(0xFF253246), outlineVariant = Color(0xFF475569),
+                primary = Color(0xFF003D72), onPrimary = Color.White
+            ) else colorScheme,
             typography = AppTypography,
             shapes = Shapes(
                 small = RoundedCornerShape((config.cardCornerRadiusDp * 0.4f).toInt().coerceAtLeast(4).dp),

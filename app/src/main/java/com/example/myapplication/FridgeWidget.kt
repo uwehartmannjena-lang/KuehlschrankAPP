@@ -2,6 +2,15 @@
 package com.example.myapplication
 
 import android.content.Context
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.updateAll
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -67,19 +76,10 @@ class FridgeWidget : GlanceAppWidget() {
     }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val fridgeItems = try {
-            val db = AppDatabase.getDatabase(context)
-            val allItems = db.fridgeItemDao().getAllFridgeItemsSync()
-            // Nach Dringlichkeit sortieren: Ablaufende zuerst, danach frischere Lebensmittel
-            allItems.sortedWith(
-                compareBy<FridgeItem> { it.expiryDate == null }
-                    .thenBy { it.expiryDate ?: Long.MAX_VALUE }
-            )
-        } catch (e: Exception) {
-            emptyList()
-        }
-
+        // FIX: Room auch während einer laufenden Glance-Sitzung beobachten.
+        val urgent = AppDatabase.getDatabase(context).fridgeItemDao().urgentWidgetItems()
         provideContent {
+            val fridgeItems by urgent.collectAsState(initial = emptyList())
             GlanceTheme {
                 FridgeWidgetGlassContent(context, fridgeItems)
             }
@@ -118,7 +118,7 @@ class FridgeWidget : GlanceAppWidget() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "❄️ Kühlschrank",
+                    text = context.getString(R.string.widget_use_today),
                     style = TextStyle(
                         color = glassColor(TextWhite),
                         fontWeight = FontWeight.Bold,
@@ -163,7 +163,7 @@ class FridgeWidget : GlanceAppWidget() {
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Alles leer oder frisch verbraucht!\nTippe auf '+' zum Hinzufügen.",
+                        text = "Keine Artikel mit MHD.\nTippe auf '+' zum Hinzufügen.",
                         style = TextStyle(
                             color = glassColor(TextSecondary),
                             fontSize = 12.sp
@@ -176,7 +176,7 @@ class FridgeWidget : GlanceAppWidget() {
                         .fillMaxWidth()
                         .defaultWeight()
                 ) {
-                    items(items.take(8)) { item ->
+                    items(items) { item ->
                         FridgeItemGlassRow(item = item, openAppIntent = openAppIntent)
                         Spacer(modifier = GlanceModifier.height(4.dp))
                     }
@@ -194,11 +194,10 @@ class FridgeWidget : GlanceAppWidget() {
                 .fillMaxWidth()
                 .background(GlassCardBackground)
                 .cornerRadius(GlassCardRadius)
-                .padding(horizontal = 10.dp, vertical = 6.dp)
-                .clickable(actionStartActivity(openAppIntent)),
+                .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = GlanceModifier.defaultWeight()) {
+            Column(modifier = GlanceModifier.defaultWeight().clickable(actionStartActivity(openAppIntent))) {
                 Text(
                     text = item.name,
                     maxLines = 1,
@@ -226,6 +225,13 @@ class FridgeWidget : GlanceAppWidget() {
                     fontSize = 11.sp
                 )
             )
+            Button(
+                text = "✓",
+                modifier = GlanceModifier.width(52.dp).height(44.dp),
+                onClick = actionRunCallback<ConsumeWidgetAction>(actionParametersOf(
+                    widgetIdKey to item.id, widgetVersionKey to item.lastModified
+                ))
+            )
         }
     }
 
@@ -243,4 +249,25 @@ class FridgeWidget : GlanceAppWidget() {
 
     private fun calculateDaysRemaining(expiryDateMs: Long): Int =
         ExpiryCalendar.daysRemaining(expiryDateMs)
+}
+
+private val widgetIdKey = ActionParameters.Key<String>("article")
+private val widgetVersionKey = ActionParameters.Key<Long>("version")
+
+@androidx.annotation.Keep
+class ConsumeWidgetAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val id = parameters[widgetIdKey] ?: return
+        val version = parameters[widgetVersionKey] ?: return
+        try {
+            withContext(Dispatchers.IO) {
+                AppDatabase.getDatabase(context).fridgeItemDao().consumeFromWidget(id, version)
+            }
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            AppLogger.log(AppLogger.Level.ERROR, AppLogger.Category.DB, "Widget: ${error.javaClass.simpleName}")
+        }
+        FridgeWidget().updateAll(context)
+    }
 }

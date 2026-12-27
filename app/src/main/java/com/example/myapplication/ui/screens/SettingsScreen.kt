@@ -861,6 +861,7 @@ fun SettingsScreen(
                                 Spacer(Modifier.height(10.dp))
 
                                 // 4) Vorrat bereinigen & Duplikate prüfen
+                                ErrorLogShareButton()
                                 FilledTonalButton(
                                     onClick = { showInventoryCleanupDialog = true },
                                     modifier = Modifier.fillMaxWidth(),
@@ -1524,6 +1525,13 @@ fun SettingsScreen(
                                         minLabel = "90 %",
                                         maxLabel = "130 %",
                                         stepSize = 0.05f
+                                    )
+                                    ModernToggleRow(
+                                        title = stringResource(R.string.rescue_contrast),
+                                        subtitle = stringResource(R.string.rescue_contrast_detail),
+                                        icon = Icons.Outlined.Contrast,
+                                        checked = uiConfig.highContrastMode,
+                                        onCheckedChange = settingsViewModel::setHighContrastMode
                                     )
                                     ModernToggleRow(
                                         title = stringResource(R.string.set_high_contrast_title),
@@ -2324,7 +2332,10 @@ fun SettingsScreen(
                     }
                     item {
                         SettingsHighlightWrapper(isHighlighted = highlightSectionId == SettingsCategories.SUB_LEGAL) {
-                            LegalComplianceSection()
+                            Column {
+                                PrivacySummary(settingsViewModel)
+                                LegalComplianceSection()
+                            }
                         }
                     }
                 }
@@ -3478,3 +3489,56 @@ fun BetaTesterFeedbackSectionPreview() {
 
 
 
+
+// FIX: Lokaler Export, Löschung nur für ausdrücklich ausgewählte Daten.
+@Composable
+private fun PrivacySummary(settings: SettingsViewModel) {
+    val context = LocalContext.current
+    var confirm by remember { mutableStateOf<Int?>(null) }
+    Card(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.rescue_privacy), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.rescue_privacy_body), style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = { settings.createFullJsonBackup(context) }) {
+                Text(stringResource(R.string.rescue_export))
+            }
+            OutlinedButton(onClick = { confirm = R.string.rescue_delete_terms }) {
+                Text(stringResource(R.string.rescue_delete_terms))
+            }
+            OutlinedButton(onClick = { confirm = R.string.rescue_delete_logs }) {
+                Text(stringResource(R.string.rescue_delete_logs))
+            }
+        }
+    }
+    confirm?.let { target ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(stringResource(target)) },
+            text = { Text(stringResource(R.string.rescue_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = null
+                    if (target == R.string.rescue_delete_terms) settings.eraseLocalLearningOnly()
+                    else AppLogger.clear()
+                }) { Text(stringResource(R.string.loeschen)) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.abbrechen)) } }
+        )
+    }
+}
+
+@Composable
+private fun ErrorLogShareButton() {
+    val context = LocalContext.current
+    val title = stringResource(R.string.rescue_logs)
+    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
+        val report = AppLogger.exportAnonymizedErrorLogs()
+        if (report.isBlank()) Toast.makeText(context, R.string.rescue_no_logs, Toast.LENGTH_SHORT).show()
+        else try {
+            val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report)
+            context.startActivity(Intent.createChooser(intent, title))
+        } catch (error: android.content.ActivityNotFoundException) {
+            Toast.makeText(context, R.string.rescue_failed, Toast.LENGTH_SHORT).show()
+        }
+    }) { Text(title) }
+}

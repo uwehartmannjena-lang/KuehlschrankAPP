@@ -1601,7 +1601,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 val existing = if (existingItems.isNotEmpty()) existingItems.first() else dao.getAllFridgeItems().first().find { it.id == item.id }
 
                 if (existing != null && existing.quantity > item.minStock && item.quantity <= item.minStock) {
-                     addToShoppingList(ShoppingItem(name = item.name, quantity = item.minStock - item.quantity + 1, unit = item.unit, urgency = "STOCK", note = "Vorratsschutz"))
+                     addToShoppingList(ShoppingItem(name = item.name, quantity = item.minStock - item.quantity + 1, unit = item.unit, category = item.category, urgency = "STOCK", note = "Vorratsschutz"))
                 }
 
                 teachItemCorrection(item, newName = item.name)
@@ -1652,7 +1652,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             dao.deleteItem(item)
             if (item.minStock >= 0) {
                 val neededQuantity = item.minStock.coerceAtLeast(1)
-                addToShoppingList(ShoppingItem(name = item.name, quantity = neededQuantity, unit = item.unit, urgency = "STOCK", note = "Mindestbestand erreicht"))
+                addToShoppingList(ShoppingItem(name = item.name, quantity = neededQuantity, unit = item.unit, category = item.category, urgency = "STOCK", note = "Mindestbestand erreicht"))
             }
             logAction("Verbraucht", item.name)
         }
@@ -1685,11 +1685,11 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             if (newQuantity > 0) {
                 dao.updateItem(item.copy(quantity = newQuantity))
                 if (newQuantity <= item.minStock) {
-                    addToShoppingList(ShoppingItem(name = item.name, quantity = 1, unit = item.unit, urgency = "STOCK", note = "Vorrat unterschritten"))
+                    addToShoppingList(ShoppingItem(name = item.name, quantity = 1, unit = item.unit, category = item.category, urgency = "STOCK", note = "Vorrat unterschritten"))
                 }
             } else {
                 dao.deleteItem(item)
-                addToShoppingList(ShoppingItem(name = item.name, quantity = 1, unit = item.unit, urgency = "STOCK", note = "Aufgebraucht"))
+                addToShoppingList(ShoppingItem(name = item.name, quantity = 1, unit = item.unit, category = item.category, urgency = "STOCK", note = "Aufgebraucht"))
             }
             logAction("Verbraucht", item.name)
         }
@@ -1794,12 +1794,12 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 val newQty = remaining.toInt().coerceAtLeast(1)
                 dao.updateItem(item.copy(quantity = newQty))
                 if (needsPartialRestock(item.minStock, newQty)) {
-                    addToShoppingList(ShoppingItem(name = item.name, quantity = (item.minStock - newQty + 1).coerceAtLeast(1), unit = item.unit, urgency = "STOCK", note = "Mindestbestand unterschritten"))
+                    addToShoppingList(ShoppingItem(name = item.name, quantity = (item.minStock - newQty + 1).coerceAtLeast(1), unit = item.unit, category = item.category, urgency = "STOCK", note = "Mindestbestand unterschritten"))
                 }
             } else {
                 dao.deleteItem(item)
                 if (needsPartialRestock(item.minStock, 0)) {
-                    addToShoppingList(ShoppingItem(name = item.name, quantity = item.minStock.coerceAtLeast(1), unit = item.unit, urgency = "STOCK", note = "Teilmenge aufgebraucht"))
+                    addToShoppingList(ShoppingItem(name = item.name, quantity = item.minStock.coerceAtLeast(1), unit = item.unit, category = item.category, urgency = "STOCK", note = "Teilmenge aufgebraucht"))
                 }
             }
             logAction("Teilmenge verbraucht ($consumedAmount)", item.name)
@@ -1828,7 +1828,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             
             // Auto-Nachschub: Wenn der Artikel im Müll landet und minStock definiert ist
             if (item.minStock >= 0) { // oder > 0, aber generell auch bei 0 für auto-rebuy
-                addToShoppingList(ShoppingItem(name = item.name, quantity = 1, unit = item.unit, urgency = "STOCK", note = "Weggeworfen, Nachschub benötigt"))
+                addToShoppingList(ShoppingItem(name = item.name, quantity = 1, unit = item.unit, category = item.category, urgency = "STOCK", note = "Weggeworfen, Nachschub benötigt"))
             }
 
             logAction("Müll", item.name)
@@ -2076,7 +2076,10 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         viewModelScope.launch {
             val estPrice = if (item.priceEstimate == 0.0) getEstimatedPrice(item.name) else item.priceEstimate
             val cat = if (item.category.isNullOrBlank()) CategoryDetector.detectCategory(item.name).displayName else item.category
-            dao.insertShoppingItem(item.copy(priceEstimate = estPrice, category = cat))
+            // FIX: Nur automatische Nachbestellungen zusammenfassen.
+            val prepared = item.copy(priceEstimate = estPrice, category = cat)
+            if (prepared.urgency == "STOCK" && !prepared.isChecked) dao.addStock(prepared)
+            else dao.insertShoppingItem(prepared)
         }
     }
 
