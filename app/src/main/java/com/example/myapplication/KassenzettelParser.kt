@@ -7,6 +7,7 @@
 // FIX: Unqualifizierte lowercase()/uppercase()-Aufrufe auf Locale.ROOT umgestellt (tr-TR I/ı-Absicherung).
 // FIX: Kaufdatum-Erkennung (inkl. gestörter Datumszeilen & ohne Jahr) mit dateDetected-Flag, Phantomzeilen-/K-Card-XTRA-/Beutel-Filter und Gewichts-Stückzahl-Schutz gehärtet.
 // FIX: Stitch-First OCR-Seitenverschmelzung (stitchOcrPages), seitenübergreifende Datums-Extraktion und strikter Werbezeilen-Filter ("Sie sparen") ergänzt.
+// FIX: stitchOcrPages auf 50-Zeilen-Suchfenster, Leerzeichen-/OCR-Dreher-Normalisierung (>= 0.72), Skip/Gap-Toleranz (>= 65%) und Cross-Page-Duplikat-Sicherung erweitert.
 package com.example.myapplication
 
 import android.content.Context
@@ -611,26 +612,34 @@ object KassenzettelParser {
     private fun normalizeLineForStitching(line: String): String {
         return ReceiptImportSanitizer.fixUmlautsAndEncoding(line)
             .lowercase(Locale.ROOT)
-            .replace("ä", "ae")
-            .replace("ö", "oe")
-            .replace("ü", "ue")
-            .replace("ß", "ss")
-            .replace(Regex("""-?\d+[,.]\d{2}\s*[ab12*#€]?"""), " ")
-            .replace(Regex("""\d+"""), " ")
-            .replace(Regex("""[^a-z]+"""), " ")
+            .replace("ä", "a")
+            .replace("ö", "o")
+            .replace("ü", "u")
+            .replace("ß", "s")
+            .replace(Regex("""-?\d+[,.]\d{2}\s*[ab12*#€]?"""), "")
+            .replace(Regex("""\d+"""), "")
+            .replace(Regex("""[\s._\-/]+"""), "")
+            .replace(Regex("""[^a-z]+"""), "")
             .trim()
     }
 
     private fun stitchLinesMatch(normA: String, normB: String): Boolean {
         if (normA.isBlank() || normB.isBlank()) return false
         if (normA == normB) return true
-        if (normA.length >= 4 && normB.length >= 4) {
-            return ReceiptImportSanitizer.calculateSimilarity(normA, normB) >= 0.85
+        val minLen = minOf(normA.length, normB.length)
+        if (minLen >= 4) {
+            if (ReceiptImportSanitizer.calculateSimilarity(normA, normB) >= 0.72) return true
+        }
+        if (minLen >= 6) {
+            if (normA.contains(normB) || normB.contains(normA)) return true
+            var prefix = 0
+            while (prefix < minLen && normA[prefix] == normB[prefix]) prefix++
+            if (prefix >= 6 && prefix.toDouble() / minLen.toDouble() >= 0.72) return true
         }
         return false
     }
 
-    // FIX: Reine, testbare Stitch-First-Funktion zum nahtlosen Verschmelzen überlappender OCR-Seiten (>= 2 aufeinanderfolgende Zeilen).
+    // FIX: Robustes Stitch-First OCR-Seiten-Merging mit 50-Zeilen-Fenster, OCR-Dreher-Toleranz (>= 0.72) und Gap/Skip-Toleranz (Quote >= 65 %).
     fun stitchOcrPages(pageLines: List<List<String>>): List<String> {
         val nonEmptyPages = pageLines
             .map { lines -> lines.map { it.trim() }.filter { it.isNotBlank() } }
@@ -645,42 +654,96 @@ object KassenzettelParser {
             val nextPage = nonEmptyPages[pageIdx]
             val nextNorm = nextPage.map { normalizeLineForStitching(it) }
 
-            val tailSearchStart = (stitched.size - 25).coerceAtLeast(0)
-            val headSearchLimit = minOf(nextPage.size, 25)
+            val tailSearchStart = (stitched.size - 50).coerceAtLeast(0)
+            val headSearchLimit = minOf(nextPage.size, 50)
 
-            var bestBlockLen = 0
+            var bestMatchedAnchors = 0
+            var bestSpanLen = 0
             var bestNextEndIdx = -1
             var bestPrevEndIdx = stitched.size
+
+            fun linesMatchAt(idxA: Int, idxB: Int): Boolean {
+                val a = stitchedNorm[idxA]
+                val b = nextNorm[idxB]
+                return if (a.isBlank() && b.isBlank()) {
+                    stitched[idxA].replace(" ", "") == nextPage[idxB].replace(" ", "")
+                } else {
+                    stitchLinesMatch(a, b)
+                }
+            }
 
             for (i in tailSearchStart until stitched.size) {
                 if (stitchedNorm[i].isBlank()) continue
                 for (j in 0 until headSearchLimit) {
                     if (!stitchLinesMatch(stitchedNorm[i], nextNorm[j])) continue
-                    var len = 0
-                    while (i + len < stitched.size && j + len < nextPage.size) {
-                        val a = stitchedNorm[i + len]
-                        val b = nextNorm[j + len]
-                        val matches = if (a.isBlank() && b.isBlank()) {
-                            stitched[i + len].replace(" ", "") == nextPage[j + len].replace(" ", "")
+
+                    var curA = i
+                    var curB = j
+                    var matchedLines = 0
+                    var matchedAnchors = 0
+                    var totalSteps = 0
+                    var lastMatchEndA = i
+                    var lastMatchEndB = j
+
+                    while (curA < stitched.size && curB < nextPage.size) {
+                        if (linesMatchAt(curA, curB)) {
+                            matchedLines++
+                            if (stitchedNorm[curA].isNotBlank()) matchedAnchors++
+                            totalSteps++
+                            curA++
+                            curB++
+                            lastMatchEndA = curA
+                            lastMatchEndB = curB
                         } else {
-                            stitchLinesMatch(a, b)
+                            // Mindestens 1 nicht-passende Zwischenzeile (Skip/Gap oder OCR-Ausreißer) tolerieren
+                            val canSubstitute = curA + 1 < stitched.size && curB + 1 < nextPage.size &&
+                                linesMatchAt(curA + 1, curB + 1)
+                            val canSkipA = curA + 1 < stitched.size && linesMatchAt(curA + 1, curB)
+                            val canSkipB = curB + 1 < nextPage.size && linesMatchAt(curA, curB + 1)
+                            val canSkip2 = curA + 2 < stitched.size && curB + 2 < nextPage.size &&
+                                linesMatchAt(curA + 2, curB + 2)
+
+                            when {
+                                canSubstitute -> {
+                                    totalSteps++
+                                    curA++
+                                    curB++
+                                }
+                                canSkipA -> {
+                                    totalSteps++
+                                    curA++
+                                }
+                                canSkipB -> {
+                                    totalSteps++
+                                    curB++
+                                }
+                                canSkip2 && matchedAnchors >= 2 -> {
+                                    totalSteps += 2
+                                    curA += 2
+                                    curB += 2
+                                }
+                                else -> break
+                            }
                         }
-                        if (!matches) break
-                        len++
                     }
-                    var anchorLines = 0
-                    for (k in 0 until len) {
-                        if (stitchedNorm[i + k].isNotBlank()) anchorLines++
-                    }
-                    if (anchorLines >= 2 && (len > bestBlockLen || (len == bestBlockLen && i + len > bestPrevEndIdx))) {
-                        bestBlockLen = len
-                        bestPrevEndIdx = i + len
-                        bestNextEndIdx = j + len
+
+                    val spanLen = maxOf(lastMatchEndA - i, lastMatchEndB - j)
+                    val ratio = if (totalSteps > 0) matchedLines.toDouble() / totalSteps.toDouble() else 0.0
+                    if (matchedAnchors >= 2 && ratio >= 0.65) {
+                        val isBetter = matchedAnchors > bestMatchedAnchors ||
+                            (matchedAnchors == bestMatchedAnchors && spanLen > bestSpanLen) ||
+                            (matchedAnchors == bestMatchedAnchors && spanLen == bestSpanLen && lastMatchEndA > bestPrevEndIdx)
+                        if (isBetter) {
+                            bestMatchedAnchors = matchedAnchors
+                            bestSpanLen = spanLen
+                            bestPrevEndIdx = lastMatchEndA
+                            bestNextEndIdx = lastMatchEndB
+                        }
                     }
                 }
             }
 
-            if (bestBlockLen >= 2 && bestNextEndIdx >= 0) {
+            if (bestMatchedAnchors >= 2 && bestNextEndIdx >= 0) {
                 while (stitched.size > bestPrevEndIdx) {
                     stitched.removeAt(stitched.lastIndex)
                     stitchedNorm.removeAt(stitchedNorm.lastIndex)
@@ -696,6 +759,25 @@ object KassenzettelParser {
         }
 
         return stitched
+    }
+
+    // FIX: Zweite Sicherung gegen Artikel-Duplikate aus unterschiedlichen pageIndex-Bereichen (echte Doppelkäufe auf derselben Seite bleiben erhalten).
+    fun deduplicateCrossPageProducts(products: List<Product>): List<Product> {
+        if (products.size <= 1) return products
+        val result = mutableListOf<Product>()
+        for (candidate in products) {
+            val candNorm = normalizeLineForStitching(candidate.name)
+            val isCrossPageDup = candNorm.isNotBlank() && result.any { existing ->
+                existing.pageIndex != candidate.pageIndex &&
+                    existing.quantity == candidate.quantity &&
+                    abs(existing.price - candidate.price) <= 0.02 &&
+                    stitchLinesMatch(normalizeLineForStitching(existing.name), candNorm)
+            }
+            if (!isCrossPageDup) {
+                result.add(candidate)
+            }
+        }
+        return result
     }
 
     fun extractOrderedVisionLinesWithPositions(

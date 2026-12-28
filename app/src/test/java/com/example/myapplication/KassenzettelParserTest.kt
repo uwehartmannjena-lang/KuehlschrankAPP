@@ -394,4 +394,53 @@ class KassenzettelParserTest {
         assertEquals(1.09, result.products.single().price, 0.001)
         assertFalse(ReceiptImportSanitizer.isFoodItem("Sie Sparen 30% Oder Eur"))
     }
+
+    // FIX: Unit-Test für reale OCR-Dreher aus dem 3-Seiten-Kaufland-Video und Cross-Page-Duplikat-Sicherung ergänzt.
+    @Test
+    fun `test stitchOcrPages handles real OCR typos and gaps across 3 overlapping pages`() {
+        val page1 = listOf(
+            "KAUFLAND",
+            "PREIS EUR",
+            "One Bifensis 750g 3,99 A",
+            "Activia Joghurt 1,99 B",
+            "American Burger 2,49 B",
+            "Apfelrotkohl 1,49 B"
+        )
+        val page2 = listOf(
+            "One Bifens Is 7509 3,99 A",
+            "Act Ivia Jnghur D 1,99 B",
+            "OCR-Rauschen ###",
+            "America Bc 2,49 B",
+            "Apfelrotkoht 1,49 B",
+            "Räucherlachs 3,29 B",
+            "Niv Seife Soft 1,59 A",
+            "Eisbergsalat St 0,99 B"
+        )
+        val page3 = listOf(
+            "Xnl Raucher Lachs 3,29 B",
+            "Niv Seife Soft R 1,59 A",
+            "Eisbergsa Lat St 0,99 B",
+            "Frischmilch 1,09 B",
+            "SUMME 16,92",
+            "Datum 23.12.26 10:19 Uhr"
+        )
+
+        val stitched = KassenzettelParser.stitchOcrPages(listOf(page1, page2, page3))
+        assertEquals(1, stitched.count { it.contains("Bifens", ignoreCase = true) })
+        assertEquals(1, stitched.count { it.contains("Act", ignoreCase = true) })
+        assertEquals(1, stitched.count { it.contains("America", ignoreCase = true) })
+        assertEquals(1, stitched.count { it.contains("Apfelrotkoh", ignoreCase = true) })
+        assertEquals(1, stitched.count { it.contains("lachs", ignoreCase = true) })
+        assertEquals(1, stitched.count { it.contains("Niv Seife", ignoreCase = true) })
+        assertEquals(1, stitched.count { it.contains("Eisbergsa", ignoreCase = true) })
+        assertEquals(1, stitched.count { it.contains("Frischmilch", ignoreCase = true) })
+
+        val crossPage = listOf(
+            Product(name = "Apfelrotkohl", price = 1.49, quantity = 1, pageIndex = 0),
+            Product(name = "Apfelrotkohl", price = 1.49, quantity = 1, pageIndex = 0),
+            Product(name = "Apfelrotkoht", price = 1.49, quantity = 1, pageIndex = 1)
+        )
+        val deduped = KassenzettelParser.deduplicateCrossPageProducts(crossPage)
+        assertEquals(2, deduped.size)
+    }
 }

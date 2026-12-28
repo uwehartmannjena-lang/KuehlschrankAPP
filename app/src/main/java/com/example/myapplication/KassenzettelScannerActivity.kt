@@ -279,12 +279,14 @@ class KassenzettelScannerActivity : ComponentActivity() {
 
                                         val stitchedText = KassenzettelParser.stitchOcrPages(pageLinesList).joinToString("\n")
                                         val detailed = KassenzettelParser.parseReceiptDetailed(stitchedText, corrections)
-                                        val withCoords = KassenzettelParser.attachCoordinatesToProducts(
-                                            products = detailed.products,
-                                            linePositions = allPositions,
-                                            imageWidth = bitmaps.first().width,
-                                            imageHeight = bitmaps.first().height,
-                                            pageIndex = 0
+                                        val withCoords = KassenzettelParser.deduplicateCrossPageProducts(
+                                            KassenzettelParser.attachCoordinatesToProducts(
+                                                products = detailed.products,
+                                                linePositions = allPositions,
+                                                imageWidth = bitmaps.first().width,
+                                                imageHeight = bitmaps.first().height,
+                                                pageIndex = 0
+                                            )
                                         )
                                         val filtered = filterNonStockReceiptLines(withCoords)
                                         val productDao = com.example.myapplication.data.MarketProductDatabase.getInstance(applicationContext).productDao()

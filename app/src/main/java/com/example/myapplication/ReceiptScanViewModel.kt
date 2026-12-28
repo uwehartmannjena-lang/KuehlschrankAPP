@@ -1350,12 +1350,14 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
 
             val stitchedProducts = if (detailed != null && detailed.products.isNotEmpty()) {
                 val firstBmp = collectedBitmaps.firstOrNull()
-                KassenzettelParser.attachCoordinatesToProducts(
-                    products = detailed.products,
-                    linePositions = allLinePositions,
-                    imageWidth = firstBmp?.width ?: 1000,
-                    imageHeight = firstBmp?.height ?: 2000,
-                    pageIndex = 0
+                KassenzettelParser.deduplicateCrossPageProducts(
+                    KassenzettelParser.attachCoordinatesToProducts(
+                        products = detailed.products,
+                        linePositions = allLinePositions,
+                        imageWidth = firstBmp?.width ?: 1000,
+                        imageHeight = firstBmp?.height ?: 2000,
+                        pageIndex = 0
+                    )
                 )
             } else {
                 deduplicateOverlappingPages(fallbackPageProducts)
