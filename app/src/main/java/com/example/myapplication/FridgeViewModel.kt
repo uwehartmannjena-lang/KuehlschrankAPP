@@ -417,6 +417,238 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     val detectedReceiptTotal = mutableStateOf(0.0)
     val detectedDepositSum = mutableStateOf(0.0)
     val detectedDiscountSum = mutableStateOf(0.0)
+    val detectedPurchaseDate = mutableStateOf(System.currentTimeMillis())
+    val isPurchaseDateDetected = mutableStateOf(false)
+    val removedOverlapCount = mutableIntStateOf(0)
+    val stitchedReceiptText = mutableStateOf("")
+    val isAiReanalyzing = mutableStateOf(false)
+    val aiReanalysisNotice = mutableStateOf<String?>(null)
+
+    fun dismissAiReanalysisNotice() {
+        aiReanalysisNotice.value = null
+    }
+
+    // FIX: Kaufdatum & MHD aller Vorschau-Kandidaten sofort aktualisieren.
+    fun updateImportPurchaseDate(newPurchaseDateMillis: Long) {
+        detectedPurchaseDate.value = newPurchaseDateMillis
+        isPurchaseDateDetected.value = true
+        val newDateFormatted = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.GERMANY).format(java.util.Date(newPurchaseDateMillis))
+        importCandidates.value = importCandidates.value.map { item ->
+            val days = KassenzettelParser.estimateSmartExpiryDays(item.name)
+            val updatedNotes = if (item.notes.contains("#")) {
+                item.notes.replace(Regex("""#\d{2}\.\d{2}\.\d{4}"""), "#$newDateFormatted")
+            } else {
+                "${item.notes} #$newDateFormatted".trim()
+            }
+            item.copy(
+                purchaseDate = newPurchaseDateMillis,
+                expiryDate = newPurchaseDateMillis + days * 24L * 60L * 60L * 1000L,
+                notes = updatedNotes
+            ).apply {
+                this.isDuplicate = item.isDuplicate
+                this.confidence = item.confidence
+                this.lastPrice = item.lastPrice
+                this.pageIndex = item.pageIndex
+                this.normalizedBox = item.normalizedBox
+                this.normalizedY = item.normalizedY
+            }
+        }
+    }
+
+    // FIX: Lokale 2-Stufen-Auswertung ohne API-Key: (1) Gemini Nano via ML Kit Prompt API, (2) vollwertiger Offline-Fallback über lokale Assets/DBs & Parser.
+    fun reanalyzeWithGemini(apiKey: String? = null) {
+        if (isAiReanalyzing.value) return
+        val currentItems = importCandidates.value
+        val textToAnalyze = stitchedReceiptText.value.ifBlank {
+            currentItems.joinToString("\n") { item ->
+                "${item.name} ${String.format(java.util.Locale.GERMANY, "%.2f", item.price)}"
+            }
+        }
+        if (textToAnalyze.isBlank() && currentItems.isEmpty()) {
+            aiReanalysisNotice.value = "Kein Bon-Text für lokale Neuauswertung vorhanden."
+            AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.PARSER, "Lokale Neuauswertung abgebrochen: leerer Bon-Text")
+            return
+        }
+
+        isAiReanalyzing.value = true
+        aiReanalysisNotice.value = null
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val resolvedApiKey = apiKey?.takeIf { it.isNotBlank() } ?: SettingsViewModel.getGeminiApiKey(applicationContext)
+                val repo = GeminiRepository(applicationContext, resolvedApiKey)
+                val existingAsProducts = currentItems.map { item ->
+                    Product(
+                        id = item.id,
+                        name = item.name,
+                        price = item.price,
+                        quantity = item.quantity,
+                        unit = item.unit,
+                        rawText = item.notes.substringAfter("RAW:", "").substringBefore(" @").substringBefore(" #").ifBlank { item.name },
+                        purchaseDate = item.purchaseDate,
+                        pageIndex = item.pageIndex,
+                        boundingBox = item.boundingBox,
+                        normalizedBox = item.normalizedBox,
+                        normalizedY = item.normalizedY
+                    )
+                }
+
+                val aiProducts = try {
+                    repo.analyzeReceiptText(textToAnalyze)
+                } catch (e: Exception) {
+                    AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.PARSER, "Gemini-Aufruf fehlgeschlagen (${e.javaClass.simpleName}) – Offline-Fallback aktiv")
+                    emptyList()
+                }
+                val filtered = aiProducts.filter { p ->
+                    val u = p.name.uppercase(java.util.Locale.ROOT)
+                    p.name.isNotBlank() && !KassenzettelParser.isNonFoodOrGarbage(u) && p.price in 0.05..100.0
+                }
+
+                if (filtered.isNotEmpty()) {
+                    val (extractedDate, dateFound) = KassenzettelParser.extractDateWithFlag(textToAnalyze)
+                    val targetDate = if (dateFound) extractedDate else detectedPurchaseDate.value
+                    val dedupedAi = KassenzettelParser.reconcileDuplicatesAgainstTotal(
+                        products = KassenzettelParser.deduplicateCrossPageProducts(
+                            filtered.map { it.copy(purchaseDate = targetDate) }
+                        ),
+                        extractedReceiptTotal = detectedReceiptTotal.value,
+                        depositSum = detectedDepositSum.value,
+                        discountSum = detectedDiscountSum.value
+                    )
+                    val changedCount = ReceiptScanViewModel.countProductImprovements(existingAsProducts, dedupedAi)
+                    val bannerText = when {
+                        changedCount == 0 -> ReceiptScanViewModel.NO_LOCAL_IMPROVEMENTS_MESSAGE
+                        repo.lastUsedLocalGeminiNano -> "Lokal mit Gemini Nano optimiert ($changedCount Änderungen)."
+                        else -> "KI-Auswertung abgeschlossen ($changedCount Änderungen)."
+                    }
+                    withContext(Dispatchers.Main) {
+                        if (dateFound) {
+                            detectedPurchaseDate.value = targetDate
+                            isPurchaseDateDetected.value = true
+                        }
+                        // FIX: Artikelliste inline ohne Vollbild-Ladeoverlay ("Kassenbon wird analysiert...") aktualisieren.
+                        if (changedCount > 0) {
+                            val updatedCandidates = mergeReanalyzedCandidatesInline(currentItems, dedupedAi, targetDate)
+                            importCandidates.value = updatedCandidates
+                            recognizedCount.intValue = updatedCandidates.size
+                            selectedItems.value = updatedCandidates.map { it.id }.toSet()
+                        }
+                        aiReanalysisNotice.value = bannerText
+                    }
+                } else {
+                    // Stufe 2: Vollwertige lokale Offline-Neuauswertung OHNE API-Key
+                    val learnedMap = try {
+                        dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
+                    } catch (_: Exception) {
+                        emptyMap()
+                    }
+                    val offlineResult = ReceiptScanViewModel.runLocalOfflineReanalysisWithContext(
+                        context = applicationContext,
+                        rawText = textToAnalyze,
+                        existingProducts = existingAsProducts,
+                        learnedCorrections = learnedMap,
+                        existingReceiptTotal = detectedReceiptTotal.value,
+                        existingDepositSum = detectedDepositSum.value,
+                        existingDiscountSum = detectedDiscountSum.value
+                    )
+                    withContext(Dispatchers.Main) {
+                        if (offlineResult.dateDetected) {
+                            detectedPurchaseDate.value = offlineResult.purchaseDate
+                            isPurchaseDateDetected.value = true
+                        }
+                        // FIX: Bereits erkannte Bon-Summe und Rabatte niemals durch Artikel-Summe oder 0,00 überschreiben.
+                        if (detectedReceiptTotal.value <= 0.0 && offlineResult.detectedTotal > 0.0) {
+                            detectedReceiptTotal.value = offlineResult.detectedTotal
+                        }
+                        if (offlineResult.depositSum != 0.0) {
+                            detectedDepositSum.value = offlineResult.depositSum
+                        }
+                        if (offlineResult.discountSum > 0.0) {
+                            detectedDiscountSum.value = offlineResult.discountSum
+                        }
+                        if (offlineResult.improvedCount > 0 && offlineResult.products.isNotEmpty()) {
+                            val updatedCandidates = mergeReanalyzedCandidatesInline(
+                                currentItems,
+                                offlineResult.products,
+                                offlineResult.purchaseDate
+                            )
+                            importCandidates.value = updatedCandidates
+                            recognizedCount.intValue = updatedCandidates.size
+                            selectedItems.value = updatedCandidates.map { it.id }.toSet()
+                            aiReanalysisNotice.value = "Lokal ohne API optimiert (${offlineResult.improvedCount} Artikel/Namen verbessert)."
+                        } else {
+                            aiReanalysisNotice.value = ReceiptScanViewModel.NO_LOCAL_IMPROVEMENTS_MESSAGE
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                AppLogger.log(
+                    AppLogger.Level.WARN,
+                    AppLogger.Category.PARSER,
+                    "Lokale Neuauswertung Fehler (${e.javaClass.simpleName}: ${e.message ?: "unbekannt"})"
+                )
+                withContext(Dispatchers.Main) {
+                    aiReanalysisNotice.value = ReceiptScanViewModel.NO_LOCAL_IMPROVEMENTS_MESSAGE
+                }
+            } finally {
+                withContext(Dispatchers.Main) { isAiReanalyzing.value = false }
+            }
+        }
+    }
+
+    // FIX: Führt Neuauswertungs-Ergebnisse ruhig inline in importCandidates zusammen, ohne bestehende Bilder oder den Vorschau-Dialog zu flackern.
+    private fun mergeReanalyzedCandidatesInline(
+        existing: List<FridgeItem>,
+        updated: List<Product>,
+        purchaseDateMillis: Long
+    ): List<FridgeItem> {
+        val existingById = existing.associateBy { it.id }
+        val existingByRawPrice = existing.associateBy { item ->
+            "${item.name.trim().lowercase(java.util.Locale.ROOT)}|${Math.round(item.price * 100.0)}"
+        }
+        return updated.map { p ->
+            val match = existingById[p.id]
+                ?: existingByRawPrice["${p.name.trim().lowercase(java.util.Locale.ROOT)}|${Math.round(p.price * 100.0)}"]
+            val expiryDays = p.expiryDays ?: KassenzettelParser.estimateSmartExpiryDays(p.name)
+            val dateFormatted = SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(Date(purchaseDateMillis))
+            val baseItem = match?.copy(
+                name = p.name,
+                price = p.price,
+                quantity = p.quantity,
+                unit = p.unit.ifBlank { match.unit },
+                purchaseDate = purchaseDateMillis,
+                expiryDate = purchaseDateMillis + expiryDays * 24L * 60L * 60L * 1000L,
+                notes = if (match.notes.contains("#")) {
+                    match.notes.replace(Regex("""#\d{2}\.\d{2}\.\d{4}"""), "#$dateFormatted")
+                } else {
+                    "${match.notes} #$dateFormatted".trim()
+                }
+            )?.apply {
+                this.isDuplicate = match.isDuplicate
+                this.confidence = match.confidence
+                this.lastPrice = match.lastPrice
+                this.pageIndex = p.pageIndex
+                this.normalizedBox = p.normalizedBox ?: match.normalizedBox
+                this.normalizedY = p.normalizedY ?: match.normalizedY
+            } ?: FridgeItem(
+                name = p.name,
+                price = p.price,
+                quantity = p.quantity,
+                unit = p.unit,
+                barcode = p.barcode,
+                imageUrl = p.imageUrl,
+                notes = (p.rawText?.let { "RAW:$it" } ?: "") + (p.supermarket?.let { " @$it" } ?: "") + " #$dateFormatted",
+                purchaseDate = purchaseDateMillis,
+                expiryDate = purchaseDateMillis + expiryDays * 24L * 60L * 60L * 1000L,
+                storageLocation = if (ReceiptImportSanitizer.isNonFood(p.name) || ReceiptImportSanitizer.isPetFood(p.name)) "Vorratskammer" else (p.defaultStorage ?: "Kühlschrank")
+            ).apply {
+                this.confidence = p.confidence
+                this.pageIndex = p.pageIndex
+                this.normalizedBox = p.normalizedBox
+                this.normalizedY = p.normalizedY
+            }
+            baseItem
+        }
+    }
     val currentIconIndex = mutableIntStateOf(1)
     val warnerMessages = mutableStateListOf<String>()
     val learnedCorrections = mutableStateMapOf<String, String>()
@@ -1514,68 +1746,82 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     fun addItem(item: FridgeItem) {
         viewModelScope.launch {
-            if (currentUserRole.value == "Kind") {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(applicationContext, "Kinder dürfen nur Produkte hinzufügen (Eingeschränkt)", Toast.LENGTH_SHORT).show()
-                }
-            }
-            val hasAllergen = allergenWarnings.any { item.allergens.contains(it, true) }
-            if (hasAllergen) {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(applicationContext, "Achtung: Artikel enthält überwachte Allergene!", Toast.LENGTH_LONG).show()
-                }
-            }
-            var recallStatus = "OK"
-            item.barcode?.let {
-                recallStatus = offerRepository.checkRecallStatus(it)
-                if (recallStatus.startsWith("WARN")) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(applicationContext, "ACHTUNG: $recallStatus", Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
+            addItemAndReport(item)
+        }
+    }
 
-            if (item.lastPrice <= 0.0) {
-                val pastRecord = dao.getHistoryByName(item.name).firstOrNull { it.price > 0.0 }
-                if (pastRecord != null) {
-                    item.lastPrice = if (pastRecord.quantity > 0) pastRecord.price / pastRecord.quantity else pastRecord.price
+    // FIX: Gibt true zurück, wenn der Datensatz tatsächlich neu in die Datenbank eingefügt/gespeichert wurde.
+    private suspend fun addItemAndReport(item: FridgeItem): Boolean {
+        if (currentUserRole.value == "Kind") {
+            withContext(Dispatchers.Main) {
+                Toast.makeText(applicationContext, "Kinder dürfen nur Produkte hinzufügen (Eingeschränkt)", Toast.LENGTH_SHORT).show()
+            }
+        }
+        val hasAllergen = allergenWarnings.any { item.allergens.contains(it, true) }
+        if (hasAllergen) {
+            withContext(Dispatchers.Main) {
+                Toast.makeText(applicationContext, "Achtung: Artikel enthält überwachte Allergene!", Toast.LENGTH_LONG).show()
+            }
+        }
+        var recallStatus = "OK"
+        item.barcode?.let {
+            recallStatus = offerRepository.checkRecallStatus(it)
+            if (recallStatus.startsWith("WARN")) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(applicationContext, "ACHTUNG: $recallStatus", Toast.LENGTH_LONG).show()
                 }
             }
+        }
 
-            if (item.price > 0) {
-                checkProductWarner(item.name, item.price, item.quantity)
-                dao.insertPriceRecord(PriceRecord(itemId = item.id, itemName = item.name, price = item.price, quantity = item.quantity, barcode = item.barcode))
-                val df = SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
-                val dateStr = df.format(Date(item.purchaseDate))
-                val storeStr = item.supermarket?.takeIf { it.isNotBlank() && it != "Supermarkt" } ?: "Kaufland"
-                dao.insertPurchaseHistoryEntry(
-                    PurchaseHistoryEntry(
-                        productName = item.name,
-                        purchaseDate = dateStr,
-                        storeName = storeStr,
-                        price = item.price
-                    )
+        if (item.lastPrice <= 0.0) {
+            val pastRecord = dao.getHistoryByName(item.name).firstOrNull { it.price > 0.0 }
+            if (pastRecord != null) {
+                val prevUnit = if (pastRecord.quantity in 1..98) pastRecord.price / pastRecord.quantity else pastRecord.price
+                val currDiv = if (item.quantity in 1..98) item.quantity else 1
+                val currUnit = if (item.price > 0.0) item.price / currDiv else 0.0
+                // FIX: Unplausible historische Vergleichspreise (z. B. verrutschte Zwischensummen) verwerfen.
+                if (KassenzettelParser.isPlausibleComparisonPrice(currUnit, prevUnit)) {
+                    item.lastPrice = prevUnit
+                }
+            }
+        }
+
+        val itemDiv = if (item.quantity in 1..98) item.quantity else 1
+        if (item.price in 0.05..100.0 && (item.price / itemDiv) <= 50.0) {
+            checkProductWarner(item.name, item.price, item.quantity)
+            dao.insertPriceRecord(PriceRecord(itemId = item.id, itemName = item.name, price = item.price, quantity = item.quantity, barcode = item.barcode))
+            val df = SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
+            val dateStr = df.format(Date(item.purchaseDate))
+            val storeStr = item.supermarket?.takeIf { it.isNotBlank() && it != "Supermarkt" } ?: "Kaufland"
+            dao.insertPurchaseHistoryEntry(
+                PurchaseHistoryEntry(
+                    productName = item.name,
+                    purchaseDate = dateStr,
+                    storeName = storeStr,
+                    price = item.price
                 )
-            }
+            )
+        }
 
-            val rawTrimmed = if (item.name.isBlank()) "Unbekannter Artikel" else item.name.trim()
-            val validName = InventoryCleanupHelper.normalizeInventoryName(rawTrimmed, learnedCorrections.toMap())
+        val rawTrimmed = if (item.name.isBlank()) "Unbekannter Artikel" else item.name.trim()
+        val validName = InventoryCleanupHelper.normalizeInventoryName(rawTrimmed, learnedCorrections.toMap())
 
-            dao.insertItem(item.copy(
-                name = validName,
-                expiryDate = item.expiryDate ?: (System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000),
-                householdId = currentHouseholdId.value,
-                lastRecallStatus = recallStatus,
-                lastPrice = item.lastPrice
-            ))
+        val persisted = dao.insertItemAndReport(item.copy(
+            name = validName,
+            expiryDate = item.expiryDate ?: (System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000),
+            householdId = currentHouseholdId.value,
+            lastRecallStatus = recallStatus,
+            lastPrice = item.lastPrice
+        ))
 
+        if (persisted) {
             val shoppingList = allShoppingItems.first()
             shoppingList.find { it.name.contains(item.name, true) || item.name.contains(it.name, true) }?.let {
                 removeFromShoppingList(it)
             }
-
             logAction("Hinzugefügt", item.name)
         }
+        return persisted
     }
 
     suspend fun getLatestPurchaseHistory(productName: String): PurchaseHistoryEntry? {
@@ -2142,6 +2388,12 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 detectedReceiptTotal.value = 0.0
                 detectedDepositSum.value = 0.0
                 detectedDiscountSum.value = 0.0
+                // FIX: Alle Scan-Zwischenstände zu Beginn jedes Einzelbild-Scans sauber zurücksetzen.
+                removedOverlapCount.intValue = 0
+                stitchedReceiptText.value = ""
+                aiReanalysisNotice.value = null
+                isPurchaseDateDetected.value = false
+                detectedPurchaseDate.value = System.currentTimeMillis()
                 importProgress.value = 0.15f
                 importStatusText.value = context.getString(R.string.import_progress_prep)
             }
@@ -2312,6 +2564,12 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 detectedReceiptTotal.value = 0.0
                 detectedDepositSum.value = 0.0
                 detectedDiscountSum.value = 0.0
+                // FIX: Alle Scan-Zwischenstände zu Beginn jedes PDF-Imports sauber zurücksetzen.
+                removedOverlapCount.intValue = 0
+                stitchedReceiptText.value = ""
+                aiReanalysisNotice.value = null
+                isPurchaseDateDetected.value = false
+                detectedPurchaseDate.value = System.currentTimeMillis()
             }
 
             try {
@@ -2412,10 +2670,17 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 detectedReceiptTotal.value = 0.0
                 detectedDepositSum.value = 0.0
                 detectedDiscountSum.value = 0.0
+                // FIX: Alle Scan-Zwischenstände zu Beginn jedes Mehrfach-Uploads sauber zurücksetzen.
+                removedOverlapCount.intValue = 0
+                stitchedReceiptText.value = ""
+                aiReanalysisNotice.value = null
+                isPurchaseDateDetected.value = false
+                detectedPurchaseDate.value = System.currentTimeMillis()
             }
 
             val allProducts = mutableListOf<Product>()
             val allPageBitmaps = mutableListOf<Bitmap>()
+            val pageLinesList = mutableListOf<List<String>>()
             var multiDetectedTotal = 0.0
             var multiDepositSum = 0.0
             var multiDiscountSum = 0.0
@@ -2441,8 +2706,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                             allPageBitmaps.addAll(PdfReceiptHelper.renderAllPageBitmaps(tempFile))
                             val embedded = PdfReceiptHelper.extractEmbeddedText(tempFile)
                             if (embedded.isNotBlank()) {
+                                pageLinesList.add(embedded.lines().map { it.trim() }.filter { it.isNotBlank() })
                                 val det = KassenzettelParser.parseReceiptDetailed(embedded, corrections, fileName)
-                                if (det.totalAmount > 0.0) multiDetectedTotal = det.totalAmount
+                                if (det.extractedReceiptTotal > 0.0) multiDetectedTotal = det.extractedReceiptTotal
                                 multiDepositSum += det.sumDeposit
                                 multiDiscountSum += det.sumDiscounts
                             }
@@ -2493,23 +2759,25 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                                     try { preOcrBitmap.recycle() } catch (_: Throwable) {}
                                 }
                                 val pageIdx = allPageBitmaps.lastIndex.coerceAtLeast(0)
-                                products = try {
-                                    val vRes = KassenzettelParser.parseReceiptWithBoxes(
-                                        visionText = visionText,
-                                        corrections = corrections,
-                                        pageIndex = pageIdx,
+                                val (orderedLines, linePositions) = KassenzettelParser.extractOrderedVisionLinesWithPositions(
+                                    visionText = visionText,
+                                    pageIndex = pageIdx,
+                                    imageWidth = bitmap.width,
+                                    imageHeight = bitmap.height
+                                )
+                                if (orderedLines.isNotEmpty()) {
+                                    pageLinesList.add(orderedLines)
+                                    val detailed = KassenzettelParser.parseReceiptDetailed(orderedLines.joinToString("\n"), corrections, fileName)
+                                    if (detailed.extractedReceiptTotal > 0.0) multiDetectedTotal = detailed.extractedReceiptTotal
+                                    multiDepositSum += detailed.sumDeposit
+                                    multiDiscountSum += detailed.sumDiscounts
+                                    products = KassenzettelParser.attachCoordinatesToProducts(
+                                        products = detailed.products,
+                                        linePositions = linePositions,
                                         imageWidth = bitmap.width,
-                                        imageHeight = bitmap.height
+                                        imageHeight = bitmap.height,
+                                        pageIndex = pageIdx
                                     )
-                                    if (vRes.detectedTotal > 0.0) multiDetectedTotal = vRes.detectedTotal
-                                    multiDepositSum += vRes.depositSum
-                                    multiDiscountSum += vRes.discountSum
-                                    vRes.products.ifEmpty {
-                                        KassenzettelParser.parseReceiptText(visionText.text, corrections, fileName)
-                                            .map { it.copy(pageIndex = pageIdx) }
-                                    }
-                                } catch (e: Exception) {
-                                    emptyList()
                                 }
                             }
                             allProducts.addAll(products)
@@ -2521,6 +2789,37 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 }
             }
 
+            // FIX: Im 2-/Mehrseiten-Scan Kaufdatum über ALLE Rohtext-Seiten (insb. Seite 2 / Zahlungsbeleg) suchen und auf alle Artikel anwenden.
+            val (crossPageDate, crossPageDateDetected) = if (pageLinesList.isNotEmpty()) {
+                KassenzettelParser.extractDateAcrossPages(pageLinesList)
+            } else {
+                Pair(System.currentTimeMillis(), false)
+            }
+            val stitchedText = if (pageLinesList.size > 1) {
+                KassenzettelParser.stitchOcrPages(pageLinesList).joinToString("\n")
+            } else {
+                pageLinesList.firstOrNull().orEmpty().joinToString("\n")
+            }
+
+            // FIX: Bei 1-Seiten-Upload (<= 1 Seite) keine Mehrseiten-Überlappung zählen und removedOverlapCount strikt auf 0 halten.
+            val dedupedBase = if (allPageBitmaps.size > 1) {
+                KassenzettelParser.deduplicateCrossPageProducts(allProducts)
+            } else {
+                allProducts
+            }
+            val dedupedWithDate = if (crossPageDateDetected) {
+                dedupedBase.map { it.copy(purchaseDate = crossPageDate) }
+            } else {
+                dedupedBase
+            }
+            val dedupedMultiProducts = KassenzettelParser.reconcileDuplicatesAgainstTotal(
+                products = dedupedWithDate,
+                extractedReceiptTotal = multiDetectedTotal,
+                depositSum = multiDepositSum,
+                discountSum = multiDiscountSum
+            )
+            val overlapRemoved = if (allPageBitmaps.size > 1) (allProducts.size - dedupedMultiProducts.size).coerceAtLeast(0) else 0
+
             withContext(Dispatchers.Main) {
                 previewBitmap?.let { receiptBitmap.value = it }
                 if (allPageBitmaps.isNotEmpty()) {
@@ -2529,9 +2828,15 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 detectedReceiptTotal.value = multiDetectedTotal
                 detectedDepositSum.value = multiDepositSum
                 detectedDiscountSum.value = multiDiscountSum
+                stitchedReceiptText.value = stitchedText
+                if (crossPageDateDetected) {
+                    detectedPurchaseDate.value = crossPageDate
+                    isPurchaseDateDetected.value = true
+                }
+                removedOverlapCount.intValue = overlapRemoved
                 isSyncing.value = false
-                if (allProducts.isNotEmpty()) {
-                    handleScannedProducts(allProducts, "MULTI_UPLOAD_" + System.currentTimeMillis())
+                if (dedupedMultiProducts.isNotEmpty()) {
+                    handleScannedProducts(dedupedMultiProducts, "MULTI_UPLOAD_" + System.currentTimeMillis())
                 } else {
                     Toast.makeText(applicationContext, "Keine Artikel in den ausgewählten Belegen erkannt.", Toast.LENGTH_SHORT).show()
                     showImportPreview.value = false
@@ -3019,16 +3324,20 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 if (enriched.name == "___IGNORE___" && !sourceId.startsWith("SCAN_")) {
                     null
                 } else {
-                    // Automatische Preishistorie: Stückpreise mit früheren Einkäufen abgleichen
+                    // Automatische Preishistorie: Stückpreise mit früheren Einkäufen abgleichen (ohne Ausreißer wie Zwischensummen)
+                    val currentDiv = if (p.quantity in 1..98) p.quantity else 1
+                    val currentUnit = if (p.price > 0.0) p.price / currentDiv else 0.0
                     val pastRecord = dao.getHistoryByName(enriched.name).firstOrNull { it.price > 0.0 }
                         ?: dao.getHistoryByName(p.name).firstOrNull { it.price > 0.0 }
                     if (pastRecord != null) {
                         val divisor = if (pastRecord.quantity in 1..98) pastRecord.quantity else 1
                         val prevUnit = pastRecord.price / divisor
-                        enriched.lastPrice = prevUnit
+                        if (KassenzettelParser.isPlausibleComparisonPrice(currentUnit, prevUnit)) {
+                            enriched.lastPrice = prevUnit
+                        }
                     }
 
-                    if (p.price > 0 && !duplicate) {
+                    if (p.price in 0.05..100.0 && currentUnit <= 50.0 && !duplicate) {
                         checkProductWarner(enriched.name, p.price, p.quantity)
                         dao.insertPriceRecord(PriceRecord(itemId = enriched.id, itemName = enriched.name, price = p.price, quantity = p.quantity, barcode = p.barcode))
                     }
@@ -3258,6 +3567,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 return@launch
             }
 
+            // FIX: Tatsächlich neu angelegte vs. aktualisierte Datensätze exakt zählen (kein "35 gespeichert" bei 32 im Vorrat).
+            var newlySavedCount = 0
+            var updatedCount = 0
             toImport.forEach { item ->
                 // Finale Korrektur abspeichern, falls der Name manuell geändert wurde
                 teachItemCorrection(item, newName = item.name)
@@ -3276,10 +3588,13 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                             existing.imageUrl = item.imageUrl ?: existing.imageUrl
                             dao.updateItem(existing)
                         }
+                        updatedCount++
                         return@forEach
                     }
                 }
-                addItem(item)
+                if (addItemAndReport(item)) {
+                    newlySavedCount++
+                }
             }
             showImportPreview.value = false
             importCandidates.value = emptyList()
@@ -3289,9 +3604,18 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             detectedReceiptTotal.value = 0.0
             detectedDepositSum.value = 0.0
             detectedDiscountSum.value = 0.0
+            removedOverlapCount.intValue = 0
+            stitchedReceiptText.value = ""
+            aiReanalysisNotice.value = null
+            isPurchaseDateDetected.value = false
             fetchMissingImages()
+            val savedMsg = when {
+                newlySavedCount > 0 && updatedCount > 0 -> "$newlySavedCount Artikel gespeichert ($updatedCount aktualisiert)!"
+                newlySavedCount > 0 -> "$newlySavedCount Artikel gespeichert!"
+                else -> "$updatedCount Artikel aktualisiert!"
+            }
             withContext(Dispatchers.Main) {
-                Toast.makeText(applicationContext, "${toImport.size} Artikel gespeichert!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(applicationContext, savedMsg, Toast.LENGTH_SHORT).show()
             }
             if (shareCorrectionsEnabled.value) {
                 syncPendingCorrections()

@@ -13,11 +13,17 @@ import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import android.widget.Toast
+import com.example.myapplication.AppLogger
 import com.google.ai.client.generativeai.GenerativeModel
 import com.google.ai.client.generativeai.type.content
 import com.google.ai.client.generativeai.type.generationConfig
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.google.mlkit.genai.common.FeatureStatus
+import com.google.mlkit.genai.prompt.Generation
+import com.google.mlkit.genai.prompt.ImagePart
+import com.google.mlkit.genai.prompt.TextPart
+import com.google.mlkit.genai.prompt.generateContentRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -51,6 +57,69 @@ class GeminiRepository(
         }
     }
     private val gson = Gson()
+    @Volatile
+    var lastUsedLocalGeminiNano: Boolean = false
+        private set
+
+    // FIX: Echter lokaler On-Device Gemini-Nano-Aufruf über ML Kit GenAI Prompt API (AICore) – komplett ohne API-Key.
+    private suspend fun runLocalGeminiNano(prompt: String, bitmap: Bitmap? = null): String {
+        lastUsedLocalGeminiNano = false
+        val client = try {
+            Generation.getClient()
+        } catch (t: Throwable) {
+            AppLogger.log(
+                AppLogger.Level.WARN,
+                AppLogger.Category.PARSER,
+                "Gemini Nano Client nicht initialisierbar (${t.javaClass.simpleName}) – Offline-Fallback aktiv"
+            )
+            return ""
+        }
+        return try {
+            val status = client.checkStatus()
+            when (status) {
+                FeatureStatus.AVAILABLE -> {
+                    val request = if (bitmap != null) {
+                        generateContentRequest(ImagePart(bitmap), TextPart(prompt)) {
+                            temperature = 0.1f
+                        }
+                    } else {
+                        generateContentRequest(TextPart(prompt)) {
+                            temperature = 0.1f
+                        }
+                    }
+                    val response = client.generateContent(request)
+                    val out = response.candidates.firstOrNull()?.text.orEmpty()
+                    if (out.isNotBlank()) {
+                        lastUsedLocalGeminiNano = true
+                    } else {
+                        AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.PARSER, "Gemini Nano lieferte leere Antwort – Offline-Fallback aktiv")
+                    }
+                    out
+                }
+                FeatureStatus.DOWNLOADABLE -> {
+                    AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.PARSER, "Gemini Nano Status=DOWNLOADABLE (Modell noch nicht geladen) – Offline-Fallback aktiv")
+                    ""
+                }
+                FeatureStatus.DOWNLOADING -> {
+                    AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.PARSER, "Gemini Nano Status=DOWNLOADING (Download läuft) – Offline-Fallback aktiv")
+                    ""
+                }
+                else -> {
+                    AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.PARSER, "Gemini Nano Status=UNAVAILABLE ($status) – Offline-Fallback aktiv")
+                    ""
+                }
+            }
+        } catch (t: Throwable) {
+            AppLogger.log(
+                AppLogger.Level.WARN,
+                AppLogger.Category.PARSER,
+                "Gemini Nano Inferenz fehlgeschlagen (${t.javaClass.simpleName}: ${t.message ?: "unbekannt"}) – Offline-Fallback aktiv"
+            )
+            ""
+        } finally {
+            runCatching { client.close() }
+        }
+    }
 
     fun isGeminiNanoSupported(context: Context? = this.context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -155,21 +224,6 @@ class GeminiRepository(
         val model = generativeModel
         val npuStatus = checkNpuAndModelAvailability(context)
 
-        if (model == null && npuStatus != NpuAvailabilityStatus.READY) {
-            when (npuStatus) {
-                NpuAvailabilityStatus.DOWNLOADING_DELTA_UPDATE -> {
-                    notifyUserFallback("Gemini Nano lädt ein Delta-Update herunter. Bitte kurz warten oder Cloud-Key hinterlegen.")
-                }
-                NpuAvailabilityStatus.NPU_OVERLOADED_OR_THERMAL_THROTTLING -> {
-                    notifyUserFallback("NPU überlastet – Lokaler Scan aktuell pausiert.")
-                }
-                else -> {
-                    Log.d("GeminiRepository", "Kein API-Key vorhanden und Gemini Nano NPU ist nicht bereit ($npuStatus).")
-                }
-            }
-            return@withContext emptyList()
-        }
-
         try {
             val prompt = """
                 Du bist ein präziser Kassenbon-Analysator für eine deutsche Kühlschrank-App.
@@ -195,36 +249,30 @@ class GeminiRepository(
             """.trimIndent()
 
             val scaledBitmap = scaleBitmapForGemini(bitmap, 1024)
+            // FIX: Zuerst echten lokalen Gemini-Nano-Aufruf ohne API-Key versuchen; Cloud-Model nur als optionalen Fallback nutzen.
             val textResponse = when {
-                npuStatus == NpuAvailabilityStatus.DOWNLOADING_DELTA_UPDATE && model != null -> {
-                    Log.i("GeminiRepository", "Gemini Nano im Delta-Update -> Automatischer Cloud-Fallback auf Gemini 2.5 Flash.")
-                    notifyUserFallback("Lokales KI-Modell aktualisiert sich – nutze Gemini 2.5 Flash Cloud-Fallback.")
-                    val inputContent = content {
-                        image(scaledBitmap)
-                        text(prompt)
-                    }
-                    model.generateContent(inputContent).text ?: ""
+                model == null -> {
+                    Log.d("GeminiRepository", "Lokale On-Device Gemini Nano Inferenz (Bild) via ML Kit Prompt API gestartet.")
+                    runLocalGeminiNano(prompt, scaledBitmap)
                 }
-                npuStatus == NpuAvailabilityStatus.NPU_OVERLOADED_OR_THERMAL_THROTTLING && model != null -> {
-                    Log.i("GeminiRepository", "NPU überlastet -> Automatischer Cloud-Fallback auf Gemini 2.5 Flash.")
-                    notifyUserFallback("NPU ausgelastet – nutze Gemini 2.5 Flash Cloud-Fallback.")
-                    val inputContent = content {
-                        image(scaledBitmap)
-                        text(prompt)
+                npuStatus == NpuAvailabilityStatus.READY -> {
+                    val localText = runLocalGeminiNano(prompt, scaledBitmap)
+                    if (localText.isNotBlank()) {
+                        localText
+                    } else {
+                        val inputContent = content {
+                            image(scaledBitmap)
+                            text(prompt)
+                        }
+                        model.generateContent(inputContent).text ?: ""
                     }
-                    model.generateContent(inputContent).text ?: ""
-                }
-                model != null -> {
-                    val inputContent = content {
-                        image(scaledBitmap)
-                        text(prompt)
-                    }
-                    val response = model.generateContent(inputContent)
-                    response.text ?: ""
                 }
                 else -> {
-                    Log.d("GeminiRepository", "Lokale On-Device Gemini Nano Inferenz auf NPU gestartet.")
-                    ""
+                    val inputContent = content {
+                        image(scaledBitmap)
+                        text(prompt)
+                    }
+                    model.generateContent(inputContent).text ?: ""
                 }
             }
 
@@ -272,16 +320,6 @@ class GeminiRepository(
 
     suspend fun analyzeReceiptText(rawOcrText: String): List<Product> = withContext(Dispatchers.IO) {
         val model = generativeModel
-        val npuStatus = checkNpuAndModelAvailability(context)
-        if (model == null && npuStatus != NpuAvailabilityStatus.READY) {
-            if (npuStatus == NpuAvailabilityStatus.DOWNLOADING_DELTA_UPDATE) {
-                notifyUserFallback("Gemini Nano lädt ein Delta-Update herunter.")
-            } else if (npuStatus == NpuAvailabilityStatus.NPU_OVERLOADED_OR_THERMAL_THROTTLING) {
-                notifyUserFallback("NPU überlastet – Lokale Textanalyse pausiert.")
-            }
-            return@withContext emptyList()
-        }
-        
         try {
             val prompt = """
                 Korrigiere diesen fehlerhaften OCR-Kassenbon-Text für eine Kühlschrank-App.
@@ -301,16 +339,14 @@ class GeminiRepository(
                 $rawOcrText
             """.trimIndent()
 
-            val textResponse = if (model != null) {
-                if (npuStatus == NpuAvailabilityStatus.DOWNLOADING_DELTA_UPDATE ||
-                    npuStatus == NpuAvailabilityStatus.NPU_OVERLOADED_OR_THERMAL_THROTTLING
-                ) {
-                    Log.i("GeminiRepository", "NPU Status ($npuStatus) -> Cloud-Fallback auf Gemini 2.5 Flash.")
-                }
+            // FIX: Leeren Platzhalter durch echten lokalen Gemini-Nano-Aufruf (ML Kit GenAI Prompt API) ersetzt – komplett ohne API-Key.
+            val localResponse = runLocalGeminiNano(prompt)
+            val textResponse = if (localResponse.isNotBlank()) {
+                localResponse
+            } else if (model != null) {
                 val response = model.generateContent(prompt)
                 response.text ?: ""
             } else {
-                Log.d("GeminiRepository", "Lokale On-Device Gemini Nano Inferenz (Text) auf NPU gestartet.")
                 ""
             }
 

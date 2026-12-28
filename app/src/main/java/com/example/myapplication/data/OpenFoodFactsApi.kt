@@ -1,6 +1,7 @@
 package com.example.myapplication.data
 
 // FIX: Altes Branding („Kühlschrank Profi“) durch „FoodRadar“ ersetzt und Angebots-Radar-Start bis nach Abschluss des Onboardings verzögert.
+// FIX: Open Products Facts, Open Beauty Facts, Open Pet Food Facts als Barcode-Fallback sowie USDA FoodData Central (BuildConfig.USDA_API_KEY) für Grundlebensmittel ohne Fddb eingebunden.
 
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonDeserializer
@@ -10,6 +11,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Url
 import java.util.concurrent.TimeUnit
 
 interface OpenFoodFactsApi {
@@ -19,21 +21,32 @@ interface OpenFoodFactsApi {
         @Path("barcode") barcode: String
     ): ProductResponse
 
+    @GET
+    suspend fun getProduktByUrl(
+        @Url url: String
+    ): ProductResponse
+
     @GET("cgi/search.pl?search_simple=1&action=process&json=1&page_size=10&lc=de")
     suspend fun searchProduktByName(
         @Query("search_terms") name: String
     ): SearchResponse
 
+    @GET
+    suspend fun searchProduktByUrl(
+        @Url url: String
+    ): SearchResponse
+
     companion object {
         private const val BASE_URL = "https://de.openfoodfacts.org/"
+        private const val PRIMARY_HOST = "de.openfoodfacts.org"
         private const val FALLBACK_HOST = "world.openfoodfacts.org"
-        private const val USER_AGENT = "FoodRadar - Android - Version 1.1 - https://github.com/KuehlschrankProfi"
+        const val USER_AGENT = "FoodRadar-Android/1.0 - https://github.com/uwehartmannjena-lang/KuehlschrankAPP"
 
         fun create(): OpenFoodFactsApi {
             val okHttpClient = OkHttpClient.Builder()
-                .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(15, TimeUnit.SECONDS)
-                .writeTimeout(15, TimeUnit.SECONDS)
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(10, TimeUnit.SECONDS)
+                .writeTimeout(10, TimeUnit.SECONDS)
                 .addInterceptor { chain ->
                     val originalRequest = chain.request()
                     val requestWithHeaders = originalRequest.newBuilder()
@@ -43,8 +56,12 @@ interface OpenFoodFactsApi {
 
                     var response = chain.proceed(requestWithHeaders)
 
-                    // Transient error handling & retry with fallback host on HTTP 503, 502, 504, 429
-                    if (!response.isSuccessful && response.code in listOf(503, 502, 504, 429)) {
+                    // Retry mit Fallback-Host nur für Open Food Facts selbst (Schwesterprojekte nicht auf world.openfoodfacts.org umbiegen).
+                    val currentHost = requestWithHeaders.url.host
+                    val isPrimaryOpenFoodFacts = currentHost.equals(PRIMARY_HOST, ignoreCase = true) ||
+                        currentHost.equals(FALLBACK_HOST, ignoreCase = true)
+
+                    if (isPrimaryOpenFoodFacts && !response.isSuccessful && response.code in listOf(503, 502, 504, 429)) {
                         response.close()
 
                         val fallbackUrl = requestWithHeaders.url.newBuilder()

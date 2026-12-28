@@ -20,6 +20,7 @@ data class FridgeItemsSyncPayload(
     val items: List<FridgeItem>
 )
 
+// FIX: Open Products Facts, Open Beauty Facts, Open Pet Food Facts als Barcode-Fallback sowie USDA FoodData Central (BuildConfig.USDA_API_KEY) für Grundlebensmittel ohne Fddb eingebunden.
 sealed class BarcodeScanResult {
     data class Success(
         val barcode: String,
@@ -37,7 +38,10 @@ sealed class BarcodeScanResult {
         val carbohydrates: Double? = null,
         val sugars: Double? = null,
         val proteins: Double? = null,
-        val salt: Double? = null
+        val salt: Double? = null,
+        val sourceName: String? = null,
+        val sourceType: String? = null,
+        val ingredientsText: String? = null
     ) : BarcodeScanResult()
 
     sealed class Failure(val barcode: String) : BarcodeScanResult() {
@@ -51,7 +55,8 @@ class ProductRepository(
     private val openFoodFactsApi: OpenFoodFactsApi = OpenFoodFactsApi.create(),
     private val marketProductDao: MarketProductDao? = null,
     private val productDao: ProductDao? = null,
-    private val openFoodFactsRepository: OpenFoodFactsRepository = OpenFoodFactsRepository(openFoodFactsApi)
+    private val openFoodFactsRepository: OpenFoodFactsRepository = OpenFoodFactsRepository(openFoodFactsApi),
+    private val usdaFoodDataRepository: UsdaFoodDataRepository = UsdaFoodDataRepository()
 ) {
 
     /**
@@ -174,7 +179,7 @@ class ProductRepository(
             )
         }
 
-        // 2. Open Food Facts API (de.openfoodfacts.org)
+        // 2. Open-Facts-Fallback-Kette (FOOD -> NON_FOOD -> BEAUTY -> PET_FOOD)
         val apiResult = openFoodFactsRepository.getProductByBarcode(cleanBarcode)
 
         apiResult.fold(
@@ -183,11 +188,11 @@ class ProductRepository(
                     val name = productData.productName.trim()
                     val brand = productData.marke?.trim()
                     val (qty, unit) = parseQuantityAndUnit(productData.quantity)
-                    val rawCategory = productData.categories?.split(",")?.firstOrNull()?.trim()
-                    val category = rawCategory
-                        ?.removePrefix("de:")?.removePrefix("en:")
-                        ?.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
-                        ?.ifBlank { "Sonstiges" } ?: "Sonstiges"
+                    val category = openFoodFactsRepository.mapOpenFoodFactsCategory(
+                        categories = productData.categories,
+                        categoriesTags = productData.categoriesTags,
+                        sourceType = productData.sourceType
+                    )
 
                     val nutrition = openFoodFactsRepository.parseNutriments(productData)
 
@@ -246,7 +251,10 @@ class ProductRepository(
                         carbohydrates = nutrition.carbohydrates,
                         sugars = nutrition.sugars,
                         proteins = nutrition.proteins,
-                        salt = nutrition.salt
+                        salt = nutrition.salt,
+                        sourceName = productData.sourceName,
+                        sourceType = productData.sourceType,
+                        ingredientsText = productData.ingredientsText
                     )
                 } else {
                     BarcodeScanResult.Failure.NotFound(cleanBarcode)
@@ -257,6 +265,55 @@ class ProductRepository(
                 BarcodeScanResult.Failure.NetworkError(cleanBarcode, throwable)
             }
         )
+    }
+
+    /**
+     * Freitextsuche mit gestaffeltem Fallback:
+     * 1. Lokale Room-Datenbank (market_products)
+     * 2. Open Food Facts
+     * 3. USDA FoodData Central (für unverpackte Grundlebensmittel, nur wenn 1 & 2 leer sind)
+     */
+    suspend fun searchFoodsWithUsdaFallback(query: String): List<ProductData> = withContext(Dispatchers.IO) {
+        val cleanQuery = query.trim()
+        if (cleanQuery.length < 2) return@withContext emptyList()
+
+        val localMatches = try {
+            productDao?.searchProductsFast(cleanQuery, limit = 10).orEmpty().map { entity ->
+                ProductData(
+                    code = entity.receiptPattern.takeIf { it.isNotBlank() },
+                    productName = entity.cleanName,
+                    categories = entity.category,
+                    nutriScore = entity.nutriScore,
+                    allergens = entity.allergens,
+                    nutriments = NutrimentsData(
+                        kcal100g = entity.caloriesKcal,
+                        proteins100g = entity.proteins,
+                        fat100g = entity.fat,
+                        saturatedFat100g = entity.saturatedFat,
+                        carbohydrates100g = entity.carbohydrates,
+                        sugars100g = entity.sugars,
+                        salt100g = entity.salt
+                    ),
+                    sourceName = "Lokale Datenbank",
+                    sourceType = OpenFactsSource.FOOD.type
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            com.example.myapplication.AppLogger.log(
+                com.example.myapplication.AppLogger.Level.WARN,
+                com.example.myapplication.AppLogger.Category.DB,
+                "Lokale Produktsuche fehlgeschlagen: ${e.javaClass.simpleName}"
+            )
+            emptyList()
+        }
+        if (localMatches.isNotEmpty()) return@withContext localMatches
+
+        val offMatches = openFoodFactsRepository.searchProducts(cleanQuery)
+        if (offMatches.isNotEmpty()) return@withContext offMatches
+
+        usdaFoodDataRepository.searchFoods(cleanQuery)
     }
 
     /**

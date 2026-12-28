@@ -28,6 +28,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -511,6 +512,10 @@ fun MainScreenContent(
             val scannedTotal = result.data?.getDoubleExtra("SCAN_DETECTED_TOTAL", 0.0) ?: 0.0
             val scannedDeposit = result.data?.getDoubleExtra("SCAN_DEPOSIT_SUM", 0.0) ?: 0.0
             val scannedDiscount = result.data?.getDoubleExtra("SCAN_DISCOUNT_SUM", 0.0) ?: 0.0
+            val scannedPurchaseDate = result.data?.getLongExtra("SCAN_PURCHASE_DATE", System.currentTimeMillis()) ?: System.currentTimeMillis()
+            val scannedDateDetected = result.data?.getBooleanExtra("SCAN_DATE_DETECTED", false) ?: false
+            val scannedOverlapRemoved = result.data?.getIntExtra("SCAN_OVERLAP_REMOVED", 0) ?: 0
+            val scannedStitchedText = result.data?.getStringExtra("SCAN_STITCHED_TEXT") ?: ""
 
             val decodedPages = when {
                 !imagePaths.isNullOrEmpty() -> imagePaths.mapNotNull { BitmapFactory.decodeFile(it) }
@@ -524,6 +529,10 @@ fun MainScreenContent(
             fridgeViewModel.detectedReceiptTotal.value = scannedTotal
             fridgeViewModel.detectedDepositSum.value = scannedDeposit
             fridgeViewModel.detectedDiscountSum.value = scannedDiscount
+            fridgeViewModel.detectedPurchaseDate.value = scannedPurchaseDate
+            fridgeViewModel.isPurchaseDateDetected.value = scannedDateDetected
+            fridgeViewModel.removedOverlapCount.intValue = scannedOverlapRemoved
+            fridgeViewModel.stitchedReceiptText.value = scannedStitchedText
             
             if (json != null) {
                 val type = object : TypeToken<List<Product>>() {}.type
@@ -1996,6 +2005,7 @@ fun CorrectArticleDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
     val candidates = viewModel.importCandidates.value
@@ -2104,11 +2114,106 @@ fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
                     val selectedCandidates = candidates.filter { viewModel.selectedItems.value.contains(it.id) }
                         .ifEmpty { candidates }
                     val candidateSum = selectedCandidates.sumOf { it.price }
+                    var showPurchaseDatePicker by remember { mutableStateOf(false) }
+                    val effectivePurchaseDate = candidates.firstOrNull()?.purchaseDate ?: viewModel.detectedPurchaseDate.value
+                    val isDateDetected = viewModel.isPurchaseDateDetected.value
+                    val overlapRemoved = viewModel.removedOverlapCount.intValue
+                    val purchaseDateLabel = remember(effectivePurchaseDate) {
+                        SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(Date(effectivePurchaseDate))
+                    }
+
+                    // FIX: Kaufdatum-Chip mit DatePicker, Überlappungs-Hinweis und 1-Klick KI-Neuauswertung im aktiven ImportPreviewDialog ergänzt.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.AssistChip(
+                            onClick = { showPurchaseDatePicker = true },
+                            label = {
+                                Text(
+                                    text = if (isDateDetected) {
+                                        "Kaufdatum: $purchaseDateLabel"
+                                    } else {
+                                        "Kaufdatum: $purchaseDateLabel • Prüfen"
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    fontWeight = if (isDateDetected) FontWeight.Medium else FontWeight.Bold
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.DateRange,
+                                    contentDescription = "Kaufdatum ändern",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            colors = if (!isDateDetected) {
+                                androidx.compose.material3.AssistChipDefaults.assistChipColors(
+                                    containerColor = Color(0xFFFFF3E0),
+                                    labelColor = Color(0xFFE65100),
+                                    leadingIconContentColor = Color(0xFFE65100)
+                                )
+                            } else {
+                                androidx.compose.material3.AssistChipDefaults.assistChipColors()
+                            }
+                        )
+                        if (overlapRemoved > 0) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = "$overlapRemoved überlappende ${if (overlapRemoved == 1) "Zeile" else "Zeilen"} entfernt",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (showPurchaseDatePicker) {
+                        val datePickerState = androidx.compose.material3.rememberDatePickerState(
+                            initialSelectedDateMillis = effectivePurchaseDate
+                        )
+                        androidx.compose.material3.DatePickerDialog(
+                            onDismissRequest = { showPurchaseDatePicker = false },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        datePickerState.selectedDateMillis?.let { selected ->
+                                            viewModel.updateImportPurchaseDate(selected)
+                                        }
+                                        showPurchaseDatePicker = false
+                                    }
+                                ) {
+                                    Text("Übernehmen")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showPurchaseDatePicker = false }) {
+                                    Text("Abbrechen")
+                                }
+                            }
+                        ) {
+                            androidx.compose.material3.DatePicker(state = datePickerState)
+                        }
+                    }
+
+                    // FIX: Schließbaren Inline-Hinweis für KI-Auswertung oben im Banner statt Toast über Speichern-Button anzeigen.
                     com.example.myapplication.ReceiptTotalComparisonBanner(
                         itemsSum = candidateSum,
                         detectedTotal = viewModel.detectedReceiptTotal.value,
                         depositSum = viewModel.detectedDepositSum.value,
                         discountSum = viewModel.detectedDiscountSum.value,
+                        isAiReanalyzing = viewModel.isAiReanalyzing.value,
+                        onReanalyzeWithAi = { viewModel.reanalyzeWithGemini() },
+                        aiNoticeMessage = viewModel.aiReanalysisNotice.value,
+                        onDismissAiNotice = { viewModel.dismissAiReanalysisNotice() },
                         modifier = Modifier.padding(bottom = 6.dp)
                     )
                 }

@@ -932,4 +932,7 @@
     <string name="rescue_share">Wochen-Sparbilanz als Bild teilen</string>
     <string name="rescue_euros">ca. %1$.2f € gespart</string>
     <string name="rescue_co2">ca. %1$.2f kg CO₂e vermieden</string>
+    <string name="product_source_label">Quelle: %1$s</string>
+    <string name="product_ingredients_label">Inhaltsstoffe (INCI)</string>
+    <string name="product_ingredients_empty">Keine Inhaltsstoffe hinterlegt</string>
 </resources>

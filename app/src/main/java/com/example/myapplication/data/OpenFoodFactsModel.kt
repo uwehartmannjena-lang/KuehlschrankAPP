@@ -4,6 +4,39 @@ import androidx.annotation.Keep
 import com.google.gson.annotations.SerializedName
 
 // FIX: Architektur-Upgrade auf TextFieldState, typsicheres R8 @Keep und ungebündeltes GMS ML Kit implementiert.
+// FIX: Open Products Facts, Open Beauty Facts, Open Pet Food Facts als Barcode-Fallback sowie USDA FoodData Central (BuildConfig.USDA_API_KEY) für Grundlebensmittel ohne Fddb eingebunden.
+enum class OpenFactsSource(
+    val type: String,
+    val displayName: String,
+    val baseUrl: String,
+    val fallbackCategory: String
+) {
+    FOOD(
+        type = "FOOD",
+        displayName = "Open Food Facts",
+        baseUrl = "https://world.openfoodfacts.org/",
+        fallbackCategory = "Lebensmittel"
+    ),
+    NON_FOOD(
+        type = "NON_FOOD",
+        displayName = "Open Products Facts",
+        baseUrl = "https://world.openproductsfacts.org/",
+        fallbackCategory = "Haushalt"
+    ),
+    BEAUTY(
+        type = "BEAUTY",
+        displayName = "Open Beauty Facts",
+        baseUrl = "https://world.openbeautyfacts.org/",
+        fallbackCategory = "Kosmetik & Pflege"
+    ),
+    PET_FOOD(
+        type = "PET_FOOD",
+        displayName = "Open Pet Food Facts",
+        baseUrl = "https://world.openpetfoodfacts.org/",
+        fallbackCategory = "Tierfutter"
+    )
+}
+
 @Keep
 data class ProductResponse(
     val status: Int? = 0, // 1 = gefunden, 0 = nicht gefunden
@@ -26,7 +59,10 @@ data class ProductData(
     @SerializedName("categories") val categories: String? = null,
     @SerializedName("categories_tags") val categoriesTags: List<String>? = null,
     @SerializedName("quantity") val quantity: String? = null,
-    val nutriments: NutrimentsData? = null
+    @SerializedName("ingredients_text") val ingredientsText: String? = null,
+    val nutriments: NutrimentsData? = null,
+    val sourceName: String? = null,
+    val sourceType: String? = null
 )
 
 @Keep

@@ -53,6 +53,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Email
@@ -151,6 +152,7 @@ fun ReceiptPreviewScreen(
     val loadingImageProductNames by viewModel.loadingImageProductNames.collectAsState()
     val isAiScanning by viewModel.isAiScanning.collectAsState()
     val isAiReanalyzing by viewModel.isAiReanalyzing.collectAsState()
+    val aiReanalysisNotice by viewModel.aiReanalysisNotice.collectAsState()
     val isProcessing by viewModel.isProcessing.collectAsState()
     val processingStatus by viewModel.processingStatus.collectAsState()
     val processingProgress by viewModel.processingProgress.collectAsState()
@@ -454,6 +456,8 @@ fun ReceiptPreviewScreen(
                     discountSum = detectedDiscountSum,
                     isAiReanalyzing = isAiReanalyzing,
                     onReanalyzeWithAi = { viewModel.reanalyzeWithGemini() },
+                    aiNoticeMessage = aiReanalysisNotice,
+                    onDismissAiNotice = { viewModel.dismissAiReanalysisNotice() },
                     onShowUnclearLines = {
                         focusedProductIndex = scannedProducts.indices.firstOrNull {
                             scannedProducts[it].confidence < 0.85f || scannedProducts[it].boundingBox == null
@@ -1246,6 +1250,8 @@ fun ReceiptTotalComparisonBanner(
     discountSum: Double = 0.0,
     isAiReanalyzing: Boolean = false,
     onReanalyzeWithAi: (() -> Unit)? = null,
+    aiNoticeMessage: String? = null,
+    onDismissAiNotice: (() -> Unit)? = null,
     onShowUnclearLines: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -1258,7 +1264,7 @@ fun ReceiptTotalComparisonBanner(
         )
     }
 
-    if (!summary.hasReceiptTotal && summary.itemsSum <= 0.0) return
+    if (!summary.hasReceiptTotal && summary.itemsSum <= 0.0 && aiNoticeMessage.isNullOrBlank()) return
 
     val showAiReanalyzeButton = onReanalyzeWithAi != null &&
         summary.hasReceiptTotal &&
@@ -1289,6 +1295,44 @@ fun ReceiptTotalComparisonBanner(
         shape = RoundedCornerShape(10.dp)
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            // FIX: Kurzer, schließbarer Inline-Hinweis oben im Banner statt Toast über dem Speichern-Button.
+            if (!aiNoticeMessage.isNullOrBlank()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = aiNoticeMessage,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (onDismissAiNotice != null) {
+                            IconButton(
+                                onClick = onDismissAiNotice,
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Hinweis schließen",
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = if (summary.hasSignificantMismatch) Icons.Default.Warning else Icons.Default.Check,

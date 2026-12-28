@@ -23,6 +23,16 @@ val keystoreProperties = Properties().apply {
         keystorePropertiesFile.inputStream().use { load(it) }
     }
 }
+// FIX: Open Products Facts, Open Beauty Facts, Open Pet Food Facts als Barcode-Fallback sowie USDA FoodData Central (BuildConfig.USDA_API_KEY) für Grundlebensmittel ohne Fddb eingebunden.
+val localPropertiesFile = rootProject.file("local.properties")
+val localProperties = Properties().apply {
+    if (localPropertiesFile.exists()) {
+        localPropertiesFile.inputStream().use { load(it) }
+    }
+}
+val usdaApiKey = (localProperties.getProperty("USDA_API_KEY")?.trim()?.ifBlank { null } ?: "DEMO_KEY")
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
 
 plugins {
     id("com.android.application")
@@ -45,6 +55,8 @@ android {
         targetSdk = 36
         versionCode = 8
         versionName = "1.0.6"
+
+        buildConfigField("String", "USDA_API_KEY", "\"$usdaApiKey\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -252,7 +264,8 @@ dependencies {
     implementation("com.google.ai.client.generativeai:generativeai:0.9.0")
     // FIX: ML Kit Decisions API als lokaler Schärfe-Check vor dem Kassenbon-Scan integriert
     implementation("com.google.mlkit:genai-decision:1.0.0-alpha1")
-    // implementation("com.google.mlkit:genai-prompt:1.0.0-beta4") // Auskommentiert wg. Kotlin Version Konflikt
+    // FIX: ML Kit GenAI Prompt API 1.0.0 für echte lokale Gemini-Nano-Inferenz ohne API-Key aktiviert.
+    implementation("com.google.mlkit:genai-prompt:1.0.0")
 
     // Google Play Billing
     implementation("com.android.billingclient:billing-ktx:8.0.0")

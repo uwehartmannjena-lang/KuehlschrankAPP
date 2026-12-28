@@ -26,23 +26,29 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
+import com.example.myapplication.R
 import com.example.myapplication.data.ProductEntity
 import com.example.myapplication.ui.components.AllergenHighlightComponent
 import com.example.myapplication.ui.components.NutriScoreBadge
 import com.example.myapplication.ui.components.NutritionTableComponent
 
+// FIX: Open Products Facts, Open Beauty Facts, Open Pet Food Facts als Barcode-Fallback sowie USDA FoodData Central (BuildConfig.USDA_API_KEY) für Grundlebensmittel ohne Fddb eingebunden.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductDetailScreen(
     product: ProductEntity?,
     imageUrl: String? = null,
     onBack: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sourceName: String? = null,
+    sourceType: String? = null,
+    ingredientsText: String? = null
 ) {
     Scaffold(
         topBar = {
@@ -149,7 +155,7 @@ fun ProductDetailScreen(
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.weight(1f)
                             )
-                            if (!product.nutriScore.isNullOrBlank()) {
+                            if (sourceType != "BEAUTY" && !product.nutriScore.isNullOrBlank()) {
                                 Spacer(modifier = Modifier.width(8.dp))
                                 NutriScoreBadge(score = product.nutriScore)
                             }
@@ -159,6 +165,41 @@ fun ProductDetailScreen(
                             onClick = { },
                             label = { Text(product.category) }
                         )
+
+                        if (!sourceName.isNullOrBlank()) {
+                            Text(
+                                text = stringResource(R.string.product_source_label, sourceName),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                // Bei Kosmetik/Pflege-Artikeln (BEAUTY) Inhaltsstoffe (INCI) statt leerem Nutri-Score anzeigen
+                if (sourceType == "BEAUTY") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.product_ingredients_label),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = ingredientsText?.takeIf { it.isNotBlank() }
+                                    ?: stringResource(R.string.product_ingredients_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
 

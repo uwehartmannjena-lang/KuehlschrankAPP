@@ -6,15 +6,15 @@ import androidx.lifecycle.viewModelScope
 import com.example.myapplication.data.AppDatabase
 import com.example.myapplication.data.BarcodeScanResult
 import com.example.myapplication.data.MarketProductDatabase
+import com.example.myapplication.data.ProductData
 import com.example.myapplication.data.ProductRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+// FIX: Open Products Facts, Open Beauty Facts, Open Pet Food Facts als Barcode-Fallback sowie USDA FoodData Central (BuildConfig.USDA_API_KEY) für Grundlebensmittel ohne Fddb eingebunden.
 data class BarcodeUiState(
     val isLoading: Boolean = false,
     val scannedProduct: BarcodeScanResult.Success? = null,
@@ -29,6 +29,10 @@ data class BarcodeUiState(
     val sugars: Double? = null,
     val proteins: Double? = null,
     val salt: Double? = null,
+    val sourceName: String? = null,
+    val sourceType: String? = null,
+    val ingredientsText: String? = null,
+    val searchResults: List<ProductData> = emptyList(),
     val scanMode: ScanMode = ScanMode.ADD
 )
 
@@ -72,7 +76,10 @@ class BarcodeScannerViewModel(
                 carbohydrates = null,
                 sugars = null,
                 proteins = null,
-                salt = null
+                salt = null,
+                sourceName = null,
+                sourceType = null,
+                ingredientsText = null
             )
 
             when (val result = repository.lookupBarcode(cleanBarcode)) {
@@ -93,7 +100,10 @@ class BarcodeScannerViewModel(
                             carbohydrates = result.carbohydrates,
                             sugars = result.sugars,
                             proteins = result.proteins,
-                            salt = result.salt
+                            salt = result.salt,
+                            sourceName = result.sourceName,
+                            sourceType = result.sourceType,
+                            ingredientsText = result.ingredientsText
                         )
                     }
                 }
@@ -249,7 +259,29 @@ class BarcodeScannerViewModel(
             carbohydrates = null,
             sugars = null,
             proteins = null,
-            salt = null
+            salt = null,
+            sourceName = null,
+            sourceType = null,
+            ingredientsText = null
         )
+    }
+
+    /**
+     * Sucht unverpackte Grundlebensmittel mit Fallback auf Open Food Facts und USDA FoodData Central.
+     */
+    fun searchFoodsWithFallback(query: String) {
+        val cleanQuery = query.trim()
+        if (cleanQuery.length < 2) {
+            _uiState.value = _uiState.value.copy(searchResults = emptyList())
+            return
+        }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            val results = repository.searchFoodsWithUsdaFallback(cleanQuery)
+            _uiState.value = _uiState.value.copy(
+                isLoading = false,
+                searchResults = results
+            )
+        }
     }
 }

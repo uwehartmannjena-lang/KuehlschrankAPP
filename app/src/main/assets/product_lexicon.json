@@ -4,8 +4,5 @@
   {"raw": "GURKE STK", "corrected": "Gurke"},
   {"raw": "BIO BANANEN", "corrected": "Bio Bananen"},
   {"raw": "FREILANDEIER", "corrected": "Freilandeier 10er"},
-  {"raw": "BUTTER", "corrected": "Butter"},
-  {"raw": "K-CLASSIC", "corrected": "K-Classic"},
-  {"raw": "LIDL PLUS", "corrected": "Lidl Plus Vorteil"},
-  {"raw": "REWE BESTE", "corrected": "Rewe Beste Wahl"}
+  {"raw": "BUTTER", "corrected": "Butter"}
 ]

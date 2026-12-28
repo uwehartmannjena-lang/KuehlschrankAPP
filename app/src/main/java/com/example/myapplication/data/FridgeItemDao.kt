@@ -56,23 +56,32 @@ interface FridgeItemDao {
     @Query("SELECT importHash FROM fridge_items WHERE importHash IS NOT NULL")
     suspend fun getImportHashes(): List<String>
 
+    // FIX: Liefert true zurück, wenn ein Artikel tatsächlich neu eingefügt oder aktualisiert wurde (für exakte Speicher-Meldung).
     @Transaction
-    suspend fun insertItem(item: FridgeItem) {
+    suspend fun insertItemAndReport(item: FridgeItem): Boolean {
         val previous = getItemById(item.id)
-        // Die vorhandene Rückgängig-Funktion fügt denselben Artikel wieder
-        // ein (auch bei einer zuvor nur reduzierten Menge). Sie muss auch
-        // nach dem Geräteabgleich als neuer gelten.
-        if (previous != null && !item.isDeleted) {
+        return if (previous != null && !item.isDeleted) {
             updateItemInternal(item.copy(
                 lastModified = nextLocalTimestamp(previous.lastModified, item.lastModified)
             ))
+            true
         } else if (previous != null) {
             updateItemInternal(item)
+            true
         } else {
-            if (insertQuickShareItem(item) == -1L) {
+            val rowId = insertQuickShareItem(item)
+            if (rowId == -1L) {
                 com.example.myapplication.AppLogger.log("Einfügen übersprungen – Import-ID bereits vergeben")
+                false
+            } else {
+                true
             }
         }
+    }
+
+    @Transaction
+    suspend fun insertItem(item: FridgeItem) {
+        insertItemAndReport(item)
     }
 
     @Transaction

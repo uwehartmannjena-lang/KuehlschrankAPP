@@ -178,6 +178,10 @@ class KassenzettelScannerActivity : ComponentActivity() {
         var detectedBonTotal by remember { mutableStateOf(0.0) }
         var detectedDepositSum by remember { mutableStateOf(0.0) }
         var detectedDiscountSum by remember { mutableStateOf(0.0) }
+        var detectedPurchaseDateMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+        var detectedDateFound by remember { mutableStateOf(false) }
+        var overlapRemovedCount by remember { mutableStateOf(0) }
+        var stitchedTextForAi by remember { mutableStateOf("") }
         var sharpnessHint by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
 
@@ -277,11 +281,26 @@ class KassenzettelScannerActivity : ComponentActivity() {
                                             }
                                         }
 
-                                        val stitchedText = KassenzettelParser.stitchOcrPages(pageLinesList).joinToString("\n")
+                                        // FIX: Bei 1-Seiten-Scan (<= 1 Seite) stitchOcrPages NICHT ausführen und overlapRemovedCount strikt auf 0 setzen.
+                                        val rawLineCount = pageLinesList.sumOf { it.size }
+                                        val stitchedLines = if (pageLinesList.size > 1) {
+                                            KassenzettelParser.stitchOcrPages(pageLinesList)
+                                        } else {
+                                            pageLinesList.firstOrNull().orEmpty()
+                                        }
+                                        val removedLines = if (pageLinesList.size > 1) (rawLineCount - stitchedLines.size).coerceAtLeast(0) else 0
+                                        val stitchedText = stitchedLines.joinToString("\n")
+                                        val (crossPageDate, crossPageDateDetected) = KassenzettelParser.extractDateAcrossPages(pageLinesList)
                                         val detailed = KassenzettelParser.parseReceiptDetailed(stitchedText, corrections)
+                                        val effectiveDate = if (crossPageDateDetected) crossPageDate else detailed.purchaseDate
+                                        val effectiveDateDetected = crossPageDateDetected || detailed.dateDetected
+                                        val detailedWithDate = detailed.copy(
+                                            purchaseDate = effectiveDate,
+                                            dateDetected = effectiveDateDetected
+                                        )
                                         val withCoords = KassenzettelParser.deduplicateCrossPageProducts(
                                             KassenzettelParser.attachCoordinatesToProducts(
-                                                products = detailed.products,
+                                                products = detailed.products.map { it.copy(purchaseDate = effectiveDate) },
                                                 linePositions = allPositions,
                                                 imageWidth = bitmaps.first().width,
                                                 imageHeight = bitmaps.first().height,
@@ -299,14 +318,18 @@ class KassenzettelScannerActivity : ComponentActivity() {
                                         }
                                         val boxesByPage = matched.groupBy { it.pageIndex }
                                             .mapValues { (_, list) -> list.mapNotNull { it.boundingBox } }
-                                        Triple(matched, detailed, boxesByPage)
+                                        stitchedTextForAi = stitchedText
+                                        overlapRemovedCount = removedLines
+                                        Triple(matched, detailedWithDate, boxesByPage)
                                     }
 
                                     unrecognizedBoxesByPage = emptyMap()
                                     detectedBoxesByPage = detBoxMap
-                                    detectedBonTotal = detailedResult.totalAmount
+                                    detectedBonTotal = detailedResult.extractedReceiptTotal
                                     detectedDepositSum = detailedResult.sumDeposit
                                     detectedDiscountSum = detailedResult.sumDiscounts
+                                    detectedPurchaseDateMillis = detailedResult.purchaseDate
+                                    detectedDateFound = detailedResult.dateDetected
                                     detectedItems = stitchedItems
 
                                     if (detectedItems.isEmpty()) {
@@ -333,6 +356,8 @@ class KassenzettelScannerActivity : ComponentActivity() {
                             val isFridgeMode = intent.getBooleanExtra("IS_FRIDGE_SCAN", false)
                             val scaledBmp = processAndScaleImage(context, uri, isFridgeMode = isFridgeMode)
                             if (scaledBmp != null) {
+                                // FIX: 1-Seiten-Scan setzt Überlappungszähler immer auf 0 und speichert echten OCR-Text + Datum für spätere Neuauswertung.
+                                overlapRemovedCount = 0
                                 pageBitmaps = listOf(scaledBmp)
                                 currentPageIndex = 0
                                 val offlineVision = analyzeReceiptOfflineDetailed(scaledBmp, 0)
@@ -341,6 +366,9 @@ class KassenzettelScannerActivity : ComponentActivity() {
                                 detectedBonTotal = if (isFridgeMode) 0.0 else offlineVision.detectedTotal
                                 detectedDepositSum = if (isFridgeMode) 0.0 else offlineVision.depositSum
                                 detectedDiscountSum = if (isFridgeMode) 0.0 else offlineVision.discountSum
+                                detectedPurchaseDateMillis = offlineVision.purchaseDate
+                                detectedDateFound = offlineVision.dateDetected
+                                stitchedTextForAi = offlineVision.linePositions.joinToString("\n") { it.text }
 
                                 val finalItems = offlineItems
                                 detectedBoxesByPage = mapOf(0 to finalItems.mapNotNull { it.boundingBox })
@@ -368,6 +396,7 @@ class KassenzettelScannerActivity : ComponentActivity() {
                         val isFridgeMode = intent.getBooleanExtra("IS_FRIDGE_SCAN", false)
                         val scaledBmp = processAndScaleImage(context, uri, isFridgeMode = isFridgeMode)
                         if (scaledBmp != null) {
+                            overlapRemovedCount = 0
                             pageBitmaps = listOf(scaledBmp)
                             currentPageIndex = 0
                             val offlineVision = analyzeReceiptOfflineDetailed(scaledBmp, 0)
@@ -376,6 +405,9 @@ class KassenzettelScannerActivity : ComponentActivity() {
                             detectedBonTotal = if (isFridgeMode) 0.0 else offlineVision.detectedTotal
                             detectedDepositSum = if (isFridgeMode) 0.0 else offlineVision.depositSum
                             detectedDiscountSum = if (isFridgeMode) 0.0 else offlineVision.discountSum
+                            detectedPurchaseDateMillis = offlineVision.purchaseDate
+                            detectedDateFound = offlineVision.dateDetected
+                            stitchedTextForAi = offlineVision.linePositions.joinToString("\n") { it.text }
 
                             val finalItems = offlineItems
                             detectedBoxesByPage = mapOf(0 to finalItems.mapNotNull { it.boundingBox })
@@ -647,6 +679,10 @@ class KassenzettelScannerActivity : ComponentActivity() {
                                 putExtra("SCAN_DETECTED_TOTAL", detectedBonTotal)
                                 putExtra("SCAN_DEPOSIT_SUM", detectedDepositSum)
                                 putExtra("SCAN_DISCOUNT_SUM", detectedDiscountSum)
+                                putExtra("SCAN_PURCHASE_DATE", detectedPurchaseDateMillis)
+                                putExtra("SCAN_DATE_DETECTED", detectedDateFound)
+                                putExtra("SCAN_OVERLAP_REMOVED", overlapRemovedCount)
+                                putExtra("SCAN_STITCHED_TEXT", stitchedTextForAi)
                                 val savedPaths = ArrayList<String>()
                                 pageBitmaps.forEachIndexed { idx, bmp ->
                                     try {

@@ -195,6 +195,20 @@ class SettingsViewModel(val applicationContext: Context) : ViewModel() {
             return context.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
                 .getInt(PREF_OPENED_SHELF_LIFE, 3)
         }
+
+        // FIX: Gemini-API-Key aus den App-Einstellungen auslesen (statt blind null zu übergeben).
+        fun getGeminiApiKey(context: Context): String? {
+            val prefNames = listOf(PREFS_SETTINGS, "settings", "settings_prefs").distinct()
+            val keys = listOf("gemini_api_key", "pref_gemini_api_key", "api_key")
+            for (prefName in prefNames) {
+                val prefs = context.getSharedPreferences(prefName, Context.MODE_PRIVATE)
+                for (key in keys) {
+                    val value = prefs.getString(key, null)?.trim()
+                    if (!value.isNullOrBlank()) return value
+                }
+            }
+            return null
+        }
     }
 
     private val db = AppDatabase.getDatabase(applicationContext)

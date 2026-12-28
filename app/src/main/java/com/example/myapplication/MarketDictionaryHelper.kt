@@ -71,6 +71,12 @@ object MarketDictionaryHelper {
         }
     }
 
+    // FIX: Gemeinsame marktübergreifende Handelsmarken-Erweiterung und OCR-Wortzusammenführung für alle Wörterbuch-Abgleiche.
+    fun normalizeProductNameForMarket(rawName: String): String {
+        val rejoined = KassenzettelParser.rejoinBrokenOcrWords(rawName)
+        return KassenzettelParser.expandStoreBrandPrefixes(rejoined)
+    }
+
     // FIX: Nur die Quelle behalten. Das Wörterbuch wird nie als vollständige Map geladen.
     fun loadDictionaries(context: Context) {
         dictionaryContext = context.applicationContext

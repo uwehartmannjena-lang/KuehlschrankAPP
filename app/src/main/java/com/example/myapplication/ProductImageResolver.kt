@@ -438,6 +438,14 @@ object ProductImageResolver {
         }
         if (!hasExactMainNoun) return false
 
+        // FIX: Für generische Backwaren (z. B. "Dinkel Krüstchen", "Brötchen", "Weckli") kein lockeres Fuzzy-Matching erlauben,
+        // damit niemals unpassende Fremdfotos (z. B. rosa Verpackungen) zugeordnet werden.
+        if (isGenericBakeryItem(qLower)) {
+            val normQ = qLower.replace(Regex("""[^a-z0-9äöüß]+"""), " ").trim()
+            val normC = cLower.replace(Regex("""[^a-z0-9äöüß]+"""), " ").trim()
+            if (normQ != normC && !normC.startsWith("$normQ ")) return false
+        }
+
         // Kategorie-Kompatibilitäts-Prüfung
         val queryCat = CategoryDetector.detectCategory(qLower)
         val candidateCat = CategoryDetector.detectCategory("$cLower $catTagsLower")
@@ -463,10 +471,29 @@ object ProductImageResolver {
         }
     }
 
+    // FIX: Erkennt lose/generische Backwaren, für die ohne Barcode kein unscharfes OFF-Fremdbild geladen werden darf.
+    private fun isGenericBakeryItem(name: String): Boolean {
+        val lower = name.lowercase(Locale.GERMAN).trim()
+        val genericBakeryTerms = listOf(
+            "krüstchen", "kruestchen", "brötchen", "broetchen", "weckli",
+            "semmel", "schrippe", "brezel", "croissant", "baguette", "laugen",
+            "rusti", "kornspitz", "ciabatta", "schrippen"
+        )
+        return genericBakeryTerms.any { lower.contains(it) }
+    }
+
     suspend fun resolveOffProductDetails(cleanName: String, barcode: String? = null): ResolvedOffProduct = withContext(Dispatchers.IO) {
         try {
             val sanitizedQuery = ReceiptImportSanitizer.cleanReceiptText(cleanName).ifBlank { cleanName.trim() }
-            val cacheKey = "v2|${barcode.orEmpty()}|${sanitizedQuery.lowercase(Locale.GERMAN)}"
+            val hasBarcode = !barcode.isNullOrBlank() && barcode.all { it.isDigit() } && barcode.length >= 8
+
+            // FIX: Ohne Barcode für generische/lose Backwaren (z. B. "Dinkel Krüstchen") kein OFF-Foto laden,
+            // sondern das saubere lokale Kategorie-Icon / 3D-Symbol beibehalten.
+            if (!hasBarcode && isGenericBakeryItem(sanitizedQuery)) {
+                return@withContext ResolvedOffProduct(validatedName = null, imageUrl = null)
+            }
+
+            val cacheKey = "v3|${barcode.orEmpty()}|${sanitizedQuery.lowercase(Locale.GERMAN)}"
 
             imageCache[cacheKey]?.let { cachedUrl ->
                 return@withContext ResolvedOffProduct(validatedName = null, imageUrl = cachedUrl)

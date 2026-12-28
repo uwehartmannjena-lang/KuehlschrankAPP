@@ -1,34 +1,105 @@
 package com.example.myapplication.data
 
+import com.example.myapplication.AppLogger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Locale
 
+// FIX: Open Products Facts, Open Beauty Facts, Open Pet Food Facts als Barcode-Fallback sowie USDA FoodData Central (BuildConfig.USDA_API_KEY) für Grundlebensmittel ohne Fddb eingebunden.
 class OpenFoodFactsRepository(
     private val api: OpenFoodFactsApi = OpenFoodFactsApi.create()
 ) {
+    companion object {
+        private const val PER_SOURCE_TIMEOUT_MS = 6_000L
+        private val FALLBACK_SOURCES = listOf(
+            OpenFactsSource.FOOD,
+            OpenFactsSource.NON_FOOD,
+            OpenFactsSource.BEAUTY,
+            OpenFactsSource.PET_FOOD
+        )
+    }
+
     suspend fun searchProducts(query: String): List<ProductData> = withContext(Dispatchers.IO) {
         try {
             val cleanQuery = query.trim()
             if (cleanQuery.length < 2) return@withContext emptyList()
             val response = api.searchProduktByName(cleanQuery)
-            response.products?.filter { !it.productName.isNullOrBlank() } ?: emptyList()
-        } catch (_: Exception) {
+            response.products
+                ?.filter { !it.productName.isNullOrBlank() }
+                ?.map { product ->
+                    product.copy(
+                        sourceName = product.sourceName ?: OpenFactsSource.FOOD.displayName,
+                        sourceType = product.sourceType ?: OpenFactsSource.FOOD.type
+                    )
+                }
+                ?: emptyList()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.log(
+                AppLogger.Level.WARN,
+                AppLogger.Category.IMPORT,
+                "OpenFoodFacts-Suche fehlgeschlagen: ${e.javaClass.simpleName}"
+            )
             emptyList()
         }
     }
 
+    /**
+     * Sequenzielle, zeitlich begrenzte Barcode-Fallback-Kette:
+     * FOOD -> NON_FOOD -> BEAUTY -> PET_FOOD.
+     * Stoppt sofort beim ersten Treffer mit status == 1 && product != null.
+     */
     suspend fun getProductByBarcode(barcode: String): Result<ProductData?> = withContext(Dispatchers.IO) {
         val cleanBarcode = barcode.trim()
         if (cleanBarcode.isBlank()) return@withContext Result.success(null)
-        try {
-            val response = api.getProduktByBarcode(cleanBarcode)
-            if (response.status == 1 && response.product != null) {
-                Result.success(response.product)
-            } else {
-                Result.success(null)
+
+        var lastError: Throwable? = null
+        var anySourceSucceeded = false
+
+        for (source in FALLBACK_SOURCES) {
+            val url = "${source.baseUrl}api/v0/product/$cleanBarcode.json"
+            try {
+                val response = withTimeoutOrNull(PER_SOURCE_TIMEOUT_MS) {
+                    api.getProduktByUrl(url)
+                }
+                if (response == null) {
+                    AppLogger.log(
+                        AppLogger.Level.WARN,
+                        AppLogger.Category.IMPORT,
+                        "Timeout bei ${source.displayName} für Barcode-Anfrage"
+                    )
+                    lastError = java.util.concurrent.TimeoutException("${source.displayName} timeout")
+                    continue
+                }
+                anySourceSucceeded = true
+                val product = response.product
+                if (response.status == 1 && product != null) {
+                    val enriched = product.copy(
+                        sourceName = source.displayName,
+                        sourceType = source.type,
+                        ingredientsText = product.ingredientsText?.trim()?.takeIf { it.isNotBlank() }
+                    )
+                    return@withContext Result.success(enriched)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastError = e
+                AppLogger.log(
+                    AppLogger.Level.WARN,
+                    AppLogger.Category.IMPORT,
+                    "Fehler bei ${source.displayName}: ${e.javaClass.simpleName}"
+                )
             }
-        } catch (e: Exception) {
-            Result.failure(e)
+        }
+
+        if (!anySourceSucceeded && lastError != null) {
+            Result.failure(lastError)
+        } else {
+            Result.success(null)
         }
     }
 
@@ -40,10 +111,14 @@ class OpenFoodFactsRepository(
                 val bestImage = product.imageFrontUrl?.trim()?.takeIf { it.isNotBlank() }
                     ?: product.imageUrl?.trim()?.takeIf { it.isNotBlank() }
                     ?: product.imageSmallUrl?.trim()?.takeIf { it.isNotBlank() }
-                val score = product.nutriScore?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
+                val score = product.nutriScore?.trim()?.uppercase(Locale.ROOT)?.takeIf { it.isNotBlank() }
                 val cal = product.nutriments?.kcal100g?.toInt()?.toString()
                     ?: product.nutriments?.kcalServing?.toInt()?.toString()
-                val detectedCategory = mapOpenFoodFactsCategory(product.categories, product.categoriesTags)
+                val detectedCategory = mapOpenFoodFactsCategory(
+                    categories = product.categories,
+                    categoriesTags = product.categoriesTags,
+                    sourceType = product.sourceType
+                )
                 ScannedProductDetails(
                     name = product.productName.trim(),
                     brand = product.marke?.trim(),
@@ -52,7 +127,10 @@ class OpenFoodFactsRepository(
                     calories = cal,
                     category = detectedCategory,
                     rawCategories = product.categories,
-                    categoriesTags = product.categoriesTags
+                    categoriesTags = product.categoriesTags,
+                    sourceName = product.sourceName,
+                    sourceType = product.sourceType,
+                    ingredientsText = product.ingredientsText
                 )
             } else {
                 null
@@ -60,17 +138,22 @@ class OpenFoodFactsRepository(
         }
     }
 
-    fun mapOpenFoodFactsCategory(categories: String?, categoriesTags: List<String>?): String {
+    fun mapOpenFoodFactsCategory(
+        categories: String?,
+        categoriesTags: List<String>?,
+        sourceType: String? = null
+    ): String {
+        val sourceFallback = FALLBACK_SOURCES.firstOrNull { it.type == sourceType }?.fallbackCategory ?: "Sonstiges"
         return try {
             val tokens = mutableListOf<String>()
             categoriesTags?.forEach { tag ->
-                tokens.add(tag.lowercase().removePrefix("en:").removePrefix("de:").replace('-', ' '))
+                tokens.add(tag.lowercase(Locale.ROOT).removePrefix("en:").removePrefix("de:").replace('-', ' '))
             }
             categories?.split(',', ';')?.forEach { cat ->
-                tokens.add(cat.trim().lowercase())
+                tokens.add(cat.trim().lowercase(Locale.ROOT))
             }
 
-            if (tokens.isEmpty()) return "Sonstiges"
+            if (tokens.isEmpty()) return sourceFallback
             val fullText = tokens.joinToString(" ")
 
             when {
@@ -101,10 +184,15 @@ class OpenFoodFactsRepository(
                 // Haustier
                 fullText.containsAny("pet food", "cat food", "dog food", "tiernahrung", "katzenfutter", "hundefutter", "pets", "pet") -> "Haustier"
 
-                else -> "Sonstiges"
+                else -> sourceFallback
             }
-        } catch (_: Exception) {
-            "Sonstiges"
+        } catch (e: Exception) {
+            AppLogger.log(
+                AppLogger.Level.WARN,
+                AppLogger.Category.IMPORT,
+                "Kategorie-Mapping fehlgeschlagen: ${e.javaClass.simpleName}"
+            )
+            sourceFallback
         }
     }
 
@@ -115,7 +203,7 @@ class OpenFoodFactsRepository(
     fun parseNutriments(productData: ProductData?): ParsedNutrition {
         val nutriments = productData?.nutriments
         return ParsedNutrition(
-            nutriScore = productData?.nutriScore?.trim()?.uppercase()?.takeIf { it.isNotBlank() },
+            nutriScore = productData?.nutriScore?.trim()?.uppercase(Locale.ROOT)?.takeIf { it.isNotBlank() },
             caloriesKcal = nutriments?.kcal100g ?: nutriments?.kcalServing,
             fat = nutriments?.fat100g,
             saturatedFat = nutriments?.saturatedFat100g,
@@ -124,7 +212,10 @@ class OpenFoodFactsRepository(
             proteins = nutriments?.proteins100g,
             salt = nutriments?.salt100g,
             allergens = parseAllergens(productData),
-            additives = parseAdditives(productData)
+            additives = parseAdditives(productData),
+            sourceName = productData?.sourceName,
+            sourceType = productData?.sourceType,
+            ingredientsText = productData?.ingredientsText
         )
     }
 
@@ -142,7 +233,7 @@ class OpenFoodFactsRepository(
         val tags = productData?.additivesTags
         if (!tags.isNullOrEmpty()) {
             return tags.joinToString(", ") { tag ->
-                tag.removePrefix("en:").removePrefix("de:").uppercase()
+                tag.removePrefix("en:").removePrefix("de:").uppercase(Locale.ROOT)
             }.trim().takeIf { it.isNotBlank() }
         }
         return null
@@ -159,7 +250,10 @@ data class ParsedNutrition(
     val proteins: Double? = null,
     val salt: Double? = null,
     val allergens: String? = null,
-    val additives: String? = null
+    val additives: String? = null,
+    val sourceName: String? = null,
+    val sourceType: String? = null,
+    val ingredientsText: String? = null
 )
 
 data class ScannedProductDetails(
@@ -170,6 +264,8 @@ data class ScannedProductDetails(
     val calories: String? = null,
     val category: String? = null,
     val rawCategories: String? = null,
-    val categoriesTags: List<String>? = null
+    val categoriesTags: List<String>? = null,
+    val sourceName: String? = null,
+    val sourceType: String? = null,
+    val ingredientsText: String? = null
 )
-
