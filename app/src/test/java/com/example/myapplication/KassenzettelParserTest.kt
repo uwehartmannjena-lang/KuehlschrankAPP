@@ -1,8 +1,13 @@
 package com.example.myapplication
 
+import com.example.myapplication.data.Product
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class KassenzettelParserTest {
 
@@ -230,5 +235,163 @@ class KassenzettelParserTest {
 
         val cleanedEmpty = ReceiptImportSanitizer.cleanReceiptText("")
         assertEquals("", cleanedEmpty)
+    }
+
+    // FIX: Unit-Test für tr-TR Locale (I/ı-Verhalten) bei Markt-Erkennung und .pdf-Prüfung ergänzt.
+    @Test
+    fun `test turkish locale preserves supermarket detection and pdf extension check`() {
+        val previousLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale("tr", "TR"))
+
+            val lidlResult = KassenzettelParser.parseReceiptDetailed(
+                text = "lidl sagt danke\nFRISCHMILCH 1,09 A\nSUMME 1,09",
+                filename = "lidl_beleg.PDF"
+            )
+            assertEquals("Lidl", lidlResult.supermarket)
+            assertEquals(1, lidlResult.products.size)
+            assertEquals("Frischmilch", lidlResult.products[0].name)
+
+            val aldiResult = KassenzettelParser.parseReceiptDetailed(
+                text = "aldi süd\nBIO MILCH 1,19 A\nSUMME 1,19",
+                filename = "aldi_beleg.PDF"
+            )
+            assertTrue(aldiResult.supermarket?.contains("Aldi", ignoreCase = true) == true)
+
+            val pdfUri = "content://receipts/LIDL_KASSENBON.PDF"
+            assertTrue(pdfUri.lowercase(Locale.ROOT).endsWith(".pdf"))
+            assertEquals("content://receipts/lidl_kassenbon.pdf", pdfUri.lowercase(Locale.ROOT))
+        } finally {
+            Locale.setDefault(previousLocale)
+        }
+    }
+
+    // FIX: Unit-Tests für Kaufdatum ("23.12." / "23. 12. 2026"), Multi-Page Überlappungs-Deduplizierung und Gewichts-/Tierfutter-Schutz ergänzt.
+    @Test
+    fun `test purchase date detection for spaced and short dates without year`() {
+        val sdf = SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
+
+        val spacedResult = KassenzettelParser.parseReceiptDetailed(
+            text = "KAUFLAND\nMILCH 1,09 B\nSUMME 1,09\nBelegdatum: 23. 12. 2026"
+        )
+        assertTrue(spacedResult.dateDetected)
+        assertEquals("23.12.2026", sdf.format(Date(spacedResult.purchaseDate)))
+
+        val shortResult = KassenzettelParser.parseReceiptDetailed(
+            text = "KAUFLAND\nMILCH 1,09 B\nSUMME 1,09\n23.12. 14:32"
+        )
+        assertTrue(shortResult.dateDetected)
+        assertTrue(sdf.format(Date(shortResult.purchaseDate)).startsWith("23.12."))
+
+        val noDateResult = KassenzettelParser.parseReceiptDetailed(
+            text = "KAUFLAND\nMILCH 1,09 B\nSUMME 1,09"
+        )
+        assertFalse(noDateResult.dateDetected)
+    }
+
+    @Test
+    fun `test deduplicateOverlappingPages removes boundary duplicates but keeps same-page duplicates`() {
+        val page1 = listOf(
+            Product(name = "Apfelrotkohl", price = 1.49),
+            Product(name = "Apfelrotkohl", price = 1.49),
+            Product(name = "Sandwichgurken", price = 1.79)
+        )
+        val page2 = listOf(
+            Product(name = "Sandwichgurken", price = 1.79),
+            Product(name = "Frischmilch", price = 1.09)
+        )
+
+        val merged = ReceiptScanViewModel.deduplicateOverlappingPages(listOf(page1, page2))
+        assertEquals(4, merged.size)
+        assertEquals(2, merged.count { it.name == "Apfelrotkohl" })
+        assertEquals(1, merged.count { it.name == "Sandwichgurken" })
+        assertEquals(1, merged.count { it.name == "Frischmilch" })
+    }
+
+    @Test
+    fun `test pet food weight 750g is not parsed as quantity 750x and phantom lines do not shift prices`() {
+        val text = """
+            KAUFLAND
+            Position
+            One Bifensis 750g
+            3,99 A
+            Beutel 0,01 A
+            Apfelrotkohl
+            1,49 B
+            K-Card XTRA
+            16,33
+            SUMME 5,48
+        """.trimIndent()
+
+        val result = KassenzettelParser.parseReceiptDetailed(text)
+        val petFood = result.products.firstOrNull { it.rawText.orEmpty().contains("Bifensis", ignoreCase = true) || it.name.contains("Bifensis", ignoreCase = true) }
+        assertTrue(petFood != null)
+        assertEquals(1, petFood!!.quantity)
+        assertEquals(3.99, petFood.price, 0.001)
+        assertEquals("750g", petFood.unit)
+        assertTrue(ReceiptImportSanitizer.isPetFood(petFood.rawText ?: petFood.name))
+
+        val rotkohl = result.products.firstOrNull { it.name.contains("Apfelrotkohl", ignoreCase = true) }
+        assertTrue(rotkohl != null)
+        assertEquals(1.49, rotkohl!!.price, 0.001)
+        assertFalse(result.products.any { it.name.equals("Position", ignoreCase = true) || it.name.equals("Beutel", ignoreCase = true) })
+    }
+
+    // FIX: Unit-Tests für stitchOcrPages (3 überlappende Kaufland-Seiten), seitenübergreifendes Datum auf Seite 3 und "Sie Sparen"-Filter ergänzt.
+    @Test
+    fun `test stitchOcrPages merges 3 overlapping Kaufland pages and applies page 3 date to all items`() {
+        val page1 = listOf(
+            "KAUFLAND",
+            "PREIS EUR",
+            "Apfelrotkohl 1,49 B",
+            "Felix Knabber Mix 1,29 A",
+            "Klossmasse Thü.Art 1,79 B",
+            "Poly Palette 3,49 A"
+        )
+        val page2 = listOf(
+            "Felix Knabber Mix 1,29 A",
+            "Klossmasse Thü.Art 1,79 B",
+            "Poly Palette 3,49 A",
+            "Sandwichgurken 1,79 B",
+            "Frischmilch 1,09 B"
+        )
+        val page3 = listOf(
+            "Sandwichgurken 1,79 B",
+            "Frischmilch 1,09 B",
+            "Sie Sparen 30% Oder Eur 0,63",
+            "SUMME 10,94",
+            "Datum 23.12.26 10:19 Uhr"
+        )
+
+        val stitched = KassenzettelParser.stitchOcrPages(listOf(page1, page2, page3))
+        assertEquals(1, stitched.count { it.contains("Felix Knabber Mix") })
+        assertEquals(1, stitched.count { it.contains("Klossmasse Thü.Art") })
+        assertEquals(1, stitched.count { it.contains("Poly Palette") })
+        assertEquals(1, stitched.count { it.contains("Sandwichgurken") })
+
+        val result = KassenzettelParser.parseReceiptDetailed(stitched.joinToString("\n"))
+        val sdf = SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
+
+        assertTrue(result.dateDetected)
+        assertEquals("23.12.2026", sdf.format(Date(result.purchaseDate)))
+        assertEquals(6, result.products.size)
+        assertTrue(result.products.all { sdf.format(Date(it.purchaseDate ?: 0L)) == "23.12.2026" })
+        assertFalse(result.products.any { it.name.contains("Sparen", ignoreCase = true) || it.name.contains("Oder Eur", ignoreCase = true) })
+    }
+
+    @Test
+    fun `test promo savings line Sie Sparen 30 Prozent Oder Eur is rejected`() {
+        val text = """
+            KAUFLAND
+            Frischmilch 1,09 B
+            Sie Sparen 30% Oder Eur 0,63
+            SUMME 1,09
+        """.trimIndent()
+
+        val result = KassenzettelParser.parseReceiptDetailed(text)
+        assertEquals(1, result.products.size)
+        assertEquals("Frischmilch", result.products.single().name)
+        assertEquals(1.09, result.products.single().price, 0.001)
+        assertFalse(ReceiptImportSanitizer.isFoodItem("Sie Sparen 30% Oder Eur"))
     }
 }

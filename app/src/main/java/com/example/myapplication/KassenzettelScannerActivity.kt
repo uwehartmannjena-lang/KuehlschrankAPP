@@ -244,35 +244,68 @@ class KassenzettelScannerActivity : ComponentActivity() {
                                     detectedDepositSum = 0.0
                                     detectedDiscountSum = 0.0
                                 } else {
-                                    val allCombinedItems = mutableListOf<Product>()
-                                    val unrecMap = mutableMapOf<Int, List<android.graphics.Rect>>()
-                                    val detBoxMap = mutableMapOf<Int, List<String>>()
-                                    var totalFromPages = 0.0
-                                    var depositTotal = 0.0
-                                    var discountTotal = 0.0
+                                    // FIX: Stitch-First Pipeline für mehrseitige Kamera-Scans (erst OCR-Zeilen zusammenkleben, dann 1x parseReceiptDetailed).
+                                    val (stitchedItems, detailedResult, detBoxMap) = withContext(Dispatchers.IO) {
+                                        ReceiptImportSanitizer.loadDictionaryFromAssets(applicationContext)
+                                        val recognizer = com.google.mlkit.vision.text.TextRecognition.getClient(
+                                            com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS
+                                        )
+                                        val db = com.example.myapplication.data.AppDatabase.getDatabase(applicationContext)
+                                        val corrections = try {
+                                            db.fridgeItemDao().getAllLearningDataSync().associate { it.rawName to it.correctedName }
+                                        } catch (_: Exception) { emptyMap() }
 
-                                    bitmaps.forEachIndexed { pageIdx, pageBmp ->
-                                        val offlineVision = analyzeReceiptOfflineDetailed(pageBmp, pageIdx)
-                                        val offlineItems = filterNonStockReceiptLines(offlineVision.products)
-                                        unrecMap[pageIdx] = offlineVision.unrecognizedBoxes
-                                        if (offlineVision.detectedTotal > 0.0) {
-                                            totalFromPages = offlineVision.detectedTotal
+                                        val pageLinesList = mutableListOf<List<String>>()
+                                        val allPositions = mutableListOf<KassenzettelParser.OcrLinePosition>()
+
+                                        bitmaps.forEachIndexed { pageIdx, pageBmp ->
+                                            val preOcrBitmap = com.example.myapplication.data.ReceiptScannerService.preprocessBitmapForOcr(pageBmp)
+                                            val image = com.google.mlkit.vision.common.InputImage.fromBitmap(preOcrBitmap, 0)
+                                            val visionText = com.google.android.gms.tasks.Tasks.await(recognizer.process(image))
+                                            if (preOcrBitmap !== pageBmp && !preOcrBitmap.isRecycled) {
+                                                try { preOcrBitmap.recycle() } catch (_: Throwable) {}
+                                            }
+                                            val (orderedLines, positions) = KassenzettelParser.extractOrderedVisionLinesWithPositions(
+                                                visionText = visionText,
+                                                pageIndex = pageIdx,
+                                                imageWidth = pageBmp.width,
+                                                imageHeight = pageBmp.height
+                                            )
+                                            if (orderedLines.isNotEmpty()) {
+                                                pageLinesList.add(orderedLines)
+                                                allPositions.addAll(positions)
+                                            }
                                         }
-                                        depositTotal += offlineVision.depositSum
-                                        discountTotal += offlineVision.discountSum
 
-                                        val pageProducts = offlineItems
-
-                                        detBoxMap[pageIdx] = pageProducts.mapNotNull { it.boundingBox }
-                                        allCombinedItems.addAll(pageProducts)
+                                        val stitchedText = KassenzettelParser.stitchOcrPages(pageLinesList).joinToString("\n")
+                                        val detailed = KassenzettelParser.parseReceiptDetailed(stitchedText, corrections)
+                                        val withCoords = KassenzettelParser.attachCoordinatesToProducts(
+                                            products = detailed.products,
+                                            linePositions = allPositions,
+                                            imageWidth = bitmaps.first().width,
+                                            imageHeight = bitmaps.first().height,
+                                            pageIndex = 0
+                                        )
+                                        val filtered = filterNonStockReceiptLines(withCoords)
+                                        val productDao = com.example.myapplication.data.MarketProductDatabase.getInstance(applicationContext).productDao()
+                                        val matched = filtered.map { prod ->
+                                            val queryStr = prod.rawText ?: prod.name
+                                            val match = productDao.matchOcrText(queryStr) ?: productDao.findByReceiptPattern(queryStr)
+                                            if (match != null && ReceiptImportSanitizer.calculateSimilarity(queryStr, match.receiptPattern) >= 0.85) {
+                                                prod.copy(name = match.cleanName, category = match.category, defaultStorage = match.defaultStorage)
+                                            } else prod
+                                        }
+                                        val boxesByPage = matched.groupBy { it.pageIndex }
+                                            .mapValues { (_, list) -> list.mapNotNull { it.boundingBox } }
+                                        Triple(matched, detailed, boxesByPage)
                                     }
 
-                                    unrecognizedBoxesByPage = unrecMap
+                                    unrecognizedBoxesByPage = emptyMap()
                                     detectedBoxesByPage = detBoxMap
-                                    detectedBonTotal = totalFromPages
-                                    detectedDepositSum = depositTotal
-                                    detectedDiscountSum = discountTotal
-                                    detectedItems = allCombinedItems
+                                    detectedBonTotal = detailedResult.totalAmount
+                                    detectedDepositSum = detailedResult.sumDeposit
+                                    detectedDiscountSum = detailedResult.sumDiscounts
+                                    detectedItems = stitchedItems
 
                                     if (detectedItems.isEmpty()) {
                                         Toast.makeText(context, "Keine Artikel erkannt. Bitte Aufnahme prüfen.", Toast.LENGTH_LONG).show()

@@ -96,18 +96,16 @@ object PdfReceiptHelper {
                 }
             }
 
-            if (matchedNormY != null) {
-                val top = (matchedNormY!! - 0.025f).coerceIn(0f, 1f)
-                val bottom = (matchedNormY!! + 0.025f).coerceIn(0f, 1f)
-                val normBox = String.format(java.util.Locale.US, "0.0500,%.4f,0.9500,%.4f", top, bottom)
-                prod.copy(
-                    pageIndex = matchedPage,
-                    normalizedBox = prod.normalizedBox ?: normBox,
-                    normalizedY = prod.normalizedY ?: matchedNormY
-                )
-            } else {
-                prod
-            }
+            // FIX: Non-Null-Assertion (matchedNormY!!) durch sichere lokale Variable ersetzt.
+            val y = matchedNormY ?: return@map prod
+            val top = (y - 0.025f).coerceIn(0f, 1f)
+            val bottom = (y + 0.025f).coerceIn(0f, 1f)
+            val normBox = String.format(java.util.Locale.US, "0.0500,%.4f,0.9500,%.4f", top, bottom)
+            prod.copy(
+                pageIndex = matchedPage,
+                normalizedBox = prod.normalizedBox ?: normBox,
+                normalizedY = prod.normalizedY ?: y
+            )
         }
     }
 

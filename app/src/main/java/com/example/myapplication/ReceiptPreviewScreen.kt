@@ -11,6 +11,8 @@
 // FIX: 20-Punkte-Artikelerkennung mit Pre-OCR, Rechencheck, Marken-Isolierung, Historien-Ranking, Konfidenz-Ampel und 3D-Foto-Resolver umgesetzt.
 // FIX: Seiten-Navigation für Bonfotos und Summenabgleich vor Vorratsimport ergänzt.
 // FIX: Auto-Zoom und Zeilen-Highlight im Bonfoto-Viewer beim Antippen oder Bearbeiten eines Vorschlagsartikels eingebaut.
+// FIX: Antippbarer Kaufdatum-Chip mit DatePicker (inkl. "Prüfen"-Hinweis bei fehlendem Bon-Datum), sofortige MHD-Aktualisierung und Überlappungs-Hinweis ergänzt.
+// FIX: 1-Klick-Button "Mit KI neu auswerten" bei Betragsabweichung > 1,00 € mit Ladezustand und Fallback ergänzt.
 package com.example.myapplication
 
 import android.graphics.Bitmap
@@ -52,6 +54,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
@@ -59,13 +62,18 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOutMap
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.DropdownMenuItem
@@ -133,11 +141,16 @@ fun ReceiptPreviewScreen(
     val detectedReceiptTotal by viewModel.detectedReceiptTotal.collectAsState()
     val detectedDepositSum by viewModel.detectedDepositSum.collectAsState()
     val detectedDiscountSum by viewModel.detectedDiscountSum.collectAsState()
+    val detectedPurchaseDate by viewModel.detectedPurchaseDate.collectAsState()
+    val isPurchaseDateDetected by viewModel.isPurchaseDateDetected.collectAsState()
+    val removedOverlapCount by viewModel.removedOverlapCount.collectAsState()
+    var showPurchaseDatePicker by remember { mutableStateOf(false) }
     val showEmailDialog by viewModel.showEmailReceiptSelectionDialog.collectAsState()
     val foundReceipts by viewModel.foundEmailReceipts.collectAsState()
     val isImportingSelected by viewModel.isImportingSelectedEmails.collectAsState()
     val loadingImageProductNames by viewModel.loadingImageProductNames.collectAsState()
     val isAiScanning by viewModel.isAiScanning.collectAsState()
+    val isAiReanalyzing by viewModel.isAiReanalyzing.collectAsState()
     val isProcessing by viewModel.isProcessing.collectAsState()
     val processingStatus by viewModel.processingStatus.collectAsState()
     val processingProgress by viewModel.processingProgress.collectAsState()
@@ -353,11 +366,94 @@ fun ReceiptPreviewScreen(
 
             if (scannedProducts.isNotEmpty()) {
                 val itemsSum = scannedProducts.sumOf { if (it.unit == "Kiste") it.price * it.quantity else it.price }
+                val effectivePurchaseDate = scannedProducts.firstOrNull()?.purchaseDate ?: detectedPurchaseDate
+                val purchaseDateLabel = remember(effectivePurchaseDate) {
+                    java.text.SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(java.util.Date(effectivePurchaseDate))
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AssistChip(
+                        onClick = { showPurchaseDatePicker = true },
+                        label = {
+                            Text(
+                                text = if (isPurchaseDateDetected) {
+                                    "Kaufdatum: $purchaseDateLabel"
+                                } else {
+                                    "Kaufdatum: $purchaseDateLabel • Prüfen"
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = if (isPurchaseDateDetected) FontWeight.Medium else FontWeight.Bold
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.DateRange,
+                                contentDescription = "Kaufdatum ändern",
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        colors = if (!isPurchaseDateDetected) {
+                            AssistChipDefaults.assistChipColors(
+                                containerColor = Color(0xFFFFF3E0),
+                                labelColor = Color(0xFFE65100),
+                                leadingIconContentColor = Color(0xFFE65100)
+                            )
+                        } else {
+                            AssistChipDefaults.assistChipColors()
+                        }
+                    )
+                    if (removedOverlapCount > 0) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = "$removedOverlapCount überlappende ${if (removedOverlapCount == 1) "Zeile" else "Zeilen"} entfernt",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+                if (showPurchaseDatePicker) {
+                    val datePickerState = rememberDatePickerState(initialSelectedDateMillis = effectivePurchaseDate)
+                    DatePickerDialog(
+                        onDismissRequest = { showPurchaseDatePicker = false },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    datePickerState.selectedDateMillis?.let { selected ->
+                                        viewModel.updateReceiptPurchaseDate(selected)
+                                    }
+                                    showPurchaseDatePicker = false
+                                }
+                            ) {
+                                Text("Übernehmen")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showPurchaseDatePicker = false }) {
+                                Text("Abbrechen")
+                            }
+                        }
+                    ) {
+                        DatePicker(state = datePickerState)
+                    }
+                }
                 ReceiptTotalComparisonBanner(
                     itemsSum = itemsSum,
                     detectedTotal = detectedReceiptTotal,
                     depositSum = detectedDepositSum,
                     discountSum = detectedDiscountSum,
+                    isAiReanalyzing = isAiReanalyzing,
+                    onReanalyzeWithAi = { viewModel.reanalyzeWithGemini() },
                     onShowUnclearLines = {
                         focusedProductIndex = scannedProducts.indices.firstOrNull {
                             scannedProducts[it].confidence < 0.85f || scannedProducts[it].boundingBox == null
@@ -619,10 +715,14 @@ fun ReceiptPreviewScreen(
                                         }
                                     }
                                 }
-                                val pDate = product.purchaseDate ?: System.currentTimeMillis()
+                                val pDate = product.purchaseDate ?: detectedPurchaseDate
                                 val dateFormatted = java.text.SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(java.util.Date(pDate))
+                                val mhdText = product.expiryDays?.takeIf { it > 0 }?.let { days ->
+                                    val mhdMillis = pDate + days * 24L * 60L * 60L * 1000L
+                                    " • MHD: ${java.text.SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(java.util.Date(mhdMillis))}"
+                                } ?: ""
                                 Text(
-                                    text = "Kaufdatum: $dateFormatted",
+                                    text = "Kaufdatum: $dateFormatted$mhdText",
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.outline
                                 )
@@ -1144,6 +1244,8 @@ fun ReceiptTotalComparisonBanner(
     detectedTotal: Double,
     depositSum: Double = 0.0,
     discountSum: Double = 0.0,
+    isAiReanalyzing: Boolean = false,
+    onReanalyzeWithAi: (() -> Unit)? = null,
     onShowUnclearLines: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -1157,6 +1259,10 @@ fun ReceiptTotalComparisonBanner(
     }
 
     if (!summary.hasReceiptTotal && summary.itemsSum <= 0.0) return
+
+    val showAiReanalyzeButton = onReanalyzeWithAi != null &&
+        summary.hasReceiptTotal &&
+        kotlin.math.abs(summary.itemsSum - summary.detectedReceiptTotal) > 1.0
 
     val bgColor = when {
         !summary.hasReceiptTotal -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
@@ -1225,6 +1331,32 @@ fun ReceiptTotalComparisonBanner(
                     style = MaterialTheme.typography.labelSmall,
                     color = contentColor.copy(alpha = 0.9f)
                 )
+            }
+            if (showAiReanalyzeButton) {
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = { onReanalyzeWithAi?.invoke() },
+                    enabled = !isAiReanalyzing,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (isAiReanalyzing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("KI wertet Bon neu aus…")
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Mit KI neu auswerten")
+                    }
+                }
             }
         }
     }

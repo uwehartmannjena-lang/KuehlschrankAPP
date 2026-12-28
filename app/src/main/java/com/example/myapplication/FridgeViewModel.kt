@@ -2922,13 +2922,19 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             MarketDictionaryHelper.detectMarket(fullText)
             MarketDictionaryHelper.loadDictionaries(applicationContext)
 
-            // Strikte 4-Stufen-Kaskade mit Gemini-Batch & validiertem OFF-Abgleich
-            val products = ReceiptImportSanitizer.runFourStageCascade(
+            // FIX: Keine stille Reduzierung gegenüber der Vorschau – bereits vorgeprüfte Scan-Artikel 1:1 erhalten.
+            val cascaded = ReceiptImportSanitizer.runFourStageCascade(
                 applicationContext, rawProducts,
                 onProgressUpdate = { message ->
                     com.example.myapplication.data.BackgroundTaskMonitor.updateTask(message, "", null)
                 }
             )
+            val products = if (sourceId.startsWith("SCAN_") && cascaded.size < rawProducts.size) {
+                val cascadedById = cascaded.associateBy { it.id }
+                rawProducts.filter { it.name.isNotBlank() }.map { raw -> cascadedById[raw.id] ?: raw }
+            } else {
+                cascaded
+            }
             if (products.isEmpty()) {
                 withContext(Dispatchers.Main) {
                     importCandidates.value = emptyList()
@@ -2998,7 +3004,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
                 val enrichedRaw = enrichItemWithSmartLogic(item, correctionsCopy)
                 val normalizedEnrichedName = if (enrichedRaw.name == "___IGNORE___") {
-                    enrichedRaw.name
+                    if (sourceId.startsWith("SCAN_")) p.name else enrichedRaw.name
                 } else {
                     InventoryCleanupHelper.normalizeInventoryName(enrichedRaw.name, correctionsCopy)
                 }
@@ -3010,7 +3016,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                     this.normalizedY = p.normalizedY
                 }
 
-                if (enriched.name == "___IGNORE___") {
+                if (enriched.name == "___IGNORE___" && !sourceId.startsWith("SCAN_")) {
                     null
                 } else {
                     // Automatische Preishistorie: Stückpreise mit früheren Einkäufen abgleichen

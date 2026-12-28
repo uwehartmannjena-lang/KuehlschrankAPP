@@ -8,6 +8,9 @@
 // FIX: 20-Punkte-Artikelerkennung mit Pre-OCR, Rechencheck, Marken-Isolierung, Historien-Ranking, Konfidenz-Ampel und 3D-Foto-Resolver umgesetzt.
 // FIX: Seiten-Navigation für Bonfotos und Summenabgleich vor Vorratsimport ergänzt.
 // FIX: Auto-Zoom und Zeilen-Highlight im Bonfoto-Viewer beim Antippen oder Bearbeiten eines Vorschlagsartikels eingebaut.
+// FIX: Unqualifizierte lowercase()/uppercase()-Aufrufe auf Locale.ROOT umgestellt und Non-Null-Assertion (p.defaultStorage!!) entfernt.
+// FIX: Multi-Page Überlappungs-Deduplizierung (deduplicateOverlappingPages), Kaufdatum-Status (dateDetected) und manuelle Datums-/MHD-Aktualisierung ergänzt.
+// FIX: Multi-Page Stitch-First Pipeline (stitchOcrPages -> 1x parseReceiptDetailed), stitchedReceiptText und 1-Klick KI-Neuauswertung (reanalyzeWithGemini) ergänzt.
 package com.example.myapplication
 
 import android.app.Application
@@ -54,6 +57,7 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.Locale
 
 data class ProductSuggestion(
     val cleanName: String,
@@ -83,17 +87,44 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
     val detectedReceiptTotal = MutableStateFlow(0.0)
     val detectedDepositSum = MutableStateFlow(0.0)
     val detectedDiscountSum = MutableStateFlow(0.0)
+    val detectedPurchaseDate = MutableStateFlow(System.currentTimeMillis())
+    val isPurchaseDateDetected = MutableStateFlow(false)
+    val removedOverlapCount = MutableStateFlow(0)
+    val stitchedReceiptText = MutableStateFlow("")
+    val isAiReanalyzing = MutableStateFlow(false)
 
     fun setReceiptPagesAndTotals(
         pages: List<Bitmap>,
         detectedTotal: Double = 0.0,
         depositSum: Double = 0.0,
-        discountSum: Double = 0.0
+        discountSum: Double = 0.0,
+        purchaseDate: Long? = null,
+        dateDetected: Boolean = false,
+        overlapRemovedCount: Int = 0
     ) {
         receiptPageBitmaps.value = pages
         detectedReceiptTotal.value = detectedTotal
         detectedDepositSum.value = depositSum
         detectedDiscountSum.value = discountSum
+        if (purchaseDate != null) {
+            detectedPurchaseDate.value = purchaseDate
+        }
+        isPurchaseDateDetected.value = dateDetected
+        removedOverlapCount.value = overlapRemovedCount
+    }
+
+    fun updateReceiptPurchaseDate(newPurchaseDateMillis: Long) {
+        detectedPurchaseDate.value = newPurchaseDateMillis
+        isPurchaseDateDetected.value = true
+        _scannedProducts.update { list ->
+            list.map { prod ->
+                val expiryDays = prod.expiryDays ?: KassenzettelParser.estimateSmartExpiryDays(prod.name)
+                prod.copy(
+                    purchaseDate = newPurchaseDateMillis,
+                    expiryDays = expiryDays
+                )
+            }
+        }
     }
 
     val isProcessing = MutableStateFlow(false)
@@ -305,9 +336,10 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                             val dateTag = " #$dateFormatted"
                             val itemNotes = (p.rawText?.let { "RAW:$it" } ?: "") + marketTag + dateTag
 
+                            val storage = p.defaultStorage
                             val defaultStorageLoc = when {
                                 ReceiptImportSanitizer.isNonFood(p.name) || ReceiptImportSanitizer.isPetFood(p.name) -> "Vorratskammer"
-                                !p.defaultStorage.isNullOrBlank() -> p.defaultStorage!!
+                                !storage.isNullOrBlank() -> storage
                                 else -> "Kühlschrank"
                             }
 
@@ -369,7 +401,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
      */
     fun processVoiceInput(text: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            val normalized = text.lowercase().replace(" und ", " , ")
+            val normalized = text.lowercase(Locale.ROOT).replace(" und ", " , ")
             val parts = normalized.split(",")
             val newProducts = mutableListOf<Product>()
             for (part in parts) {
@@ -464,6 +496,59 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    // FIX: 1-Klick KI-Neuauswertung über GeminiRepository mit Ladezustand und sauberem Fallback auf lokales Ergebnis.
+    fun reanalyzeWithGemini(apiKey: String? = null) {
+        if (isAiReanalyzing.value) return
+        val textToAnalyze = stitchedReceiptText.value.ifBlank {
+            _scannedProducts.value.joinToString("\n") { p ->
+                p.rawText?.takeIf { it.isNotBlank() } ?: "${p.name} ${String.format(Locale.GERMANY, "%.2f", p.price)}"
+            }
+        }
+        if (textToAnalyze.isBlank()) return
+
+        viewModelScope.launch(Dispatchers.IO) {
+            withContext(Dispatchers.Main) { isAiReanalyzing.value = true }
+            try {
+                val repo = com.example.myapplication.data.GeminiRepository(getApplication(), apiKey)
+                val aiProducts = repo.analyzeReceiptText(textToAnalyze)
+                val filteredAi = aiProducts.filter { p ->
+                    val u = p.name.uppercase(Locale.ROOT)
+                    p.name.isNotBlank() && !KassenzettelParser.isNonFoodOrGarbage(u) && p.price > 0.0
+                }
+                if (filteredAi.isNotEmpty()) {
+                    val (extractedDate, dateFound) = KassenzettelParser.extractDateWithFlag(textToAnalyze)
+                    val targetDate = if (dateFound) extractedDate else detectedPurchaseDate.value
+                    val enriched = filteredAi.map { p ->
+                        p.copy(
+                            purchaseDate = targetDate,
+                            expiryDays = p.expiryDays ?: KassenzettelParser.estimateSmartExpiryDays(p.name)
+                        )
+                    }
+                    withContext(Dispatchers.Main) {
+                        if (dateFound) {
+                            detectedPurchaseDate.value = targetDate
+                            isPurchaseDateDetected.value = true
+                        }
+                        _scannedProducts.value = enriched
+                        Toast.makeText(getApplication(), "KI-Auswertung abgeschlossen (${enriched.size} Artikel).", Toast.LENGTH_SHORT).show()
+                    }
+                    fetchOffImagesAsync(enriched)
+                } else {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(getApplication(), "KI-Auswertung nicht verfügbar – lokales Ergebnis bleibt erhalten.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            } catch (e: Exception) {
+                AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.PARSER, e.javaClass.simpleName)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(getApplication(), "KI-Fallback aktiv – lokales Ergebnis bleibt erhalten.", Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                withContext(Dispatchers.Main) { isAiReanalyzing.value = false }
+            }
+        }
+    }
+
     private val _searchResults = MutableStateFlow<List<MarketProductEntry>>(emptyList())
     val searchResults: StateFlow<List<MarketProductEntry>> = _searchResults
 
@@ -511,9 +596,9 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         try {
             // 1. UserLearnedCorrections (Höchste Priorität)
             val learnedMap = ReceiptImportSanitizer.getLearnedCorrections()
-            val qLower = cleanQuery.lowercase()
+            val qLower = cleanQuery.lowercase(Locale.ROOT)
             for ((raw, corrected) in learnedMap) {
-                if (raw.contains(qLower) || corrected.lowercase().contains(qLower)) {
+                if (raw.contains(qLower) || corrected.lowercase(Locale.ROOT).contains(qLower)) {
                     results.add(
                         ProductSuggestion(
                             cleanName = corrected,
@@ -559,7 +644,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         } catch (e: Exception) {
             e.printStackTrace()
         }
-        return results.distinctBy { it.cleanName.lowercase().trim() }
+        return results.distinctBy { it.cleanName.lowercase(Locale.ROOT).trim() }
     }
 
     private suspend fun executeDebouncedSearch(query: String) = withContext(Dispatchers.IO) {
@@ -604,7 +689,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
 
         // 4. Beide Ergebnislisten zusammenführen (Duplikate entfernen, maximal 5 bis 7 beste Vorschläge anzeigen)
         val combined = (localList + offList + webList)
-            .distinctBy { it.cleanName.lowercase().trim() }
+            .distinctBy { it.cleanName.lowercase(Locale.ROOT).trim() }
             .take(7)
 
         withContext(Dispatchers.Main) {
@@ -714,7 +799,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
 
     suspend fun validateAndEnrichItems(products: List<Product>): List<Product> = withContext(Dispatchers.IO) {
         val learnedMap = try {
-            dao.getAllUserLearnedCorrectionsSync().associate { it.receiptRawText.lowercase().trim() to it }
+            dao.getAllUserLearnedCorrectionsSync().associate { it.receiptRawText.lowercase(Locale.ROOT).trim() to it }
         } catch (_: Exception) {
             emptyMap()
         }
@@ -739,11 +824,11 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         val validated = mutableListOf<Product>()
         for (prod in products) {
             val rawName = prod.rawText?.takeIf { it.isNotBlank() } ?: prod.name
-            val rawKey = rawName.lowercase().trim()
+            val rawKey = rawName.lowercase(Locale.ROOT).trim()
 
             // Filter out non-plausible lines (sums, taxes, discounts, deposits, zero or negative prices)
-            val upperRaw = rawName.uppercase()
-            val upperProdName = prod.name.uppercase()
+            val upperRaw = rawName.uppercase(Locale.ROOT)
+            val upperProdName = prod.name.uppercase(Locale.ROOT)
             val isIgnorable = rawName.isBlank() ||
                 ReceiptImportSanitizer.isIgnorableLine(rawName) ||
                 KassenzettelParser.isDepositLine(upperRaw) ||
@@ -767,8 +852,8 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
             cleanName = ReceiptImportSanitizer.fixUmlautsAndEncoding(cleanName)
 
             // 3. Illogical unit check: e.g. Fleisch/Käse/Hackfleisch with "Flasche" -> "Pkg."
-            val catLower = category.lowercase()
-            val nameLower = cleanName.lowercase()
+            val catLower = category.lowercase(Locale.ROOT)
+            val nameLower = cleanName.lowercase(Locale.ROOT)
             val isMeatOrCheese = catLower.contains("fleisch") || catLower.contains("fisch") ||
                 nameLower.contains("fleisch") || nameLower.contains("käse") ||
                 nameLower.contains("salami") || nameLower.contains("schinken") || nameLower.contains("hack")
@@ -816,8 +901,8 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
 
     // FIX: Room createFromAsset für market_products.db implementiert, Suchlogik für große Datenmengen optimiert.
     private fun calculateLevenshteinDistance(s1: String, s2: String): Int {
-        val lhs = s1.lowercase()
-        val rhs = s2.lowercase()
+        val lhs = s1.lowercase(Locale.ROOT)
+        val rhs = s2.lowercase(Locale.ROOT)
         val lhsLength = lhs.length
         val rhsLength = rhs.length
 
@@ -853,7 +938,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
             try {
                 val dbDao = MarketProductDatabase.getInstance(getApplication()).marketProductDao()
                 // 1. Vorab-Filterung via SQLite mit den ersten 2-3 Buchstaben (LIKE 'AB%')
-                val prefix = q.take(3).lowercase()
+                val prefix = q.take(3).lowercase(Locale.ROOT)
                 // FIX: Späte Präfixtreffer nehmen am gleichen Ranking teil wie Seite eins.
                 fun distance(entry: MarketProductEntry) = minOf(
                     calculateLevenshteinDistance(q, entry.receiptPattern),
@@ -1067,7 +1152,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                 val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                 val mimeType = try { context.contentResolver.getType(uri) } catch (_: Exception) { null }
                 val isPdf = mimeType == "application/pdf" ||
-                        uri.toString().lowercase().endsWith(".pdf") ||
+                        uri.toString().lowercase(Locale.ROOT).endsWith(".pdf") ||
                         isPdfStream(context, uri)
 
                 withContext(Dispatchers.Main) {
@@ -1087,12 +1172,17 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         }
                         importProgress.value = 0.75f
                         importStatusText.value = context.getString(R.string.import_progress_mapping)
-                        val detailed = if (embedded.isNotBlank()) KassenzettelParser.parseReceiptDetailed(embedded, corrections) else null
+                        val detailed = if (embedded.isNotBlank()) {
+                            stitchedReceiptText.value = embedded
+                            KassenzettelParser.parseReceiptDetailed(embedded, corrections)
+                        } else null
                         setReceiptPagesAndTotals(
                             pages = pageBitmaps,
                             detectedTotal = detailed?.totalAmount ?: 0.0,
                             depositSum = detailed?.sumDeposit ?: 0.0,
-                            discountSum = detailed?.sumDiscounts ?: 0.0
+                            discountSum = detailed?.sumDiscounts ?: 0.0,
+                            purchaseDate = detailed?.purchaseDate,
+                            dateDetected = detailed?.dateDetected ?: false
                         )
                         val (parsed, _) = PdfReceiptHelper.processPdf(context, tempFile, recognizer, corrections)
                         parsed
@@ -1106,6 +1196,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         if (!ocrBitmap.isRecycled) {
                             try { ocrBitmap.recycle() } catch (_: Throwable) {}
                         }
+                        stitchedReceiptText.value = visionText.text
                         withContext(Dispatchers.Main) {
                             _scanStatusText.value = "Artikel werden abgeglichen…"
                         }
@@ -1122,7 +1213,9 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                             pages = listOf(uiBitmap),
                             detectedTotal = visionRes.detectedTotal,
                             depositSum = visionRes.depositSum,
-                            discountSum = visionRes.discountSum
+                            discountSum = visionRes.discountSum,
+                            purchaseDate = visionRes.purchaseDate,
+                            dateDetected = visionRes.dateDetected
                         )
                         importProgress.value = 0.90f
                         importStatusText.value = context.getString(R.string.import_progress_loading_images)
@@ -1185,11 +1278,10 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
 
     fun processSharedUris(context: Context, uris: List<Uri>) {
         viewModelScope.launch(Dispatchers.IO) {
-            val allProducts = mutableListOf<Product>()
+            val pageLinesList = mutableListOf<List<String>>()
+            val allLinePositions = mutableListOf<KassenzettelParser.OcrLinePosition>()
             val collectedBitmaps = mutableListOf<Bitmap>()
-            var lastDetectedTotal = 0.0
-            var totalDeposit = 0.0
-            var totalDiscount = 0.0
+            val fallbackPageProducts = mutableListOf<List<Product>>()
             val corrections = try {
                 dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
             } catch (_: Exception) {
@@ -1200,7 +1292,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
             for ((idx, uri) in uris.withIndex()) {
                 val mimeType = try { context.contentResolver.getType(uri) } catch (_: Exception) { null }
                 val isPdf = mimeType == "application/pdf" ||
-                        uri.toString().lowercase().endsWith(".pdf") ||
+                        uri.toString().lowercase(Locale.ROOT).endsWith(".pdf") ||
                         isPdfStream(context, uri)
 
                 if (isPdf) {
@@ -1210,13 +1302,11 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         collectedBitmaps.addAll(PdfReceiptHelper.renderAllPageBitmaps(tempFile))
                         val embedded = PdfReceiptHelper.extractEmbeddedText(tempFile)
                         if (embedded.isNotBlank()) {
-                            val det = KassenzettelParser.parseReceiptDetailed(embedded, corrections)
-                            if (det.totalAmount > 0.0) lastDetectedTotal = det.totalAmount
-                            totalDeposit += det.sumDeposit
-                            totalDiscount += det.sumDiscounts
+                            pageLinesList.add(embedded.lines().map { it.trim() }.filter { it.isNotBlank() })
+                        } else {
+                            val (parsed, _) = PdfReceiptHelper.processPdf(context, tempFile, recognizer, corrections)
+                            if (parsed.isNotEmpty()) fallbackPageProducts.add(parsed)
                         }
-                        val (parsed, _) = PdfReceiptHelper.processPdf(context, tempFile, recognizer, corrections)
-                        allProducts.addAll(parsed)
                     }
                 } else {
                     val tempFile = File(context.cacheDir, "temp_shared_$idx.jpg")
@@ -1232,32 +1322,58 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                                 try { preOcrBitmap.recycle() } catch (_: Throwable) {}
                             }
                             val pageIdx = collectedBitmaps.lastIndex.coerceAtLeast(0)
-                            val visionRes = KassenzettelParser.parseReceiptWithBoxes(
+                            val (orderedLines, linePositions) = KassenzettelParser.extractOrderedVisionLinesWithPositions(
                                 visionText = visionText,
-                                corrections = corrections,
                                 pageIndex = pageIdx,
                                 imageWidth = bitmap.width,
                                 imageHeight = bitmap.height
                             )
-                            if (visionRes.detectedTotal > 0.0) lastDetectedTotal = visionRes.detectedTotal
-                            totalDeposit += visionRes.depositSum
-                            totalDiscount += visionRes.discountSum
-                            allProducts.addAll(visionRes.products)
+                            if (orderedLines.isNotEmpty()) {
+                                pageLinesList.add(orderedLines)
+                                allLinePositions.addAll(linePositions)
+                            }
                         }
                     }
                 }
             }
 
+            // FIX: Stitch-First – zuerst alle OCR-Seiten nahtlos zusammenkleben, dann GENAU EINMAL parseReceiptDetailed() ausführen.
+            val rawLineCount = pageLinesList.sumOf { it.size }
+            val stitchedLines = KassenzettelParser.stitchOcrPages(pageLinesList)
+            val stitchedText = stitchedLines.joinToString("\n")
+            stitchedReceiptText.value = stitchedText
+            val removedLineCount = (rawLineCount - stitchedLines.size).coerceAtLeast(0)
+
+            val detailed = if (stitchedText.isNotBlank()) {
+                KassenzettelParser.parseReceiptDetailed(stitchedText, corrections)
+            } else null
+
+            val stitchedProducts = if (detailed != null && detailed.products.isNotEmpty()) {
+                val firstBmp = collectedBitmaps.firstOrNull()
+                KassenzettelParser.attachCoordinatesToProducts(
+                    products = detailed.products,
+                    linePositions = allLinePositions,
+                    imageWidth = firstBmp?.width ?: 1000,
+                    imageHeight = firstBmp?.height ?: 2000,
+                    pageIndex = 0
+                )
+            } else {
+                deduplicateOverlappingPages(fallbackPageProducts)
+            }
+
             setReceiptPagesAndTotals(
                 pages = collectedBitmaps,
-                detectedTotal = lastDetectedTotal,
-                depositSum = totalDeposit,
-                discountSum = totalDiscount
+                detectedTotal = detailed?.totalAmount ?: 0.0,
+                depositSum = detailed?.sumDeposit ?: 0.0,
+                discountSum = detailed?.sumDiscounts ?: 0.0,
+                purchaseDate = detailed?.purchaseDate ?: stitchedProducts.firstOrNull()?.purchaseDate ?: System.currentTimeMillis(),
+                dateDetected = detailed?.dateDetected ?: false,
+                overlapRemovedCount = removedLineCount
             )
 
             withContext(Dispatchers.Main) {
-                if (allProducts.isNotEmpty()) {
-                    setScannedProducts(allProducts)
+                if (stitchedProducts.isNotEmpty()) {
+                    setScannedProducts(stitchedProducts)
                 }
             }
         }
@@ -1286,6 +1402,89 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
             }
         } catch (e: Exception) {
             e.printStackTrace()
+        }
+    }
+
+    companion object {
+        private const val OVERLAP_WINDOW_SIZE = 6
+        private const val OVERLAP_MIN_SIMILARITY = 0.85
+        private const val OVERLAP_PRICE_TOLERANCE = 0.05
+
+        fun stitchOcrPages(pageLines: List<List<String>>): List<String> =
+            KassenzettelParser.stitchOcrPages(pageLines)
+
+        private fun normalizeOverlapName(name: String): String {
+            return ReceiptImportSanitizer.fixUmlautsAndEncoding(name)
+                .lowercase(Locale.ROOT)
+                .replace("ä", "ae")
+                .replace("ö", "oe")
+                .replace("ü", "ue")
+                .replace("ß", "ss")
+                .replace(Regex("""[^a-z0-9]+"""), " ")
+                .trim()
+        }
+
+        // FIX: Überlappungs-Duplikat-Schutz für mehrseitige Scans (Seitengrenze n -> n+1, Fenster ~6 Artikel, Ähnlichkeit >= 0.85 & naher Preis).
+        fun deduplicateOverlappingPages(pageProducts: List<List<Product>>): List<Product> {
+            if (pageProducts.isEmpty()) return emptyList()
+            if (pageProducts.size == 1) return pageProducts.first()
+
+            val merged = mutableListOf<Product>()
+            merged.addAll(pageProducts.first())
+
+            for (pageIdx in 1 until pageProducts.size) {
+                val currentPage = pageProducts[pageIdx]
+                if (currentPage.isEmpty()) continue
+
+                val prevWindowStart = (merged.size - OVERLAP_WINDOW_SIZE).coerceAtLeast(0)
+                val prevWindowEnd = merged.size
+                val matchedPrevIndices = mutableSetOf<Int>()
+
+                for ((idxInPage, candidate) in currentPage.withIndex()) {
+                    var duplicatePrevIdx: Int? = null
+                    if (idxInPage < OVERLAP_WINDOW_SIZE && prevWindowStart < prevWindowEnd) {
+                        val candNorm = normalizeOverlapName(candidate.name)
+                        if (candNorm.isNotBlank()) {
+                            var bestSim = 0.0
+                            for (prevIdx in prevWindowStart until prevWindowEnd) {
+                                if (prevIdx in matchedPrevIndices) continue
+                                val prev = merged[prevIdx]
+                                val prevNorm = normalizeOverlapName(prev.name)
+                                if (prevNorm.isBlank()) continue
+                                val sim = if (prevNorm == candNorm) {
+                                    1.0
+                                } else {
+                                    ReceiptImportSanitizer.calculateSimilarity(prevNorm, candNorm)
+                                }
+                                val priceClose = if (prev.price > 0.0 && candidate.price > 0.0) {
+                                    kotlin.math.abs(prev.price - candidate.price) <= OVERLAP_PRICE_TOLERANCE
+                                } else {
+                                    sim >= 0.92
+                                }
+                                if (sim >= OVERLAP_MIN_SIMILARITY && priceClose && sim > bestSim) {
+                                    bestSim = sim
+                                    duplicatePrevIdx = prevIdx
+                                }
+                            }
+                        }
+                    }
+
+                    if (duplicatePrevIdx != null) {
+                        matchedPrevIndices.add(duplicatePrevIdx)
+                        val existing = merged[duplicatePrevIdx]
+                        if (existing.boundingBox == null && candidate.boundingBox != null) {
+                            merged[duplicatePrevIdx] = existing.copy(
+                                boundingBox = candidate.boundingBox,
+                                normalizedBox = existing.normalizedBox ?: candidate.normalizedBox,
+                                normalizedY = existing.normalizedY ?: candidate.normalizedY
+                            )
+                        }
+                    } else {
+                        merged.add(candidate)
+                    }
+                }
+            }
+            return merged
         }
     }
 }

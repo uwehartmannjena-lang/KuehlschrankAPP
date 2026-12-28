@@ -322,6 +322,9 @@ class GeminiRepository(
 
             val cleanResponse = textResponse.substring(jsonStart, jsonEnd + 1)
             val result: GeminiReceipt = gson.fromJson(cleanResponse, GeminiReceipt::class.java)
+            val parsedDate = result.date?.takeIf { it.isNotBlank() }?.let {
+                com.example.myapplication.KassenzettelParser.extractDateWithFlag(it).takeIf { (_, found) -> found }?.first
+            } ?: com.example.myapplication.KassenzettelParser.extractDate(rawOcrText)
 
             result.items.map {
                 Product(
@@ -331,7 +334,7 @@ class GeminiRepository(
                     rawText = it.name,
                     category = it.category ?: "Sonstiges",
                     supermarket = result.supermarket,
-                    purchaseDate = System.currentTimeMillis()
+                    purchaseDate = parsedDate
                 )
             }
         } catch (e: Exception) {

@@ -4,6 +4,8 @@
 // FIX: 8-Stufen-Artikelerkennung mit Pre-OCR, Kaufhistorien-Ranking, Konfidenz-Ampel und 3D-Foto-Resolver integriert.
 // FIX: Vertikalen Umbruch bei Preis-Warnungen behoben, Artikel-Erkennung geschärft und falsche Bild-Zuordnungen (Zitronensaft/Stapelchips) durch exakten Hauptwort-Check und 3D-Grafiken ersetzt.
 // FIX: 20-Punkte-Artikelerkennung mit Pre-OCR, Rechencheck, Marken-Isolierung, Historien-Ranking, Konfidenz-Ampel und 3D-Foto-Resolver umgesetzt.
+// FIX: Unqualifizierte lowercase()/uppercase()-Aufrufe auf Locale.ROOT umgestellt, runBlocking-Import entfernt und stille catch-Blöcke anonymisiert protokolliert.
+// FIX: Gewichtsangaben (z. B. 750g) bleiben in unit statt Stückzahl quantity; Tierfutter-Erkennung um One Adult/One Bifensis/Purina ergänzt.
 package com.example.myapplication
 
 import android.content.Context
@@ -16,7 +18,6 @@ import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -43,16 +44,21 @@ object ReceiptImportSanitizer {
 
     val PET_FOOD_KEYWORDS = listOf(
         "katzenfutter", "hundefutter", "whiskas", "purina", "felix", "sheba", "katzenstreu",
-        "tiernahrung", "pedigree", "gourmet", "vitakraft", "perle", "snackies", "kittekat", "dreambies", "tierbedarf"
+        "tiernahrung", "pedigree", "gourmet", "vitakraft", "perle", "snackies", "kittekat", "kitekat",
+        "dreambies", "dreamies", "tierbedarf", "one adult", "one bifensis", "bifensis",
+        "one sterilcat", "one junior", "one indoor", "one sensitive", "purina one",
+        "frolic", "cesar", "chappi", "royal canin", "animonda", "miamor", "catessy", "cosma",
+        "dein bestes", "cachet", "katzensnack", "hundesnack", "leckerli", "kauknochen",
+        "nassfutter", "trockenfutter"
     )
 
     fun isNonFood(name: String): Boolean {
-        val lower = name.lowercase()
+        val lower = name.lowercase(Locale.ROOT)
         return NON_FOOD_KEYWORDS.any { lower.contains(it) }
     }
 
     fun isPetFood(name: String): Boolean {
-        val lower = name.lowercase()
+        val lower = name.lowercase(Locale.ROOT)
         return PET_FOOD_KEYWORDS.any { lower.contains(it) }
     }
 
@@ -70,7 +76,7 @@ object ReceiptImportSanitizer {
                 val list = db.fridgeItemDao().getAllUserLearnedCorrectionsSync()
                 for (item in list) {
                     if (item.receiptRawText.isNotBlank() && item.correctedName.isNotBlank()) {
-                        learnedCorrections[item.receiptRawText.lowercase().trim()] = item.correctedName
+                        learnedCorrections[item.receiptRawText.lowercase(Locale.ROOT).trim()] = item.correctedName
                     }
                     val ean = item.eanCode?.trim()
                     if (!ean.isNullOrBlank() && item.correctedName.isNotBlank()) {
@@ -86,13 +92,13 @@ object ReceiptImportSanitizer {
     fun setLearnedCorrections(map: Map<String, String>) {
         learnedCorrections.clear()
         for ((k, v) in map) {
-            learnedCorrections[k.lowercase().trim()] = v
+            learnedCorrections[k.lowercase(Locale.ROOT).trim()] = v
         }
     }
 
     fun addLearnedCorrection(rawText: String, correctedName: String, eanCode: String? = null) {
         if (rawText.isNotBlank() && correctedName.isNotBlank()) {
-            learnedCorrections[rawText.lowercase().trim()] = correctedName
+            learnedCorrections[rawText.lowercase(Locale.ROOT).trim()] = correctedName
         }
         if (!eanCode.isNullOrBlank() && correctedName.isNotBlank()) {
             learnedEanCorrections[eanCode.trim()] = correctedName
@@ -101,7 +107,7 @@ object ReceiptImportSanitizer {
 
     fun getLearnedCorrection(rawText: String): String? {
         if (rawText.isBlank()) return null
-        return learnedCorrections[rawText.lowercase().trim()]
+        return learnedCorrections[rawText.lowercase(Locale.ROOT).trim()]
     }
 
     fun getLearnedCorrectionByEan(eanCode: String?): String? {
@@ -140,28 +146,19 @@ object ReceiptImportSanitizer {
 
         val weightMatch = Regex("""(?i)(?:^|\b|\p{L})(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)\b""").find(normalized)
         if (weightMatch != null) {
-            val rawNum = weightMatch.groupValues[1].replace(',', '.')
-            val rawUnit = weightMatch.groupValues[2].lowercase(Locale.GERMAN)
+            val rawNumOrig = weightMatch.groupValues[1]
+            val rawNum = rawNumOrig.replace(',', '.')
+            val rawUnit = weightMatch.groupValues[2].lowercase(Locale.ROOT)
             val numVal = rawNum.toDoubleOrNull()
             if (numVal != null && numVal > 0.0) {
                 if (multMatch == null && qty == 1 && (unit == "Stk." || unit == "Packung" || unit == "Pkg." || unit.isBlank())) {
-                    when (rawUnit) {
-                        "g" -> {
-                            unit = "g"
-                            qty = numVal.toInt()
-                        }
-                        "kg" -> {
-                            unit = "g"
-                            qty = (numVal * 1000).toInt()
-                        }
-                        "ml" -> {
-                            unit = "ml"
-                            qty = numVal.toInt()
-                        }
-                        "l" -> {
-                            unit = "ml"
-                            qty = (numVal * 1000).toInt()
-                        }
+                    val isFractionalWeighingKg = rawUnit == "kg" && Regex("""^\d+[.,]\d{2,3}$""").matches(rawNumOrig)
+                    if (isFractionalWeighingKg) {
+                        unit = "g"
+                        qty = (numVal * 1000).toInt().coerceAtLeast(1)
+                    } else {
+                        val formattedNum = if (numVal % 1.0 == 0.0) numVal.toInt().toString() else rawNumOrig
+                        unit = "$formattedNum$rawUnit"
                     }
                 }
             }
@@ -261,7 +258,9 @@ object ReceiptImportSanitizer {
                 if (parsed != null) {
                     map.putAll(parsed)
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.SANITIZER, e.javaClass.simpleName)
+            }
         }
         if (map.isEmpty()) {
             map.putAll(
@@ -331,8 +330,8 @@ object ReceiptImportSanitizer {
     }
 
     fun calculateSimilarity(s1: String, s2: String): Double {
-        val a = s1.lowercase().trim()
-        val b = s2.lowercase().trim()
+        val a = s1.lowercase(Locale.ROOT).trim()
+        val b = s2.lowercase(Locale.ROOT).trim()
         if (a == b) return 1.0
         val maxLen = maxOf(a.length, b.length)
         if (maxLen == 0) return 1.0
@@ -657,8 +656,9 @@ object ReceiptImportSanitizer {
     }
 
     fun isFoodItem(name: String): Boolean {
-        val lower = name.lowercase().trim()
+        val lower = name.lowercase(Locale.ROOT).trim()
         if (lower.isBlank()) return false
+        if (lower.contains("sie sparen") || lower.contains("oder eur") || lower.contains("gespart")) return false
         if (learnedCorrections.containsKey(lower)) return true
 
         val nonFoodTerms = setOf(
@@ -787,7 +787,9 @@ object ReceiptImportSanitizer {
                     freq[key] = (freq[key] ?: 0) + 1
                 }
             }
-        } catch (_: Throwable) {}
+        } catch (e: Throwable) {
+            AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.SANITIZER, e.javaClass.simpleName)
+        }
         freq
     }
 
@@ -902,8 +904,8 @@ object ReceiptImportSanitizer {
             "günstig", "guenstig", "frisch", "feine", "welt", "marke", "vital", "aktiv"
         )
 
-        val termLower = cleanedSearchTerm.lowercase()
-        val offLower = offProductName.lowercase()
+        val termLower = cleanedSearchTerm.lowercase(Locale.ROOT)
+        val offLower = offProductName.lowercase(Locale.ROOT)
 
         val termWords = termLower.split(Regex("""\s+""")).filter { it.length >= 4 && it !in genericBrandStopWords }
         val offWords = offLower.split(Regex("""\s+""")).filter { it.length >= 4 && it !in genericBrandStopWords }
@@ -1022,7 +1024,7 @@ object ReceiptImportSanitizer {
         val stopWords = setOf("der", "die", "das", "mit", "im", "in", "für", "von", "und", "aus", "bei", "den", "dem", "zum", "zur")
         val words = cleaned.split(Regex("""\s+"""))
             .map { it.trim() }
-            .filter { it.length >= 4 && it.lowercase() !in stopWords }
+            .filter { it.length >= 4 && it.lowercase(Locale.ROOT) !in stopWords }
 
         val candidateWords = words.sortedByDescending { it.length }
         for (word in candidateWords) {
@@ -1054,7 +1056,9 @@ object ReceiptImportSanitizer {
                         )
                     }
                 }
-            } catch (_: Throwable) {}
+            } catch (e: Throwable) {
+                AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.SANITIZER, e.javaClass.simpleName)
+            }
         }
         return null
     }
@@ -1062,7 +1066,7 @@ object ReceiptImportSanitizer {
     fun prepareForImport(products: List<Product>): List<Product> = products
         .asSequence()
         .filter { product ->
-            val cleanNameUpper = product.name.uppercase().trim()
+            val cleanNameUpper = product.name.uppercase(Locale.ROOT).trim()
             val isGarbage = cleanNameUpper.matches(Regex("""^DE\d+.*""", RegexOption.IGNORE_CASE)) ||
                 cleanNameUpper.matches(Regex("""^UST[-.\s]*ID.*""", RegexOption.IGNORE_CASE)) ||
                 cleanNameUpper.matches(Regex("""^ST[-.\s]*NR.*""", RegexOption.IGNORE_CASE)) ||
@@ -1120,7 +1124,7 @@ object ReceiptImportSanitizer {
             val sanitizedRaw = sanitizeBySupermarket(originalRaw, product.supermarket)
             val cleanedStage2 = cleanReceiptText(sanitizedRaw).ifBlank { cleanReceiptText(originalRaw) }
             val trimmedName = splitBrandPrefixes(product.name.trim())
-            val isAlreadyClean = trimmedName.lowercase() in setOf(
+            val isAlreadyClean = trimmedName.lowercase(Locale.ROOT) in setOf(
                 "milch", "frischmilch", "h-milch", "butter", "käse", "brot", "eier", "reis", "wasser", "bier", "gurke", "tomaten", "äpfel", "bananen",
                 "fleisch-/wurstwaren (theke)", "obst & gemüse (theke)", "backwaren (theke)"
             ) || cleanedStage2.contains("(Theke)", ignoreCase = true)
@@ -1158,7 +1162,7 @@ object ReceiptImportSanitizer {
         val filtered = mutableListOf<Product>()
         for ((index, product) in products.withIndex()) {
             onProgressUpdate?.invoke("Artikelnamen prüfen: ${index + 1} von ${products.size}")
-            val cleanNameUpper = product.name.uppercase().trim()
+            val cleanNameUpper = product.name.uppercase(Locale.ROOT).trim()
             val isGarbage = cleanNameUpper.matches(Regex("""^DE\d+.*""", RegexOption.IGNORE_CASE)) ||
                 cleanNameUpper.matches(Regex("""^UST[-.\s]*ID.*""", RegexOption.IGNORE_CASE)) ||
                 cleanNameUpper.matches(Regex("""^ST[-.\s]*NR.*""", RegexOption.IGNORE_CASE)) ||
@@ -1218,7 +1222,7 @@ object ReceiptImportSanitizer {
             val sanitizedRaw = sanitizeBySupermarket(originalRaw, product.supermarket)
             val cleanedStage2 = cleanReceiptText(sanitizedRaw).ifBlank { cleanReceiptText(originalRaw) }
             val trimmedName = splitBrandPrefixes(product.name.trim())
-            val isAlreadyClean = trimmedName.lowercase() in setOf(
+            val isAlreadyClean = trimmedName.lowercase(Locale.ROOT) in setOf(
                 "milch", "frischmilch", "h-milch", "butter", "käse", "brot", "eier", "reis", "wasser", "bier", "gurke", "tomaten", "äpfel", "bananen",
                 "fleisch-/wurstwaren (theke)", "obst & gemüse (theke)", "backwaren (theke)"
             ) || cleanedStage2.contains("(Theke)", ignoreCase = true)
@@ -1239,8 +1243,8 @@ object ReceiptImportSanitizer {
             val isMarketMatchConfident = marketMatch != null && (
                 calculateSimilarity(trimmedName, marketMatch.clean_name) >= 0.80 ||
                 calculateSimilarity(trimmedName, marketMatch.receipt_pattern) >= 0.80 ||
-                trimmedName.lowercase().contains(marketMatch.clean_name.lowercase()) ||
-                marketMatch.clean_name.lowercase().contains(trimmedName.lowercase())
+                trimmedName.lowercase(Locale.ROOT).contains(marketMatch.clean_name.lowercase(Locale.ROOT)) ||
+                marketMatch.clean_name.lowercase(Locale.ROOT).contains(trimmedName.lowercase(Locale.ROOT))
             )
 
             // Smart Guessing Fallback
@@ -1276,7 +1280,7 @@ object ReceiptImportSanitizer {
     fun separateBrandPrefixes(input: String): String = splitBrandPrefixes(input)
 
     fun isIgnorableLine(text: String): Boolean {
-        val upper = text.uppercase().trim()
+        val upper = text.uppercase(Locale.ROOT).trim()
         return upper.isBlank() ||
             upper.contains("SUMME") ||
             upper.contains("GESAMT") ||

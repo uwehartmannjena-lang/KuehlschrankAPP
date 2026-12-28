@@ -4,6 +4,9 @@
 // FIX: 20-Punkte-Artikelerkennung mit Pre-OCR, Rechencheck, Marken-Isolierung, Historien-Ranking, Konfidenz-Ampel und 3D-Foto-Resolver umgesetzt.
 // FIX: Seiten-Navigation für Bonfotos und Summenabgleich vor Vorratsimport ergänzt.
 // FIX: Auto-Zoom und Zeilen-Highlight im Bonfoto-Viewer beim Antippen oder Bearbeiten eines Vorschlagsartikels eingebaut.
+// FIX: Unqualifizierte lowercase()/uppercase()-Aufrufe auf Locale.ROOT umgestellt (tr-TR I/ı-Absicherung).
+// FIX: Kaufdatum-Erkennung (inkl. gestörter Datumszeilen & ohne Jahr) mit dateDetected-Flag, Phantomzeilen-/K-Card-XTRA-/Beutel-Filter und Gewichts-Stückzahl-Schutz gehärtet.
+// FIX: Stitch-First OCR-Seitenverschmelzung (stitchOcrPages), seitenübergreifende Datums-Extraktion und strikter Werbezeilen-Filter ("Sie sparen") ergänzt.
 package com.example.myapplication
 
 import android.content.Context
@@ -34,7 +37,8 @@ object KassenzettelParser {
         val sumDiscounts: Double,
         val calculatedTotal: Double,
         val isPlausible: Boolean,
-        val difference: Double
+        val difference: Double,
+        val dateDetected: Boolean = false
     )
 
     private val gson = Gson()
@@ -180,6 +184,22 @@ object KassenzettelParser {
     }
 
     fun isNonFoodOrGarbage(upper: String): Boolean {
+        val trimmed = upper.trim()
+        if (trimmed == "POSITION" || trimmed == "POSITIONEN" || trimmed == "POS" || trimmed == "POS." ||
+            Regex("""^POSITION(?:EN)?\s*\d*$""").matches(trimmed)) return true
+
+        if (trimmed == "BEUTEL" || upper.contains("OBSTBEUTEL") || upper.contains("FRISCHEBEUTEL") ||
+            upper.contains("TRAGEBEUTEL") || upper.contains("HEMDCHENBEUTEL") ||
+            upper.contains("MEHRWEGBEUTEL") || upper.contains("PLASTIKBEUTEL") ||
+            (Regex("""\bBEUTEL\b""").containsMatchIn(upper) &&
+                !upper.contains("TEE") && !upper.contains("KOCH") &&
+                !upper.contains("SCHMOR") && !upper.contains("SUPPE") &&
+                !upper.contains("REIS"))) return true
+
+        if (upper.contains("SIE SPAREN") || upper.contains("GESPART") ||
+            Regex("""\bSPAREN\s+\d+%""").containsMatchIn(upper) ||
+            upper.contains("ODER EUR")) return true
+
         if (upper.contains("PAPIERTRAGETASCHE") || upper.contains("TRAGETASCHE") ||
             upper.contains("KNOTENBEUTEL") || upper.contains("PAPIERTASCHE") ||
             upper.contains("PERMANENTTASCHE") || upper.contains("EINKAUFSTASCHE") ||
@@ -390,7 +410,8 @@ object KassenzettelParser {
         val detectedTotal: Double = 0.0,
         val depositSum: Double = 0.0,
         val discountSum: Double = 0.0,
-        val linePositions: List<OcrLinePosition> = emptyList()
+        val linePositions: List<OcrLinePosition> = emptyList(),
+        val dateDetected: Boolean = false
     )
 
     data class TotalComparisonSummary(
@@ -447,7 +468,7 @@ object KassenzettelParser {
     )
 
     fun extrahiereMengenangaben(aktuelleZeile: String): MultiplierData? {
-        val lower = aktuelleZeile.lowercase()
+        val lower = aktuelleZeile.lowercase(Locale.ROOT)
         // Sucht nach Mustern wie "3 x 1,50", "3 x", "0,500 kg x 2,99", "0,500 kg"
         val mengenMuster = Regex("""(\d+(?:[.,]\d+)?)\s*(x|\*|kg)\s*(\d+[,.]\d{2})?""", RegexOption.IGNORE_CASE)
         val treffer = mengenMuster.find(lower)
@@ -464,7 +485,7 @@ object KassenzettelParser {
 
     fun analyzeHeader(headerRows: List<String>): Pair<String?, Long?> {
         val combinedHeader = headerRows.joinToString(" ")
-        val upper = combinedHeader.uppercase()
+        val upper = combinedHeader.uppercase(Locale.ROOT)
 
         val supermarket = when {
             upper.contains("REWE") || upper.contains("NAHKAUF") -> "Rewe"
@@ -587,6 +608,170 @@ object KassenzettelParser {
         }
     }
 
+    private fun normalizeLineForStitching(line: String): String {
+        return ReceiptImportSanitizer.fixUmlautsAndEncoding(line)
+            .lowercase(Locale.ROOT)
+            .replace("ä", "ae")
+            .replace("ö", "oe")
+            .replace("ü", "ue")
+            .replace("ß", "ss")
+            .replace(Regex("""-?\d+[,.]\d{2}\s*[ab12*#€]?"""), " ")
+            .replace(Regex("""\d+"""), " ")
+            .replace(Regex("""[^a-z]+"""), " ")
+            .trim()
+    }
+
+    private fun stitchLinesMatch(normA: String, normB: String): Boolean {
+        if (normA.isBlank() || normB.isBlank()) return false
+        if (normA == normB) return true
+        if (normA.length >= 4 && normB.length >= 4) {
+            return ReceiptImportSanitizer.calculateSimilarity(normA, normB) >= 0.85
+        }
+        return false
+    }
+
+    // FIX: Reine, testbare Stitch-First-Funktion zum nahtlosen Verschmelzen überlappender OCR-Seiten (>= 2 aufeinanderfolgende Zeilen).
+    fun stitchOcrPages(pageLines: List<List<String>>): List<String> {
+        val nonEmptyPages = pageLines
+            .map { lines -> lines.map { it.trim() }.filter { it.isNotBlank() } }
+            .filter { it.isNotEmpty() }
+        if (nonEmptyPages.isEmpty()) return emptyList()
+        if (nonEmptyPages.size == 1) return nonEmptyPages.first()
+
+        val stitched = nonEmptyPages.first().toMutableList()
+        val stitchedNorm = stitched.map { normalizeLineForStitching(it) }.toMutableList()
+
+        for (pageIdx in 1 until nonEmptyPages.size) {
+            val nextPage = nonEmptyPages[pageIdx]
+            val nextNorm = nextPage.map { normalizeLineForStitching(it) }
+
+            val tailSearchStart = (stitched.size - 25).coerceAtLeast(0)
+            val headSearchLimit = minOf(nextPage.size, 25)
+
+            var bestBlockLen = 0
+            var bestNextEndIdx = -1
+            var bestPrevEndIdx = stitched.size
+
+            for (i in tailSearchStart until stitched.size) {
+                if (stitchedNorm[i].isBlank()) continue
+                for (j in 0 until headSearchLimit) {
+                    if (!stitchLinesMatch(stitchedNorm[i], nextNorm[j])) continue
+                    var len = 0
+                    while (i + len < stitched.size && j + len < nextPage.size) {
+                        val a = stitchedNorm[i + len]
+                        val b = nextNorm[j + len]
+                        val matches = if (a.isBlank() && b.isBlank()) {
+                            stitched[i + len].replace(" ", "") == nextPage[j + len].replace(" ", "")
+                        } else {
+                            stitchLinesMatch(a, b)
+                        }
+                        if (!matches) break
+                        len++
+                    }
+                    var anchorLines = 0
+                    for (k in 0 until len) {
+                        if (stitchedNorm[i + k].isNotBlank()) anchorLines++
+                    }
+                    if (anchorLines >= 2 && (len > bestBlockLen || (len == bestBlockLen && i + len > bestPrevEndIdx))) {
+                        bestBlockLen = len
+                        bestPrevEndIdx = i + len
+                        bestNextEndIdx = j + len
+                    }
+                }
+            }
+
+            if (bestBlockLen >= 2 && bestNextEndIdx >= 0) {
+                while (stitched.size > bestPrevEndIdx) {
+                    stitched.removeAt(stitched.lastIndex)
+                    stitchedNorm.removeAt(stitchedNorm.lastIndex)
+                }
+                for (idx in bestNextEndIdx until nextPage.size) {
+                    stitched.add(nextPage[idx])
+                    stitchedNorm.add(nextNorm[idx])
+                }
+            } else {
+                stitched.addAll(nextPage)
+                stitchedNorm.addAll(nextNorm)
+            }
+        }
+
+        return stitched
+    }
+
+    fun extractOrderedVisionLinesWithPositions(
+        visionText: Text,
+        pageIndex: Int = 0,
+        imageWidth: Int = 0,
+        imageHeight: Int = 0
+    ): Pair<List<String>, List<OcrLinePosition>> {
+        val allLines = visionText.textBlocks.flatMap { it.lines }
+        if (allLines.isEmpty()) return Pair(emptyList(), emptyList())
+
+        val sortedLines = allLines.sortedBy { it.boundingBox?.centerY() ?: it.boundingBox?.top ?: 0 }
+        val rows = mutableListOf<MutableList<Text.Line>>()
+        val avgHeight = allLines.mapNotNull { it.boundingBox?.height() }.average().toFloat()
+        val yTolerancePx = (avgHeight * 0.65f).toInt().coerceIn(14, 90)
+
+        for (line in sortedLines) {
+            val lineCenterY = line.boundingBox?.centerY() ?: line.boundingBox?.top ?: 0
+            val lineCenterX = line.boundingBox?.centerX() ?: 0
+            val existingRow = rows.minByOrNull { row ->
+                val rowAvgY = row.map { it.boundingBox?.centerY() ?: it.boundingBox?.top ?: 0 }.average()
+                val firstX = row.firstOrNull()?.boundingBox?.centerX() ?: lineCenterX
+                val lastX = row.lastOrNull()?.boundingBox?.centerX() ?: lineCenterX
+                val firstY = row.firstOrNull()?.boundingBox?.centerY() ?: rowAvgY.toInt()
+                val lastY = row.lastOrNull()?.boundingBox?.centerY() ?: rowAvgY.toInt()
+                val dx = (lastX - firstX).toDouble()
+                val slope = if (dx != 0.0) (lastY - firstY).toDouble() / dx else 0.0
+                val expectedY = rowAvgY + slope * (lineCenterX.toDouble() - row.map { it.boundingBox?.centerX() ?: 0 }.average())
+                abs(expectedY - lineCenterY.toDouble())
+            }?.takeIf { row ->
+                val rowAvgY = row.map { it.boundingBox?.centerY() ?: it.boundingBox?.top ?: 0 }.average()
+                val firstX = row.firstOrNull()?.boundingBox?.centerX() ?: lineCenterX
+                val lastX = row.lastOrNull()?.boundingBox?.centerX() ?: lineCenterX
+                val firstY = row.firstOrNull()?.boundingBox?.centerY() ?: rowAvgY.toInt()
+                val lastY = row.lastOrNull()?.boundingBox?.centerY() ?: rowAvgY.toInt()
+                val dx = (lastX - firstX).toDouble()
+                val slope = if (dx != 0.0) (lastY - firstY).toDouble() / dx else 0.0
+                val expectedY = rowAvgY + slope * (lineCenterX.toDouble() - row.map { it.boundingBox?.centerX() ?: 0 }.average())
+                abs(expectedY - lineCenterY.toDouble()) <= yTolerancePx
+            }
+            if (existingRow != null) existingRow.add(line) else rows.add(mutableListOf(line))
+        }
+
+        val inferredWidth = if (imageWidth > 0) imageWidth else (allLines.mapNotNull { it.boundingBox?.right }.maxOrNull() ?: 1000).coerceAtLeast(1)
+        val inferredHeight = if (imageHeight > 0) imageHeight else (allLines.mapNotNull { it.boundingBox?.bottom }.maxOrNull() ?: 2000).coerceAtLeast(1)
+
+        val texts = mutableListOf<String>()
+        val positions = mutableListOf<OcrLinePosition>()
+        for (row in rows) {
+            val sortedRowLines = row.sortedBy { it.boundingBox?.left ?: 0 }
+            val text = sortedRowLines.joinToString(" ") { it.text }.trim()
+            if (text.isBlank()) continue
+            texts.add(text)
+            var l = Int.MAX_VALUE
+            var t = Int.MAX_VALUE
+            var r = Int.MIN_VALUE
+            var b = Int.MIN_VALUE
+            for (line in sortedRowLines) {
+                line.boundingBox?.let { box ->
+                    if (box.left < l) l = box.left
+                    if (box.top < t) t = box.top
+                    if (box.right > r) r = box.right
+                    if (box.bottom > b) b = box.bottom
+                }
+            }
+            if (l < r && t < b) {
+                val rect = Rect(l, t, r, b)
+                val (normBox, normY) = formatNormalizedBox(rect, inferredWidth, inferredHeight)
+                if (normBox != null && normY != null) {
+                    positions.add(OcrLinePosition(text, rect, normBox, normY, pageIndex))
+                }
+            }
+        }
+        return Pair(texts, positions)
+    }
+
     fun parseReceipt(
         visionText: Text,
         corrections: Map<String, String> = emptyMap(),
@@ -678,7 +863,9 @@ object KassenzettelParser {
         val allRowTexts = rowInfos.map { it.text }
         val reconstructedText = allRowTexts.joinToString("\n")
         val fullSupermarket = headerSupermarket ?: detectSupermarket(reconstructedText)
-        val fullDate = headerDate ?: extractDate(reconstructedText)
+        val (extractedDate, extractedDateDetected) = extractDateWithFlag(reconstructedText)
+        val fullDate = headerDate ?: extractedDate
+        val fullDateDetected = headerDate != null || extractedDateDetected
         val detectedVisionTotal = extractBonTotal(allRowTexts)
 
         val items = mutableListOf<Product>()
@@ -708,7 +895,7 @@ object KassenzettelParser {
         for (row in rowInfos) {
             val line = row.text.trim()
             if (line.isBlank()) continue
-            val upper = line.uppercase()
+            val upper = line.uppercase(Locale.ROOT)
 
             if (isAddressOrHeaderLine(line, upper)) {
                 pendingName = null
@@ -956,7 +1143,7 @@ object KassenzettelParser {
                     pendingLines.clear()
                     pendingQty = 1
                     pendingUnitPrice = null
-                } else if (lineWithoutPrice.length >= 3 && !isHeaderOrNoiseLine(lineWithoutPrice, lineWithoutPrice.uppercase())) {
+                } else if (lineWithoutPrice.length >= 3 && !isHeaderOrNoiseLine(lineWithoutPrice, lineWithoutPrice.uppercase(Locale.ROOT))) {
                     val totalToUse = if (pendingQty > 1 && pendingUnitPrice != null && abs(priceVal - pendingUnitPrice) < 0.05) {
                         pendingQty * pendingUnitPrice
                     } else priceVal
@@ -991,7 +1178,7 @@ object KassenzettelParser {
         if (items.isEmpty()) {
             rowInfos.forEach { rowInfo ->
                 val lineText = rowInfo.text.trim()
-                val upper = lineText.uppercase()
+                val upper = lineText.uppercase(Locale.ROOT)
                 if (!isHeaderOrNoiseLine(lineText, upper) && !isPaymentLine(upper) && !isTaxLine(upper) && !isStopLine(upper)) {
                     val letterCount = lineText.count { it.isLetter() }
                     if (letterCount >= 3) {
@@ -1039,7 +1226,8 @@ object KassenzettelParser {
             detectedTotal = detectedVisionTotal,
             depositSum = Math.round(visionDepositSum * 100.0) / 100.0,
             discountSum = Math.round(visionDiscountSum * 100.0) / 100.0,
-            linePositions = ocrLinePositions
+            linePositions = ocrLinePositions,
+            dateDetected = fullDateDetected
         )
     }
 
@@ -1067,11 +1255,11 @@ object KassenzettelParser {
         val allRawLines = normalizedText.lines().filterNot { line ->
             invalidAmount.containsMatchIn(line) || (line.length > 1024 && line.all { it == line.first() })
         }
-        val upperText = normalizedText.uppercase()
+        val upperText = normalizedText.uppercase(Locale.ROOT)
 
-        val supermarket = detectSupermarket(allRawLines.take(8).joinToString("\n").uppercase(), filename)
+        val supermarket = detectSupermarket(allRawLines.take(8).joinToString("\n").uppercase(Locale.ROOT), filename)
             ?: detectSupermarket(upperText, filename)
-        val purchaseDate = extractDate(normalizedText, filename)
+        val (purchaseDate, dateDetected) = extractDateWithFlag(normalizedText, filename)
         val extractedTotal = extractBonTotal(allRawLines)
 
         // Stufe 2: Header-Rauschen vor dem ersten Artikel abschneiden und alles ab SUMME/ZAHLBETRAG/KARTENZAHLUNG/GESPART hart kappen
@@ -1102,7 +1290,8 @@ object KassenzettelParser {
             sumDiscounts = Math.round(sumDiscounts * 100.0) / 100.0,
             calculatedTotal = calculatedTotal,
             isPlausible = isPlausible,
-            difference = diff
+            difference = diff,
+            dateDetected = dateDetected
         )
     }
 
@@ -1138,8 +1327,8 @@ object KassenzettelParser {
     }
 
     fun detectSupermarket(text: String, filename: String? = null): String? {
-        val upper = text.uppercase()
-        val fnUpper = filename?.uppercase() ?: ""
+        val upper = text.uppercase(Locale.ROOT)
+        val fnUpper = filename?.uppercase(Locale.ROOT) ?: ""
 
         if (upper.contains("GLOBUS")) return "Globus"
         if (upper.contains("KAUFLAND") || upper.contains("K CARD") || upper.contains("KAUFLAND CARD")) return "Kaufland"
@@ -1162,49 +1351,86 @@ object KassenzettelParser {
         if (upper.contains("ROSSMANN")) return "Rossmann"
         if (upper.contains("NORMA")) return "Norma"
         if (upper.contains("TEGUT")) return "Tegut"
-        return supermarketProfiles.find { p -> p.trigger.any { upper.contains(it.uppercase()) } }?.name
+        return supermarketProfiles.find { p -> p.trigger.any { upper.contains(it.uppercase(Locale.ROOT)) } }?.name
     }
 
     fun extractDate(text: String, filename: String? = null): Long {
-        // 1. Explicit keyword: Datum / Einkauf vom / Stand / am
-        val explicitPattern = Regex("""(?:Datum|Einkauf vom|Stand:?)\s*(\d{2})[./](\d{2})[./](\d{2,4})""", RegexOption.IGNORE_CASE)
-        val mExplicit = explicitPattern.find(text)
-        if (mExplicit != null) {
-            // FIX: Unabgesichertes .toInt() durch .toIntOrNull() mit sicherem Fallback ersetzt.
-            val d = mExplicit.groupValues[1].toIntOrNull() ?: 1
-            val m = (mExplicit.groupValues[2].toIntOrNull() ?: 1) - 1
-            var y = mExplicit.groupValues[3].toIntOrNull() ?: 2026
-            if (y < 100) y += 2000
-            if (d in 1..31 && m in 0..11) {
-                return createCalendarMillis(y, m, d)
+        return extractDateWithFlag(text, filename).first
+    }
+
+    fun extractDateWithFlag(text: String, filename: String? = null): Pair<Long, Boolean> {
+        val allLines = text.lines()
+        val tailText = allLines.takeLast(12).joinToString("\n")
+        val searchScopes = listOf(tailText, text)
+
+        // 1. Explicit keyword: Datum / Einkauf vom / Stand / Belegdatum (inkl. Leerzeichen um Punkt/Schrägstrich)
+        val explicitPattern = Regex("""(?:Datum|Einkauf\s+vom|Stand:?|Belegdatum|Kaufdatum)\s*:?\s*(\d{1,2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{2,4})""", RegexOption.IGNORE_CASE)
+        for (scope in searchScopes) {
+            val mExplicit = explicitPattern.find(scope)
+            if (mExplicit != null) {
+                val d = mExplicit.groupValues[1].toIntOrNull() ?: 1
+                val m = (mExplicit.groupValues[2].toIntOrNull() ?: 1) - 1
+                var y = mExplicit.groupValues[3].toIntOrNull() ?: 2026
+                if (y < 100) y += 2000
+                if (d in 1..31 && m in 0..11 && y in 2020..2035) {
+                    return Pair(createCalendarMillis(y, m, d), true)
+                }
             }
         }
 
         // 2. ISO timestamp (e.g. TSE-Start / TSE-Stop: 2026-09-18)
-        val isoPattern = Regex("""\b(20\d{2})[-/.](\d{2})[-/.](\d{2})\b""")
-        val mIso = isoPattern.find(text)
-        if (mIso != null) {
-            val y = mIso.groupValues[1].toIntOrNull() ?: 2026
-            val m = (mIso.groupValues[2].toIntOrNull() ?: 1) - 1
-            val d = mIso.groupValues[3].toIntOrNull() ?: 1
-            if (d in 1..31 && m in 0..11) {
-                return createCalendarMillis(y, m, d)
+        val isoPattern = Regex("""\b(20\d{2})\s*[-/.]\s*(\d{2})\s*[-/.]\s*(\d{2})\b""")
+        for (scope in searchScopes) {
+            val mIso = isoPattern.find(scope)
+            if (mIso != null) {
+                val y = mIso.groupValues[1].toIntOrNull() ?: 2026
+                val m = (mIso.groupValues[2].toIntOrNull() ?: 1) - 1
+                val d = mIso.groupValues[3].toIntOrNull() ?: 1
+                if (d in 1..31 && m in 0..11 && y in 2020..2035) {
+                    return Pair(createCalendarMillis(y, m, d), true)
+                }
             }
         }
 
-        // 3. General DD.MM.YYYY or DD.MM.YY with sanity check (day 1..31, month 1..12, year 2020..2035)
-        val genPattern = Regex("""\b(\d{2})[./](\d{2})[./](\d{2,4})\b""")
-        for (m in genPattern.findAll(text)) {
-            val d = m.groupValues[1].toIntOrNull() ?: 1
-            val mo = (m.groupValues[2].toIntOrNull() ?: 1) - 1
-            var y = m.groupValues[3].toIntOrNull() ?: 2026
-            if (y < 100) y += 2000
-            if (d in 1..31 && mo in 0..11 && y in 2020..2035) {
-                return createCalendarMillis(y, mo, d)
+        // 3. General DD.MM.YYYY or DD.MM.YY (auch mit OCR-Leerzeichen wie "23. 12. 2026" oder "23.12.26")
+        val genPattern = Regex("""\b(\d{1,2})\s*[./]\s*(\d{1,2})\s*[./]\s*(\d{2,4})\b""")
+        for (scope in searchScopes) {
+            for (m in genPattern.findAll(scope)) {
+                val d = m.groupValues[1].toIntOrNull() ?: 1
+                val mo = (m.groupValues[2].toIntOrNull() ?: 1) - 1
+                var y = m.groupValues[3].toIntOrNull() ?: 2026
+                if (y < 100) y += 2000
+                if (d in 1..31 && mo in 0..11 && y in 2020..2035) {
+                    return Pair(createCalendarMillis(y, mo, d), true)
+                }
             }
         }
 
-        // 4. Fallback from filename (e.g. Netto_Kassenbon_20260502-130704.pdf or 20260726_...)
+        // 4. Short date without year (e.g. "23.12." oder "23. 12.") -> aktuelles Jahr, sofern nicht in der Zukunft
+        val shortDatePattern = Regex("""(?:^|[\s,(])(\d{1,2})\s*\.\s*(\d{1,2})\.(?!\d)""")
+        val nowCal = Calendar.getInstance()
+        val currentYear = nowCal.get(Calendar.YEAR)
+        val endOfToday = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 23)
+            set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59)
+            set(Calendar.MILLISECOND, 999)
+        }.timeInMillis
+        for (scope in searchScopes) {
+            for (m in shortDatePattern.findAll(scope)) {
+                val d = m.groupValues[1].toIntOrNull() ?: continue
+                val mo = (m.groupValues[2].toIntOrNull() ?: continue) - 1
+                if (d in 1..31 && mo in 0..11) {
+                    var candidateMillis = createCalendarMillis(currentYear, mo, d)
+                    if (candidateMillis > endOfToday) {
+                        candidateMillis = createCalendarMillis(currentYear - 1, mo, d)
+                    }
+                    return Pair(candidateMillis, true)
+                }
+            }
+        }
+
+        // 5. Fallback from filename (e.g. Netto_Kassenbon_20260502-130704.pdf or 20260726_...)
         if (filename != null) {
             val fnPattern = Regex("""(20\d{2})[-_]?(\d{2})[-_]?(\d{2})""")
             val mFn = fnPattern.find(filename)
@@ -1212,13 +1438,13 @@ object KassenzettelParser {
                 val y = mFn.groupValues[1].toIntOrNull() ?: 2026
                 val m = (mFn.groupValues[2].toIntOrNull() ?: 1) - 1
                 val d = mFn.groupValues[3].toIntOrNull() ?: 1
-                if (d in 1..31 && m in 0..11) {
-                    return createCalendarMillis(y, m, d)
+                if (d in 1..31 && m in 0..11 && y in 2020..2035) {
+                    return Pair(createCalendarMillis(y, m, d), true)
                 }
             }
         }
 
-        return System.currentTimeMillis()
+        return Pair(System.currentTimeMillis(), false)
     }
 
     private fun createCalendarMillis(year: Int, month0: Int, day: Int): Long {
@@ -1253,7 +1479,7 @@ object KassenzettelParser {
         for (rawLine in rawLines) {
             val line = rawLine.trim()
             if (line.isBlank()) continue
-            val upper = line.uppercase()
+            val upper = line.uppercase(Locale.ROOT)
 
             if (upper.startsWith("ZWISCHENSUMME") || upper.startsWith("CWISCHENSUMME")) {
                 afterSubtotal = true
@@ -1313,7 +1539,20 @@ object KassenzettelParser {
                 continue
             }
 
-            if (isHeaderOrNoiseLine(line, upper) && !upper.contains("RABATT") && !upper.contains("SPAREN") && !upper.contains("MENGENRABATT") && !line.startsWith("-")) {
+            if (upper.contains("SIE SPAREN") || upper.contains("ODER EUR")) {
+                nameBuffer.clear()
+                tempQty = 1
+                continue
+            }
+
+            val isKCardXtra = upper.contains("K-CARD") || upper.contains("K CARD") || upper.contains("KCARD") ||
+                Regex("""\bXTRA\b""").containsMatchIn(upper)
+
+            if (isHeaderOrNoiseLine(line, upper) && !isKCardXtra && !upper.contains("RABATT") && !upper.contains("SPAREN") && !upper.contains("MENGENRABATT") && !line.startsWith("-")) {
+                if (isNonFoodOrGarbage(upper)) {
+                    nameBuffer.clear()
+                    tempQty = 1
+                }
                 continue
             }
 
@@ -1335,16 +1574,17 @@ object KassenzettelParser {
                 continue
             }
 
-            if (upper.contains("RABATT") || upper.contains("SPAREN") || upper.contains("MENGENRABATT") || line.startsWith("-")) {
+            if (isKCardXtra || upper.contains("RABATT") || upper.contains("SPAREN") || upper.contains("MENGENRABATT") || line.startsWith("-")) {
                 val discountMatch = PRICE_REGEX.find(line)
                 if (discountMatch != null) {
-                    val discountVal = abs(discountMatch.groupValues[1].replace(',', '.').toDoubleOrNull() ?: 0.0)
-                    if (items.isNotEmpty() && !afterSubtotal) {
+                    val rawAmount = discountMatch.groupValues[1].replace(',', '.').toDoubleOrNull() ?: 0.0
+                    val discountVal = abs(rawAmount)
+                    if (!isKCardXtra && items.isNotEmpty() && !afterSubtotal && discountVal < items.last().price) {
                         val last = items.last()
                         items[items.lastIndex] = last.copy(
                             price = Math.max(0.01, Math.round((last.price - discountVal) * 100.0) / 100.0)
                         )
-                    } else {
+                    } else if (rawAmount < 0.0 || upper.contains("RABATT") || upper.contains("SPAREN") || upper.contains("VORTEIL")) {
                         discountSum += discountVal
                     }
                 }
@@ -1355,18 +1595,18 @@ object KassenzettelParser {
 
             if (afterSubtotal) continue
 
-            val multRegex = Regex("""(?:\b|^)(\d+)\s*[*xX]\s*(\d+[,.]\d{2})""")
+            val multRegex = Regex("""(?:\b|^)(\d{1,2})\s*[*xX]\s*(\d+[,.]\d{2})""")
             val multMatch = multRegex.find(line)
             val allPrices = PRICE_REGEX.findAll(line).toList()
 
             if (multMatch != null) {
-                // Multiplikator gefunden (z.B. "2 * 1,11" oder "3x 0,99")
+                // Multiplikator gefunden (z.B. "2 * 1,11" oder "3x 0,99") – Gewichtsangaben wie "750g" ausschließen
                 val parsedQty = multMatch.groupValues[1].toIntOrNull() ?: 1
-                tempQty = parsedQty
+                tempQty = if (parsedQty in 1..98) parsedQty else 1
 
                 // Vorangestellten Text im nameBuffer sammeln
                 val prefixText = line.substring(0, multMatch.range.first).trim()
-                if (prefixText.isNotBlank() && !isHeaderOrNoiseLine(prefixText, prefixText.uppercase())) {
+                if (prefixText.isNotBlank() && !isHeaderOrNoiseLine(prefixText, prefixText.uppercase(Locale.ROOT))) {
                     if (nameBuffer.isNotEmpty()) nameBuffer.append(" ")
                     nameBuffer.append(prefixText)
                 }
@@ -1380,7 +1620,7 @@ object KassenzettelParser {
                     val lineTotal = validateMultiplierLineTotal(tempQty, unitPriceVal, numericPricesAfter)
                     val midText = line.substring(multMatch.range.last, priceAfterMult.range.first).trim()
                     val cleanedMid = TAX_SUFFIX_REGEX.replace(midText, "").replace(Regex("""[*#xX\s]+$"""), "").trim()
-                    if (cleanedMid.isNotBlank() && !isHeaderOrNoiseLine(cleanedMid, cleanedMid.uppercase())) {
+                    if (cleanedMid.isNotBlank() && !isHeaderOrNoiseLine(cleanedMid, cleanedMid.uppercase(Locale.ROOT))) {
                         if (nameBuffer.isNotEmpty()) nameBuffer.append(" ")
                         nameBuffer.append(cleanedMid)
                     }
@@ -1403,7 +1643,7 @@ object KassenzettelParser {
                 var textBeforePrice = line.substring(0, rightmostPrice.range.first).trim()
                 textBeforePrice = TAX_SUFFIX_REGEX.replace(textBeforePrice, "").replace(Regex("""[*#xX\s]+$"""), "").trim()
 
-                if (textBeforePrice.isNotBlank() && !isHeaderOrNoiseLine(textBeforePrice, textBeforePrice.uppercase())) {
+                if (textBeforePrice.isNotBlank() && !isHeaderOrNoiseLine(textBeforePrice, textBeforePrice.uppercase(Locale.ROOT))) {
                     if (nameBuffer.isNotEmpty()) nameBuffer.append(" ")
                     nameBuffer.append(textBeforePrice)
                 }
@@ -1429,7 +1669,7 @@ object KassenzettelParser {
             for (rawLine in rawLines) {
                 val line = rawLine.trim()
                 if (line.isBlank()) continue
-                val upper = line.uppercase()
+                val upper = line.uppercase(Locale.ROOT)
                 if (!isHeaderOrNoiseLine(line, upper) && !isPaymentLine(upper) && !isTaxLine(upper) && !isStopLine(upper)) {
                     val letterCount = line.count { it.isLetter() }
                     if (letterCount >= 3) {
@@ -1471,7 +1711,7 @@ object KassenzettelParser {
         for (rawLine in rawLines) {
             val line = rawLine.trim()
             if (line.isBlank()) continue
-            val upper = line.uppercase()
+            val upper = line.uppercase(Locale.ROOT)
 
             if (isAddressOrHeaderLine(line, upper)) {
                 pendingName = null
@@ -1709,7 +1949,7 @@ object KassenzettelParser {
                     if (last.quantity > 1) {
                         items[items.lastIndex] = last.copy(price = priceVal)
                     }
-                } else if (lineWithoutPrice.length >= 3 && !isHeaderOrNoiseLine(lineWithoutPrice, lineWithoutPrice.uppercase())) {
+                } else if (lineWithoutPrice.length >= 3 && !isHeaderOrNoiseLine(lineWithoutPrice, lineWithoutPrice.uppercase(Locale.ROOT))) {
                     val totalToUse = if (pendingQty > 1 && pendingUnitPrice != null && abs(priceVal - pendingUnitPrice) < 0.05) {
                         pendingQty * pendingUnitPrice
                     } else priceVal
@@ -1731,7 +1971,7 @@ object KassenzettelParser {
             for (rawLine in rawLines) {
                 val line = rawLine.trim()
                 if (line.isBlank()) continue
-                val upper = line.uppercase()
+                val upper = line.uppercase(Locale.ROOT)
                 if (!isHeaderOrNoiseLine(line, upper) && !isPaymentLine(upper) && !isTaxLine(upper) && !isStopLine(upper)) {
                     val letterCount = line.count { it.isLetter() }
                     if (letterCount >= 3) {
@@ -1876,7 +2116,7 @@ object KassenzettelParser {
         var cleanName = rawName.replace("\n", " ").replace("\r", " ").trim()
         if (cleanName.isBlank()) return
         if (cleanName.length > 80) cleanName = cleanName.take(80).trim()
-        val upperRaw = cleanName.uppercase()
+        val upperRaw = cleanName.uppercase(Locale.ROOT)
         if (isUnwantedReceiptLine(cleanName, upperRaw) || isHeaderOrNoiseLine(cleanName, upperRaw) || isStopLine(upperRaw)) return
         if (cleanName.matches(Regex("""\d+\s*Stk.*""", RegexOption.IGNORE_CASE))) return
         if (cleanName.length < 2) return
@@ -1930,7 +2170,7 @@ object KassenzettelParser {
 
         if (clean.length > 60) clean = clean.take(60).trim()
 
-        val cleanUpper = clean.uppercase()
+        val cleanUpper = clean.uppercase(Locale.ROOT)
         if (cleanUpper == "EUR" || cleanUpper == "PREIS EUR" || cleanUpper == "PREIS" || cleanUpper.length < 3) return
         if (clean.count { it.isLetter() } < 2) return
         if (isUnwantedReceiptLine(clean, cleanUpper)) return
@@ -1964,18 +2204,20 @@ object KassenzettelParser {
                     word.equals("günstig", true) -> "Günstig"
                     word.equals("h-milch", true) -> "H-Milch"
                     word.equals("dmbio", true) -> "dmBio"
-                    else -> word.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.GERMANY) else it.toString() }
+                    else -> word.lowercase(Locale.ROOT).replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.GERMANY) else it.toString() }
                 }
             }
 
-        val cleanUpperCheck = finalName.uppercase()
+        val cleanUpperCheck = finalName.uppercase(Locale.ROOT)
         if (isUnwantedReceiptLine(finalName, cleanUpperCheck)) return
 
-        val maxParserQty = if (extractedUnit in setOf("g", "ml")) 10000 else 98
+        val maxParserQty = if (extractedUnit == "g" || extractedUnit == "ml") 10000 else 98
         var finalQty = if (initialQty > maxParserQty || initialQty <= 0) 1 else initialQty
         var finalPrice = price
         val smartUnit = determineSmartUnit(finalName, finalPrice, finalQty, rawName)
-        val finalUnit = if (extractedUnit in setOf("g", "kg", "ml", "l") && (smartUnit == "Stk." || smartUnit == "Packung" || smartUnit == "Pkg.")) {
+        val isWeightOrVolumeUnit = extractedUnit in setOf("g", "kg", "ml", "l") ||
+            Regex("""^\d+(?:[.,]\d+)?(?:g|kg|ml|l)$""", RegexOption.IGNORE_CASE).matches(extractedUnit)
+        val finalUnit = if (isWeightOrVolumeUnit && (smartUnit == "Stk." || smartUnit == "Packung" || smartUnit == "Pkg.")) {
             extractedUnit
         } else {
             smartUnit
@@ -2001,7 +2243,7 @@ object KassenzettelParser {
     }
 
     fun estimateSmartExpiryDays(productName: String): Int {
-        val lower = productName.lowercase()
+        val lower = productName.lowercase(Locale.ROOT)
         return when {
             lower.contains("hack") || lower.contains("lachs") || lower.contains("geflügel") ||
             lower.contains("gefluegel") || lower.contains("brustfilet") || lower.contains("fisch") ||
@@ -2063,11 +2305,11 @@ object KassenzettelParser {
     }
 
     private fun applyFuzzyCorrections(name: String, corrections: Map<String, String>): String {
-        val upper = name.uppercase()
+        val upper = name.uppercase(Locale.ROOT)
         val normalized = upper.replace('0', 'O').replace('1', 'I').replace(Regex("[^A-Z0-9]"), "")
         for ((key, value) in corrections) {
-            val normalizedKey = key.uppercase().replace('0', 'O').replace('1', 'I').replace(Regex("[^A-Z0-9]"), "")
-            if (upper == key.uppercase() || upper.contains(key.uppercase()) ||
+            val normalizedKey = key.uppercase(Locale.ROOT).replace('0', 'O').replace('1', 'I').replace(Regex("[^A-Z0-9]"), "")
+            if (upper == key.uppercase(Locale.ROOT) || upper.contains(key.uppercase(Locale.ROOT)) ||
                 normalized == normalizedKey || normalized.contains(normalizedKey) || normalizedKey.contains(normalized)) {
                 return value
             }
@@ -2076,8 +2318,8 @@ object KassenzettelParser {
     }
 
     fun determineSmartUnit(name: String, price: Double, quantity: Int, rawText: String? = null): String {
-        val lower = name.lowercase()
-        val rawLower = rawText?.lowercase() ?: ""
+        val lower = name.lowercase(Locale.ROOT)
+        val rawLower = rawText?.lowercase(Locale.ROOT) ?: ""
         val combined = "$lower $rawLower"
         val detectedCat = CategoryDetector.detectCategory(name)
 
