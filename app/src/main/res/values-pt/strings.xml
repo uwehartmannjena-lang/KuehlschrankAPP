@@ -938,4 +938,15 @@ Internet</string>
     <string name="product_source_label">Origem: %1$s</string>
     <string name="product_ingredients_label">Ingredientes (INCI)</string>
     <string name="product_ingredients_empty">Sem ingredientes listados</string>
+    <string name="greeting_morning">Bom dia!</string>
+    <string name="greeting_day">Olá!</string>
+    <string name="greeting_evening">Boa noite!</string>
+    <string name="fridge_welcome">%1$s Bem-vindo ao FridgeSave</string>
+    <string name="fridge_inventory_count">Tem %1$d artigos no stock do FridgeSave.</string>
+    <string name="paywall_title">FridgeSave Premium</string>
+    <string name="paywall_expired_desc">O seu período de teste gratuito de 14 dias terminou. Desbloqueie todas as funcionalidades Premium:</string>
+    <string name="paywall_trial_remaining_desc">Faltam %1$d dias de teste gratuito. Desfrute da experiência completa do FridgeSave:</string>
+    <string name="settings_battery_notice_title">Sincronização em segundo plano e bateria</string>
+    <string name="settings_battery_notice_desc">Em dispositivos Samsung e Android, as tarefas em segundo plano funcionam melhor se a otimização de bateria estiver definida para "Bateria -> Sem restrições".</string>
+    <string name="settings_battery_notice_button">Abrir definições de bateria da app</string>
 </resources>

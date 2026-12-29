@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
@@ -154,6 +155,8 @@ fun ProductDetailScreen(
                                 text = product.cleanName,
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
                             if (sourceType != OpenFactsSource.BEAUTY.type && !product.nutriScore.isNullOrBlank()) {
@@ -164,7 +167,14 @@ fun ProductDetailScreen(
 
                         SuggestionChip(
                             onClick = { },
-                            label = { Text(product.category) }
+                            label = {
+                                Text(
+                                    text = product.category,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         )
 
                         if (!sourceName.isNullOrBlank()) {

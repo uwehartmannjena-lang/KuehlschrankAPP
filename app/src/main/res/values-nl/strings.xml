@@ -935,4 +935,15 @@
     <string name="product_source_label">Bron: %1$s</string>
     <string name="product_ingredients_label">Ingrediënten (INCI)</string>
     <string name="product_ingredients_empty">Geen ingrediënten vermeld</string>
+    <string name="greeting_morning">Goedemorgen!</string>
+    <string name="greeting_day">Hallo!</string>
+    <string name="greeting_evening">Goedenavond!</string>
+    <string name="fridge_welcome">%1$s Welkom bij FridgeSave</string>
+    <string name="fridge_inventory_count">Je hebt %1$d artikelen in je FridgeSave-voorraad.</string>
+    <string name="paywall_title">FridgeSave Premium</string>
+    <string name="paywall_expired_desc">Je gratis proefperiode van 14 dagen is afgelopen. Ontgrendel nu alle Premium-functies:</string>
+    <string name="paywall_trial_remaining_desc">Nog %1$d dagen gratis testen. Haal alles uit je FridgeSave-ervaring:</string>
+    <string name="settings_battery_notice_title">Achtergrondsynchronisatie en batterij</string>
+    <string name="settings_battery_notice_desc">Op Samsung- en Android-apparaten werken achtergrondtaken het beste als batterij-optimalisatie is ingesteld op "Batterij -> Onbeperkt".</string>
+    <string name="settings_battery_notice_button">App-batterij-instellingen openen</string>
 </resources>

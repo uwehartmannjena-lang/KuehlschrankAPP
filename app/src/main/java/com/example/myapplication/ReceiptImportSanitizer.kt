@@ -9,6 +9,7 @@
 package com.example.myapplication
 
 import android.content.Context
+import android.util.Log
 import com.example.myapplication.data.AppDatabase
 import com.example.myapplication.data.MarketProductDatabase
 import com.example.myapplication.data.MarketProductEntry
@@ -16,6 +17,7 @@ import com.example.myapplication.data.Product
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -221,7 +223,8 @@ object ReceiptImportSanitizer {
             kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
                 loadLearnedCorrections(context)
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("ReceiptImportSanitizer", "loadFoodDictionary fehlgeschlagen, verwende Fallback", e)
             dictionary = fallbackDictionary
             kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
                 loadLearnedCorrections(context)
@@ -777,9 +780,9 @@ object ReceiptImportSanitizer {
         try {
             val dao = AppDatabase.getDatabase(context).fridgeItemDao()
             val allNames = buildList {
-                addAll(try { dao.getAllFridgeItemNamesSync() } catch (_: Throwable) { emptyList() })
-                addAll(try { dao.getAllPriceHistoryNamesSync() } catch (_: Throwable) { emptyList() })
-                addAll(try { dao.getAllConsumptionPatternNamesSync() } catch (_: Throwable) { emptyList() })
+                addAll(try { dao.getAllFridgeItemNamesSync() } catch (e: Throwable) { Log.w("ReceiptImportSanitizer", "getAllFridgeItemNamesSync fehlgeschlagen", e); emptyList() })
+                addAll(try { dao.getAllPriceHistoryNamesSync() } catch (e: Throwable) { Log.w("ReceiptImportSanitizer", "getAllPriceHistoryNamesSync fehlgeschlagen", e); emptyList() })
+                addAll(try { dao.getAllConsumptionPatternNamesSync() } catch (e: Throwable) { Log.w("ReceiptImportSanitizer", "getAllConsumptionPatternNamesSync fehlgeschlagen", e); emptyList() })
             }
             for (raw in allNames) {
                 val key = raw.lowercase(Locale.GERMAN).trim()
@@ -788,6 +791,7 @@ object ReceiptImportSanitizer {
                 }
             }
         } catch (e: Throwable) {
+            if (e is CancellationException) throw e
             AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.SANITIZER, e.javaClass.simpleName)
         }
         freq
@@ -845,11 +849,13 @@ object ReceiptImportSanitizer {
                 val ftsCandidates = try {
                     dao.searchMarketProductsFtsOptionalMarket(ftsQuery, marketKey)
                         .ifEmpty { dao.searchMarketProductsFts(ftsQuery) }
-                } catch (_: Throwable) {
+                } catch (e: Throwable) {
+                    Log.w("ReceiptImportSanitizer", "FTS search optional market fehlgeschlagen", e)
                     val mainWord = tokens.maxByOrNull { it.length } ?: return@withContext null
                     try {
                         dao.searchMarketProductsFts("$mainWord*")
-                    } catch (_: Throwable) {
+                    } catch (e2: Throwable) {
+                        Log.w("ReceiptImportSanitizer", "FTS mainWord search fehlgeschlagen", e2)
                         dao.searchMarketProductsLike(mainWord)
                     }
                 }
@@ -886,7 +892,9 @@ object ReceiptImportSanitizer {
                     hit to conf
                 }
             }
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            if (e is CancellationException) throw e
+            Log.w("ReceiptImportSanitizer", "searchMarketFtsStage5And6 fehlgeschlagen", e)
             null
         }
     }
@@ -1005,8 +1013,10 @@ object ReceiptImportSanitizer {
             }
 
             basePrepared
-        } catch (_: Throwable) {
-            try { prepareForImport(context, rawProducts) } catch (_: Throwable) { rawProducts }
+        } catch (e: Throwable) {
+            if (e is CancellationException) throw e
+            Log.w("ReceiptImportSanitizer", "runFourStageCascade stage4 fehlgeschlagen", e)
+            try { prepareForImport(context, rawProducts) } catch (e2: Throwable) { if (e2 is CancellationException) throw e2; Log.w("ReceiptImportSanitizer", "prepareForImport fallback fehlgeschlagen", e2); rawProducts }
         }
     }
 
@@ -1057,6 +1067,7 @@ object ReceiptImportSanitizer {
                     }
                 }
             } catch (e: Throwable) {
+                if (e is CancellationException) throw e
                 AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.SANITIZER, e.javaClass.simpleName)
             }
         }

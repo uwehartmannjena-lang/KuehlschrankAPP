@@ -328,18 +328,18 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                 ) {
                     val hour = java.time.LocalTime.now().hour
                     val greeting = when {
-                        hour < 11 -> "Guten Morgen!"
-                        hour < 18 -> "Hallo!"
-                        else -> "Guten Abend!"
+                        hour < 11 -> stringResource(R.string.greeting_morning)
+                        hour < 18 -> stringResource(R.string.greeting_day)
+                        else -> stringResource(R.string.greeting_evening)
                     }
                     Text(
-                        text = "$greeting Willkommen bei FridgeSave",
+                        text = stringResource(R.string.fridge_welcome, greeting),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Du hast ${displayedItems.size} Artikel im FridgeSave Vorrat.",
+                        text = stringResource(R.string.fridge_inventory_count, displayedItems.size),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                     )

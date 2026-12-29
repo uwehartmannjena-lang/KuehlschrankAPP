@@ -1,0 +1,7 @@
+REWE Markt GmbH
+FRISCHMILCH 1,19 A
+JA! BUTTER 2,29 A
+RABATT -0,50
+SUMME 2,98
+Kartenzahlung
+Datum 22.10.2026

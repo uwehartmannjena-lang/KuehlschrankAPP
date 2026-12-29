@@ -22,12 +22,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.myapplication.R
 import com.example.myapplication.FridgeViewModel
 import com.example.myapplication.billing.BillingManager
 import com.example.myapplication.billing.SubscriptionStatus
@@ -95,7 +97,7 @@ fun PaywallScreen(
 
                 // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt.
                 Text(
-                    text = "FridgeSave Premium",
+                    text = stringResource(R.string.paywall_title),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
@@ -105,9 +107,9 @@ fun PaywallScreen(
 
                 Text(
                     text = if (subStatus == SubscriptionStatus.EXPIRED) {
-                        "Deine kostenlose 14-tägige Testphase ist abgelaufen. Schalte jetzt alle Premium-Features frei:"
+                        stringResource(R.string.paywall_expired_desc)
                     } else {
-                        "Noch $remainingDays Tage kostenlos testen. Hol dir das volle FridgeSave-Erlebnis:"
+                        stringResource(R.string.paywall_trial_remaining_desc, remainingDays)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -935,4 +935,15 @@
     <string name="product_source_label">Quelle: %1$s</string>
     <string name="product_ingredients_label">Inhaltsstoffe (INCI)</string>
     <string name="product_ingredients_empty">Keine Inhaltsstoffe hinterlegt</string>
+    <string name="greeting_morning">Guten Morgen!</string>
+    <string name="greeting_day">Hallo!</string>
+    <string name="greeting_evening">Guten Abend!</string>
+    <string name="fridge_welcome">%1$s Willkommen bei FridgeSave</string>
+    <string name="fridge_inventory_count">Du hast %1$d Artikel im FridgeSave Vorrat.</string>
+    <string name="paywall_title">FridgeSave Premium</string>
+    <string name="paywall_expired_desc">Deine kostenlose 14-tägige Testphase ist abgelaufen. Schalte jetzt alle Premium-Features frei:</string>
+    <string name="paywall_trial_remaining_desc">Noch %1$d Tage kostenlos testen. Hol dir das volle FridgeSave-Erlebnis:</string>
+    <string name="settings_battery_notice_title">Hintergrund-Dienste &amp; Akku</string>
+    <string name="settings_battery_notice_desc">Auf Samsung- &amp; Android-Geräten laufen Hintergrund-Aufgaben (z. B. MHD-Warnungen &amp; E-Mail-Abruf) am zuverlässigsten, wenn die Akku-Optimierung unter „Akku → Uneingeschränkt“ gestellt ist.</string>
+    <string name="settings_battery_notice_button">App-Akku-Einstellungen öffnen</string>
 </resources>

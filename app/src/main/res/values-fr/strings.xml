@@ -936,4 +936,15 @@ Balance de cuisine</string>
     <string name="product_source_label">Source : %1$s</string>
     <string name="product_ingredients_label">Ingrédients (INCI)</string>
     <string name="product_ingredients_empty">Aucun ingrédient répertorié</string>
+    <string name="greeting_morning">Bonjour !</string>
+    <string name="greeting_day">Bonjour !</string>
+    <string name="greeting_evening">Bonsoir !</string>
+    <string name="fridge_welcome">%1$s Bienvenue sur FridgeSave</string>
+    <string name="fridge_inventory_count">Vous avez %1$d articles dans votre réserve FridgeSave.</string>
+    <string name="paywall_title">FridgeSave Premium</string>
+    <string name="paywall_expired_desc">Votre période d’essai gratuite de 14 jours est expirée. Débloquez toutes les fonctionnalités Premium :</string>
+    <string name="paywall_trial_remaining_desc">Encore %1$d jours d’essai gratuit. Profitez de l’expérience FridgeSave complète :</string>
+    <string name="settings_battery_notice_title">Synchro en arrière-plan et batterie</string>
+    <string name="settings_battery_notice_desc">Sur les appareils Samsung et Android, les tâches en arrière-plan fonctionnent mieux si l’optimisation de la batterie est réglée sur « Batterie -> Non restreinte ».</string>
+    <string name="settings_battery_notice_button">Ouvrir les paramètres de batterie</string>
 </resources>

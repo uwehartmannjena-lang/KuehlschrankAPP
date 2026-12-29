@@ -3,6 +3,7 @@
 // FIX: Mehrschichtiges 3D-Glassmorphism-Design mit scharfem Vordergrund, Glanzkante und Haptik umgesetzt.
 package com.example.myapplication.ui.components
 
+import android.content.Context
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -143,7 +145,26 @@ fun FloatingAddButton(
         }
     }
 
-    val pulseGlow by if (enablePulseAnimation) {
+    val context = LocalContext.current
+    val powerManager = remember(context) {
+        context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+    }
+    val isPowerSaveMode = remember(powerManager) {
+        powerManager?.isPowerSaveMode == true
+    }
+    val animatorScale = remember(context) {
+        try {
+            android.provider.Settings.Global.getFloat(
+                context.contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            )
+        } catch (_: Throwable) { 1f }
+    }
+    val animationsEnabled = animatorScale > 0f
+    val shouldAnimatePulse = enablePulseAnimation && !isPowerSaveMode && animationsEnabled
+
+    val pulseGlow by if (shouldAnimatePulse) {
         val infiniteTransition = rememberInfiniteTransition(label = "fab_glow_pulse")
         infiniteTransition.animateFloat(
             initialValue = 0.45f,

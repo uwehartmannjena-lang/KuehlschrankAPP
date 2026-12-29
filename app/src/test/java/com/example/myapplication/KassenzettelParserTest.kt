@@ -3,6 +3,7 @@ package com.example.myapplication
 import com.example.myapplication.data.Product
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.text.SimpleDateFormat
@@ -961,5 +962,24 @@ class KassenzettelParserTest {
         assertTrue(parsed.sumDeposit < 0)
         assertTrue(parsed.sumDiscounts > 0)
         assertTrue(parsed.products.isNotEmpty())
+    }
+
+    @Test
+    fun `test sample receipts series from resources parse correctly`() {
+        val samples = listOf(
+            "/receipts/lidl_sample.txt" to 5.36,
+            "/receipts/aldi_sample.txt" to 6.77,
+            "/receipts/rewe_sample.txt" to 2.98
+        )
+        for ((resourcePath, expectedTotal) in samples) {
+            val stream = javaClass.getResourceAsStream(resourcePath)
+            assertNotNull("Test-Beleg $resourcePath muss vorhanden sein", stream)
+            val text = stream!!.bufferedReader().readText()
+            val parsed = KassenzettelParser.parseReceiptDetailed(text)
+            assertTrue("Bon $resourcePath muss mindestens 1 Artikel enthalten", parsed.products.isNotEmpty())
+            assertEquals("Bon $resourcePath Gesamtsumme weicht ab", expectedTotal, parsed.calculatedTotal, 0.01)
+            assertTrue("Bon $resourcePath muss gültiges Kaufdatum haben", parsed.purchaseDate > 0L)
+            assertTrue("Bon $resourcePath muss als plausibel eingestuft werden", parsed.isPlausible)
+        }
     }
 }

@@ -15,6 +15,7 @@ import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import android.net.Uri
 import java.io.File
+import java.util.Locale
 
 /**
  * Hilfsklasse für den PDF-Import von Kassenbons.
@@ -68,8 +69,8 @@ object PdfReceiptHelper {
         val splitPages = pageTexts.map { text -> text.lines().filter { it.isNotBlank() } }
 
         return products.map { prod ->
-            val rawNeedle = (prod.rawText?.takeIf { it.isNotBlank() } ?: prod.name).lowercase(java.util.Locale.GERMAN).trim()
-            val nameNeedle = prod.name.lowercase(java.util.Locale.GERMAN).trim()
+            val rawNeedle = (prod.rawText?.takeIf { it.isNotBlank() } ?: prod.name).lowercase(Locale.ROOT).trim()
+            val nameNeedle = prod.name.lowercase(Locale.ROOT).trim()
             val tokens = (rawNeedle.split(Regex("""[^a-z0-9äöüß]+""")) + nameNeedle.split(Regex("""[^a-z0-9äöüß]+""")))
                 .filter { it.length >= 3 }
                 .distinct()
@@ -81,7 +82,7 @@ object PdfReceiptHelper {
             splitPages.forEachIndexed { pIdx, lines ->
                 val totalLines = lines.size.coerceAtLeast(1)
                 lines.forEachIndexed { lIdx, line ->
-                    val lowerLine = line.lowercase(java.util.Locale.GERMAN)
+                    val lowerLine = line.lowercase(Locale.ROOT)
                     val hitScore = when {
                         rawNeedle.length >= 3 && lowerLine.contains(rawNeedle) -> 1.0
                         nameNeedle.length >= 3 && lowerLine.contains(nameNeedle) -> 0.95
@@ -118,7 +119,8 @@ object PdfReceiptHelper {
             ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY)?.use { pfd ->
                 PdfRenderer(pfd).use { it.pageCount }
             } ?: 0
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Log.w(TAG, "Fehler beim Lesen der PDF-Seitenanzahl", e)
             0
         }
         if (count <= 0) return emptyList()
@@ -177,9 +179,9 @@ object PdfReceiptHelper {
             Log.e(TAG, "Fehler beim Rendern der PDF-Seite $pageIndex", e)
             null
         } finally {
-            try { page?.close() } catch (_: Exception) {}
-            try { renderer?.close() } catch (_: Exception) {}
-            try { pfd?.close() } catch (_: Exception) {}
+            try { page?.close() } catch (e: Exception) { Log.w(TAG, "Fehler beim Schließen der PDF-Seite", e) }
+            try { renderer?.close() } catch (e: Exception) { Log.w(TAG, "Fehler beim Schließen des PDF-Renderers", e) }
+            try { pfd?.close() } catch (e: Exception) { Log.w(TAG, "Fehler beim Schließen des ParcelFileDescriptors", e) }
         }
     }
 
@@ -326,7 +328,7 @@ object PdfReceiptHelper {
                                 } catch (e: Throwable) {
                                     Log.e(TAG, "Fehler bei OCR-Chunk y=$y auf Seite $i", e)
                                 } finally {
-                                    try { chunkBitmap?.recycle() } catch (_: Exception) {}
+                                    try { chunkBitmap?.recycle() } catch (e: Exception) { Log.w(TAG, "Fehler beim Recyceln des Chunk-Bitmaps", e) }
                                 }
                                 y += currentChunkHeight
                             }
@@ -341,16 +343,16 @@ object PdfReceiptHelper {
                         } catch (t: Throwable) {
                             Log.e(TAG, "Fehler bei OCR-Verarbeitung von PDF-Seite $i", t)
                         } finally {
-                            try { fullPageBitmap?.recycle() } catch (_: Exception) {}
-                            try { page?.close() } catch (_: Exception) {}
+                            try { fullPageBitmap?.recycle() } catch (e: Exception) { Log.w(TAG, "Fehler beim Recyceln des FullPage-Bitmaps", e) }
+                            try { page?.close() } catch (e: Exception) { Log.w(TAG, "Fehler beim Schließen der PDF-Seite", e) }
                         }
                     }
                 }
             } catch (e: Throwable) {
                 Log.e(TAG, "Fehler beim OCR-Fallback für PDF", e)
             } finally {
-                try { renderer?.close() } catch (_: Exception) {}
-                try { pfd?.close() } catch (_: Exception) {}
+                try { renderer?.close() } catch (e: Exception) { Log.w(TAG, "Fehler beim Schließen des PDF-Renderers", e) }
+                try { pfd?.close() } catch (e: Exception) { Log.w(TAG, "Fehler beim Schließen des PFD", e) }
             }
 
             val fullOcrText = ocrTextChunks.joinToString("\n")
@@ -386,7 +388,7 @@ object PdfReceiptHelper {
             )
             products
         } finally {
-            try { tempFile.delete() } catch (_: Exception) {}
+            try { tempFile.delete() } catch (e: Exception) { Log.w(TAG, "Fehler beim Löschen der temporären PDF-Datei", e) }
         }
     }
 }

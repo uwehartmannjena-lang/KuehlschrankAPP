@@ -935,4 +935,15 @@
     <string name="product_source_label">Source: %1$s</string>
     <string name="product_ingredients_label">Ingredients (INCI)</string>
     <string name="product_ingredients_empty">No ingredients listed</string>
+    <string name="greeting_morning">Good morning!</string>
+    <string name="greeting_day">Hello!</string>
+    <string name="greeting_evening">Good evening!</string>
+    <string name="fridge_welcome">%1$s Welcome to FridgeSave</string>
+    <string name="fridge_inventory_count">You have %1$d items in your FridgeSave pantry.</string>
+    <string name="paywall_title">FridgeSave Premium</string>
+    <string name="paywall_expired_desc">Your 14-day free trial has expired. Unlock all premium features now:</string>
+    <string name="paywall_trial_remaining_desc">%1$d days left in your free trial. Get the full FridgeSave experience:</string>
+    <string name="settings_battery_notice_title">Background Sync &amp; Battery</string>
+    <string name="settings_battery_notice_desc">On Samsung &amp; Android devices, background tasks (e.g. expiry notifications &amp; email fetch) work best when battery optimization is set to "Battery -> Unrestricted".</string>
+    <string name="settings_battery_notice_button">Open App Battery Settings</string>
 </resources>
