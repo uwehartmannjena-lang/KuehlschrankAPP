@@ -5,11 +5,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import java.util.Locale
 
 // FIX: Open Products Facts, Open Beauty Facts, Open Pet Food Facts als Barcode-Fallback sowie USDA FoodData Central (BuildConfig.USDA_API_KEY) für Grundlebensmittel ohne Fddb eingebunden.
 class OpenFoodFactsRepository(
-    private val api: OpenFoodFactsApi = OpenFoodFactsApi.create()
+    private val api: OpenFoodFactsApi = OpenFoodFactsApi.create(),
+    private val usdaFoodDataRepository: UsdaFoodDataRepository? = UsdaFoodDataRepository()
 ) {
     companion object {
         private const val PER_SOURCE_TIMEOUT_MS = 6_000L
@@ -25,11 +27,26 @@ class OpenFoodFactsRepository(
         try {
             val cleanQuery = query.trim()
             if (cleanQuery.length < 2) return@withContext emptyList()
+            val queryTokens = cleanQuery
+                .lowercase(Locale.ROOT)
+                .split(Regex("[\\s,\\-/().]+"))
+                .filter { it.length >= 2 }
+
             val response = api.searchProduktByName(cleanQuery)
             response.products
-                ?.filter { !it.productName.isNullOrBlank() }
-                ?.map { product ->
+                ?.mapNotNull { product ->
+                    val displayName = product.resolvedDisplayName() ?: return@mapNotNull null
+                    val haystack = buildString {
+                        append(displayName.lowercase(Locale.ROOT))
+                        product.marke?.let { append(' ').append(it.lowercase(Locale.ROOT)) }
+                        product.categories?.let { append(' ').append(it.lowercase(Locale.ROOT)) }
+                    }
+                    val isRelevant = queryTokens.isEmpty() || queryTokens.any { token -> haystack.contains(token) }
+                    if (!isRelevant) return@mapNotNull null
+
                     product.copy(
+                        productName = displayName,
+                        ingredientsText = product.resolvedIngredientsText(),
                         sourceName = product.sourceName ?: OpenFactsSource.FOOD.displayName,
                         sourceType = product.sourceType ?: OpenFactsSource.FOOD.type
                     )
@@ -41,63 +58,218 @@ class OpenFoodFactsRepository(
             AppLogger.log(
                 AppLogger.Level.WARN,
                 AppLogger.Category.IMPORT,
-                "OpenFoodFacts-Suche fehlgeschlagen: ${e.javaClass.simpleName}"
+                "[DB-Lookup] OpenFoodFacts-Suche fehlgeschlagen: ${e.javaClass.simpleName}"
             )
             emptyList()
         }
     }
 
+    // FIX: Fehlende Felder (Name, Bild, Marke, Nährwerte, Inhaltsstoffe) über mehrere Teil-Treffer hinweg zusammenführen.
+    private fun mergeProductData(
+        existing: ProductData?,
+        candidate: ProductData,
+        sourceName: String,
+        sourceType: String
+    ): ProductData {
+        val existingRealName = existing?.resolvedProductNameOnly()
+        val candidateRealName = candidate.resolvedProductNameOnly()
+        val chosenName = existingRealName ?: candidateRealName
+        val nameCameFromCandidate = existingRealName == null && candidateRealName != null
+
+        val mergedNutriments = when {
+            existing?.nutriments == null -> candidate.nutriments
+            candidate.nutriments == null -> existing.nutriments
+            else -> NutrimentsData(
+                kcal100g = existing.nutriments.kcal100g ?: candidate.nutriments.kcal100g,
+                kcalServing = existing.nutriments.kcalServing ?: candidate.nutriments.kcalServing,
+                proteins100g = existing.nutriments.proteins100g ?: candidate.nutriments.proteins100g,
+                sugars100g = existing.nutriments.sugars100g ?: candidate.nutriments.sugars100g,
+                salt100g = existing.nutriments.salt100g ?: candidate.nutriments.salt100g,
+                fat100g = existing.nutriments.fat100g ?: candidate.nutriments.fat100g,
+                saturatedFat100g = existing.nutriments.saturatedFat100g ?: candidate.nutriments.saturatedFat100g,
+                carbohydrates100g = existing.nutriments.carbohydrates100g ?: candidate.nutriments.carbohydrates100g
+            )
+        }
+
+        return ProductData(
+            code = existing?.code?.takeIf { it.isNotBlank() } ?: candidate.code,
+            productName = chosenName,
+            productNameDe = existing?.productNameDe?.trim()?.takeIf { it.isNotBlank() } ?: candidate.productNameDe?.trim()?.takeIf { it.isNotBlank() },
+            productNameEn = existing?.productNameEn?.trim()?.takeIf { it.isNotBlank() } ?: candidate.productNameEn?.trim()?.takeIf { it.isNotBlank() },
+            productNameFr = existing?.productNameFr?.trim()?.takeIf { it.isNotBlank() } ?: candidate.productNameFr?.trim()?.takeIf { it.isNotBlank() },
+            genericName = existing?.genericName?.trim()?.takeIf { it.isNotBlank() } ?: candidate.genericName?.trim()?.takeIf { it.isNotBlank() },
+            genericNameDe = existing?.genericNameDe?.trim()?.takeIf { it.isNotBlank() } ?: candidate.genericNameDe?.trim()?.takeIf { it.isNotBlank() },
+            marke = existing?.marke?.trim()?.takeIf { it.isNotBlank() } ?: candidate.marke?.trim()?.takeIf { it.isNotBlank() },
+            imageFrontUrl = existing?.imageFrontUrl?.trim()?.takeIf { it.isNotBlank() } ?: candidate.imageFrontUrl?.trim()?.takeIf { it.isNotBlank() },
+            imageUrl = existing?.imageUrl?.trim()?.takeIf { it.isNotBlank() } ?: candidate.imageUrl?.trim()?.takeIf { it.isNotBlank() },
+            imageSmallUrl = existing?.imageSmallUrl?.trim()?.takeIf { it.isNotBlank() } ?: candidate.imageSmallUrl?.trim()?.takeIf { it.isNotBlank() },
+            nutriScore = existing?.nutriScore?.trim()?.takeIf { it.isNotBlank() } ?: candidate.nutriScore?.trim()?.takeIf { it.isNotBlank() },
+            ecoScore = existing?.ecoScore?.trim()?.takeIf { it.isNotBlank() } ?: candidate.ecoScore?.trim()?.takeIf { it.isNotBlank() },
+            allergens = existing?.allergens?.trim()?.takeIf { it.isNotBlank() } ?: candidate.allergens?.trim()?.takeIf { it.isNotBlank() },
+            allergensTags = existing?.allergensTags?.takeIf { it.isNotEmpty() } ?: candidate.allergensTags,
+            additivesTags = existing?.additivesTags?.takeIf { it.isNotEmpty() } ?: candidate.additivesTags,
+            categories = if (nameCameFromCandidate) {
+                candidate.categories?.trim()?.takeIf { it.isNotBlank() } ?: existing?.categories?.trim()?.takeIf { it.isNotBlank() }
+            } else {
+                existing?.categories?.trim()?.takeIf { it.isNotBlank() } ?: candidate.categories?.trim()?.takeIf { it.isNotBlank() }
+            },
+            categoriesTags = if (nameCameFromCandidate) {
+                candidate.categoriesTags?.takeIf { it.isNotEmpty() } ?: existing?.categoriesTags
+            } else {
+                existing?.categoriesTags?.takeIf { it.isNotEmpty() } ?: candidate.categoriesTags
+            },
+            quantity = existing?.quantity?.trim()?.takeIf { it.isNotBlank() } ?: candidate.quantity?.trim()?.takeIf { it.isNotBlank() },
+            ingredientsText = existing?.resolvedIngredientsText() ?: candidate.resolvedIngredientsText(),
+            nutriments = mergedNutriments,
+            sourceName = if (nameCameFromCandidate || existing?.sourceName.isNullOrBlank()) sourceName else existing?.sourceName,
+            sourceType = if (nameCameFromCandidate || existing?.sourceType.isNullOrBlank()) sourceType else existing?.sourceType
+        )
+    }
+
     /**
      * Sequenzielle, zeitlich begrenzte Barcode-Fallback-Kette:
-     * FOOD -> NON_FOOD -> BEAUTY -> PET_FOOD.
-     * Stoppt sofort beim ersten Treffer mit status == 1 && product != null.
+     * FOOD -> NON_FOOD -> BEAUTY -> PET_FOOD -> USDA FoodData Central.
+     * Ein Treffer ohne echten Produktnamen bricht die Suche NIEMALS vorzeitig ab, sondern sammelt
+     * vorhandene Teilfelder (z. B. Bild, Marke) und fragt die übrigen Datenbanken weiter ab.
      */
     suspend fun getProductByBarcode(barcode: String): Result<ProductData?> = withContext(Dispatchers.IO) {
         val cleanBarcode = barcode.trim()
         if (cleanBarcode.isBlank()) return@withContext Result.success(null)
 
-        var lastError: Throwable? = null
-        var anySourceSucceeded = false
+        var lastNetworkError: Throwable? = null
+        var networkFailureCount = 0
+        val lookupTrace = mutableListOf<String>()
+        var mergedPartial: ProductData? = null
+        var sawNamelessHit = false
 
         for (source in FALLBACK_SOURCES) {
             val url = "${source.baseUrl}api/v0/product/$cleanBarcode.json"
             try {
-                val response = withTimeoutOrNull(PER_SOURCE_TIMEOUT_MS) {
-                    api.getProduktByUrl(url)
+                val httpResponse = withTimeoutOrNull(PER_SOURCE_TIMEOUT_MS) {
+                    api.getProduktResponseByUrl(url)
                 }
-                if (response == null) {
+                if (httpResponse == null) {
+                    lookupTrace.add("${source.type}=timeout")
                     AppLogger.log(
                         AppLogger.Level.WARN,
                         AppLogger.Category.IMPORT,
-                        "Timeout bei ${source.displayName} für Barcode-Anfrage"
+                        "[DB-Lookup] Barcode $cleanBarcode: ${source.type}=timeout (${source.displayName}), wechsle zur nächsten DB"
                     )
-                    lastError = java.util.concurrent.TimeoutException("${source.displayName} timeout")
                     continue
                 }
-                anySourceSucceeded = true
-                val product = response.product
-                if (response.status == 1 && product != null) {
-                    val enriched = product.copy(
-                        sourceName = source.displayName,
-                        sourceType = source.type,
-                        ingredientsText = product.ingredientsText?.trim()?.takeIf { it.isNotBlank() }
+                if (httpResponse.code() == 404) {
+                    lookupTrace.add("${source.type}=miss")
+                    continue
+                }
+                if (!httpResponse.isSuccessful) {
+                    lookupTrace.add("${source.type}=http_${httpResponse.code()}")
+                    AppLogger.log(
+                        AppLogger.Level.WARN,
+                        AppLogger.Category.IMPORT,
+                        "[DB-Lookup] Barcode $cleanBarcode: ${source.type}=HTTP ${httpResponse.code()} (${source.displayName}), wechsle zur nächsten DB"
                     )
-                    return@withContext Result.success(enriched)
+                    continue
+                }
+
+                val body = httpResponse.body()
+                val product = body?.product
+                if (body?.status == 1 && product != null) {
+                    val realName = product.resolvedProductNameOnly()
+                    val mergedNow = mergeProductData(
+                        existing = mergedPartial,
+                        candidate = product,
+                        sourceName = source.displayName,
+                        sourceType = source.type
+                    )
+                    mergedPartial = mergedNow
+
+                    if (realName.isNullOrBlank()) {
+                        sawNamelessHit = true
+                        lookupTrace.add("${source.type}=partial(no_name)")
+                        continue
+                    }
+
+                    lookupTrace.add("${source.type}=hit (${source.displayName})")
+                    val hasCompleteCoreFields = !mergedNow.resolvedProductNameOnly().isNullOrBlank() &&
+                        (!sawNamelessHit || (!mergedNow.bestImageUrl().isNullOrBlank() && !mergedNow.marke.isNullOrBlank()))
+
+                    if (hasCompleteCoreFields) {
+                        val finalName = mergedNow.resolvedProductNameOnly() ?: realName
+                        AppLogger.log(
+                            AppLogger.Level.INFO,
+                            AppLogger.Category.IMPORT,
+                            "[DB-Lookup] Barcode $cleanBarcode: ${lookupTrace.joinToString(", ")}"
+                        )
+                        return@withContext Result.success(mergedNow.copy(productName = finalName))
+                    }
+                } else {
+                    lookupTrace.add("${source.type}=miss")
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: IOException) {
+                networkFailureCount++
+                lastNetworkError = e
+                lookupTrace.add("${source.type}=offline(${e.javaClass.simpleName})")
             } catch (e: Exception) {
-                lastError = e
+                lookupTrace.add("${source.type}=err(${e.javaClass.simpleName})")
                 AppLogger.log(
                     AppLogger.Level.WARN,
                     AppLogger.Category.IMPORT,
-                    "Fehler bei ${source.displayName}: ${e.javaClass.simpleName}"
+                    "[DB-Lookup] Barcode $cleanBarcode: ${source.type} Fehler ${e.javaClass.simpleName}, wechsle zur nächsten DB"
                 )
             }
         }
 
-        if (!anySourceSucceeded && lastError != null) {
-            Result.failure(lastError)
+        // Falls bisher noch kein nutzbarer Produktname gefunden wurde (oder Bild/Marke nach namenlosem Treffer fehlen),
+        // USDA FoodData Central als weitere Produktdatenbank abfragen und fehlende Felder zusammenführen.
+        val needsUsdaLookup = usdaFoodDataRepository != null && (
+            mergedPartial?.resolvedProductNameOnly().isNullOrBlank() ||
+                (sawNamelessHit && mergedPartial?.marke.isNullOrBlank())
+            )
+        if (needsUsdaLookup && usdaFoodDataRepository != null) {
+            try {
+                val usdaHit = withTimeoutOrNull(PER_SOURCE_TIMEOUT_MS) {
+                    usdaFoodDataRepository.findByBarcode(cleanBarcode)
+                }
+                if (usdaHit != null && !usdaHit.resolvedProductNameOnly().isNullOrBlank()) {
+                    lookupTrace.add("USDA=hit (${UsdaFoodDataRepository.SOURCE_NAME})")
+                    mergedPartial = mergeProductData(
+                        existing = mergedPartial,
+                        candidate = usdaHit,
+                        sourceName = UsdaFoodDataRepository.SOURCE_NAME,
+                        sourceType = UsdaFoodDataRepository.SOURCE_TYPE
+                    )
+                } else {
+                    lookupTrace.add("USDA=miss")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lookupTrace.add("USDA=err(${e.javaClass.simpleName})")
+            }
+        }
+
+        val finalProduct = mergedPartial
+        val finalName = finalProduct?.resolvedProductNameOnly()
+        if (finalProduct != null && !finalName.isNullOrBlank()) {
+            AppLogger.log(
+                AppLogger.Level.INFO,
+                AppLogger.Category.IMPORT,
+                "[DB-Lookup] Barcode $cleanBarcode: ${lookupTrace.joinToString(", ")}"
+            )
+            return@withContext Result.success(finalProduct.copy(productName = finalName))
+        }
+
+        val allOffline = networkFailureCount == FALLBACK_SOURCES.size && lastNetworkError != null
+        AppLogger.log(
+            if (allOffline) AppLogger.Level.WARN else AppLogger.Level.INFO,
+            AppLogger.Category.IMPORT,
+            "[DB-Lookup] Barcode $cleanBarcode: ${lookupTrace.joinToString(", ")}"
+        )
+
+        if (allOffline && lastNetworkError != null) {
+            Result.failure(lastNetworkError)
         } else {
             Result.success(null)
         }
@@ -107,7 +279,8 @@ class OpenFoodFactsRepository(
         val cleanBarcode = barcode.trim()
         if (cleanBarcode.isBlank()) return@withContext Result.success(null)
         getProductByBarcode(cleanBarcode).map { product ->
-            if (product != null && !product.productName.isNullOrBlank()) {
+            val displayName = product?.resolvedDisplayName()
+            if (product != null && !displayName.isNullOrBlank()) {
                 val bestImage = product.imageFrontUrl?.trim()?.takeIf { it.isNotBlank() }
                     ?: product.imageUrl?.trim()?.takeIf { it.isNotBlank() }
                     ?: product.imageSmallUrl?.trim()?.takeIf { it.isNotBlank() }
@@ -120,7 +293,7 @@ class OpenFoodFactsRepository(
                     sourceType = product.sourceType
                 )
                 ScannedProductDetails(
-                    name = product.productName.trim(),
+                    name = displayName,
                     brand = product.marke?.trim(),
                     imageUrl = bestImage,
                     nutriScore = score,
@@ -130,7 +303,7 @@ class OpenFoodFactsRepository(
                     categoriesTags = product.categoriesTags,
                     sourceName = product.sourceName,
                     sourceType = product.sourceType,
-                    ingredientsText = product.ingredientsText
+                    ingredientsText = product.resolvedIngredientsText()
                 )
             } else {
                 null
@@ -175,14 +348,16 @@ class OpenFoodFactsRepository(
                 // Vorrat & Konserven
                 fullText.containsAny("canned", "konserve", "konserven", "pasta", "nudeln", "spaghetti", "rice", "reis", "cereal", "cereals", "müsli", "muesli", "flour", "mehl", "sugar", "zucker", "sauce", "sauces", "soße", "sosse", "spice", "spices", "gewürz", "oil", "öl", "oils", "vinegar", "essig", "jam", "marmelade", "honey", "honig", "spread", "aufstrich", "snack", "snacks", "chocolate", "schokolade") -> "Vorrat & Konserven"
 
-                // Drogerie & Hygiene
-                fullText.containsAny("hygiene", "cosmetics", "kosmetik", "soap", "seife", "shampoo", "toothpaste", "zahnpasta", "deo") -> "Drogerie & Hygiene"
+                // Drogerie & Hygiene / Kosmetik
+                fullText.containsAny("hygiene", "cosmetics", "kosmetik", "soap", "seife", "shampoo", "toothpaste", "zahnpasta", "deo", "beauty", "skin care", "hair", "creme", "lotion", "shower", "dusch") ->
+                    if (sourceType == OpenFactsSource.BEAUTY.type) OpenFactsSource.BEAUTY.fallbackCategory else "Drogerie & Hygiene"
 
                 // Haushalt
                 fullText.containsAny("household", "haushalt", "cleaning", "reiniger", "detergent", "paper") -> "Haushalt"
 
                 // Haustier
-                fullText.containsAny("pet food", "cat food", "dog food", "tiernahrung", "katzenfutter", "hundefutter", "pets", "pet") -> "Haustier"
+                fullText.containsAny("pet food", "cat food", "dog food", "tiernahrung", "katzenfutter", "hundefutter", "pets", "pet") ->
+                    if (sourceType == OpenFactsSource.PET_FOOD.type) OpenFactsSource.PET_FOOD.fallbackCategory else "Haustier"
 
                 else -> sourceFallback
             }
@@ -215,7 +390,7 @@ class OpenFoodFactsRepository(
             additives = parseAdditives(productData),
             sourceName = productData?.sourceName,
             sourceType = productData?.sourceType,
-            ingredientsText = productData?.ingredientsText
+            ingredientsText = productData?.resolvedIngredientsText()
         )
     }
 

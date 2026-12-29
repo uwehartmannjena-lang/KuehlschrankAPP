@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- FIX: Alle UI-Texte in SettingsScreen.kt vollständig auf stringResource in 9 Sprachen umgestellt. -->
-    <string name="app_name">FoodRadar</string>
+    <string name="app_name">FridgeSave</string>
     <string name="app_subtitle">Monitoraggio Dispensa e Freschezza</string>
     <string name="vorrat">Dispensa</string>
     <string name="einkauf">Spesa</string>
@@ -348,7 +348,7 @@
     <string name="view_nutrition">Valori nutrizionali</string>
 
     <!-- ONBOARDING &amp; TOUR -->
-    <string name="onboarding_title_welcome">Benvenuto in FoodRadar</string>
+    <string name="onboarding_title_welcome">Benvenuto in FridgeSave</string>
     <string name="onboarding_title_scan">Scansione Scontrino &amp; Codice a Barre</string>
     <string name="onboarding_title_offers">Radar Offerte &amp; Lista Preferiti</string>
     <string name="onboarding_btn_skip">Salta</string>
@@ -424,7 +424,7 @@
     <string name="rescue_plan_search_recipe">Cerca Ricetta</string>
     <string name="rescue_plan_add_missing">Acquista Mancanti</string>
     <string name="rescue_plan_desc">Panoramica Piano di Salvataggio</string>
-    <string name="widget_title">FoodRadar – Consumare Oggi</string>
+    <string name="widget_title">FridgeSave – Consumare Oggi</string>
     <string name="widget_empty">Nessuna scorta imminente</string>
     <string name="widget_scan_btn">Scansiona Scontrino</string>
     <string name="widget_desc">Mostra i tuoi articoli urgenti</string>
@@ -481,7 +481,7 @@
     <string name="widget_info_tomorrow">1 giorno rimasto</string>
     <string name="widget_info_days">%1$d giorni rimasti</string>
     <string name="settings_help_title">Aiuto Impostazioni e Panoramica</string>
-    <string name="settings_help_welcome">Benvenuto nelle impostazioni di FoodRadar 🍏</string>
+    <string name="settings_help_welcome">Benvenuto nelle impostazioni di FridgeSave 🍏</string>
     <string name="settings_help_bullet_1">• Design &amp; Display: Personalizza temi di colore, sfondi, stili di carte 3D e anteprima.</string>
     <string name="settings_help_bullet_2">• Dispensa, scadenza &amp; unità: Gestisci la dimensione della famiglia e soglie.</string>
     <string name="settings_help_bullet_3">• Scansione, IA &amp; automazione: Configura scanner di codici a barre, IA offline.</string>
@@ -532,25 +532,25 @@
     <string name="email_guide_tab_forwarding">Inoltro</string>
     <string name="email_guide_gmail_step_1">Attiva la verifica in due passaggi (2FA) nel tuo account Google.</string>
     <string name="email_guide_gmail_step_2">Apri myaccount.google.com/apppasswords nel browser.</string>
-    <string name="email_guide_gmail_step_3">Inserisci «FoodRadar» come nome dell\'app e crea una password per l\'app.</string>
-    <string name="email_guide_gmail_step_4">Incolla il codice di 16 caratteri in FoodRadar come password per app.</string>
+    <string name="email_guide_gmail_step_3">Inserisci «FridgeSave» come nome dell\'app e crea una password per l\'app.</string>
+    <string name="email_guide_gmail_step_4">Incolla il codice di 16 caratteri in FridgeSave come password per app.</string>
     <string name="email_guide_gmail_note">Nota: Il codice viene mostrato una sola volta. Gli spazi vengono rimossi automaticamente. Dopo aver cambiato la password Google, creane una nuova.</string>
     <string name="email_guide_btn_google">Apri pagina Google</string>
     <string name="email_guide_tonline_step_1">Accedi a Telekom E-Mail Center → icona ingranaggio → Mostra tutte le impostazioni.</string>
     <string name="email_guide_tonline_step_2">Apri Password → imposta una «Password per programmi e-mail».</string>
     <string name="email_guide_tonline_step_3">In alternativa nel Telekom Kundencenter: Gestisci profilo → Dati di accesso → Altre password.</string>
-    <string name="email_guide_tonline_step_4">Inserisci questa password in FoodRadar con secureimap.t-online.de (porta 993).</string>
+    <string name="email_guide_tonline_step_4">Inserisci questa password in FridgeSave con secureimap.t-online.de (porta 993).</string>
     <string name="email_guide_tonline_note">Nota: La password per programmi e-mail deve essere diversa dalla normale password di accesso Telekom.</string>
     <string name="email_guide_btn_telekom">Apri guida Telekom</string>
     <string name="email_guide_gmx_step_1">Accedi a GMX o WEB.DE dal browser e apri Impostazioni.</string>
     <string name="email_guide_gmx_step_2">Vai su Ricevi e-mail → POP3/IMAP.</string>
     <string name="email_guide_gmx_step_3">Attiva «Consenti accesso POP3 e IMAP» e salva.</string>
-    <string name="email_guide_gmx_step_4">Inserisci le credenziali in FoodRadar (imap.gmx.net o imap.web.de, porta 993).</string>
+    <string name="email_guide_gmx_step_4">Inserisci le credenziali in FridgeSave (imap.gmx.net o imap.web.de, porta 993).</string>
     <string name="email_guide_gmx_note">Nota: L\'accesso si disattiva automaticamente dopo lunga inattività. Con la 2FA attiva su GMX, crea una password separata in Gestisci account → Accesso e sicurezza → Password per app.</string>
     <string name="email_guide_btn_gmx">Guida GMX</string>
     <string name="email_guide_btn_webde">Guida WEB.DE</string>
     <string name="email_guide_other_icloud_title">iCloud</string>
-    <string name="email_guide_other_icloud_desc">Apri account.apple.com → Accesso e sicurezza → Password specifiche per l\'app e creane una per FoodRadar.</string>
+    <string name="email_guide_other_icloud_desc">Apri account.apple.com → Accesso e sicurezza → Password specifiche per l\'app e creane una per FridgeSave.</string>
     <string name="email_guide_other_yahoo_title">Yahoo</string>
     <string name="email_guide_other_yahoo_desc">Apri Informazioni account → Sicurezza account → Genera e gestisci password per app.</string>
     <string name="email_guide_other_ionos_title">IONOS / 1&amp;1</string>
@@ -558,7 +558,7 @@
     <string name="email_guide_other_outlook_title">Outlook / Hotmail / Live</string>
     <string name="email_guide_other_outlook_desc">Nota: Richiede OAuth2 / Modern Authentication. La password standard non è più supportata per IMAP sugli account personali.</string>
     <string name="email_guide_btn_apple">Apri account Apple</string>
-    <string name="email_guide_forwarding_tip">Consiglio: Se inoltri automaticamente le e-mail da T-Online, GMX, WEB.DE o Outlook a Gmail, inserisci in FoodRadar solo indirizzo Gmail e password per app Google da 16 caratteri.</string>
+    <string name="email_guide_forwarding_tip">Consiglio: Se inoltri automaticamente le e-mail da T-Online, GMX, WEB.DE o Outlook a Gmail, inserisci in FridgeSave solo indirizzo Gmail e password per app Google da 16 caratteri.</string>
     <string name="email_guide_forwarding_pop3_warning">Avviso importante: Secondo Google, il recupero POP3 («Controlla la posta da altri account») su Gmail web terminerà a gennaio 2027 – configura l\'inoltro automatico diretto nella casella di origine.</string>
     <string name="manual_legend_title">Legenda colori:</string>
     <string name="manual_how_it_works">Come funziona:</string>
@@ -571,13 +571,13 @@
     <string name="manual_ch_receipt_scan_step_1">Stendi lo scontrino in piano con luce chiara e uniforme, senza ombre forti.</string>
     <string name="manual_ch_receipt_scan_step_2">Scatta dritto dall\'alto in modo che tutte le righe siano nitide e leggibili.</string>
     <string name="manual_ch_receipt_scan_step_3">Dividi gli scontrini molto lunghi in 2–3 foto sovrapposte.</string>
-    <string name="manual_ch_receipt_scan_step_4">Condividi scontrini digitali (es. REWE, Netto, Lidl Plus) direttamente come PDF in FoodRadar.</string>
+    <string name="manual_ch_receipt_scan_step_4">Condividi scontrini digitali (es. REWE, Netto, Lidl Plus) direttamente come PDF in FridgeSave.</string>
     <string name="manual_ch_receipt_preview_title">Controlla anteprima e apprendimento</string>
     <string name="manual_ch_receipt_preview_summary">Verifica il totale, correggi dai suggerimenti, deseleziona non alimentari/cauzioni e salva le correzioni in automatico.</string>
     <string name="manual_ch_receipt_preview_step_1">Usa il controllo del totale in alto per confrontare i prezzi rilevati con il totale dello scontrino.</string>
     <string name="manual_ch_receipt_preview_step_2">Tocca le voci poco chiare e scegli il nome corretto dalla lista dei suggerimenti.</string>
     <string name="manual_ch_receipt_preview_step_3">Deseleziona articoli non alimentari o cauzioni che non vuoi in dispensa.</string>
-    <string name="manual_ch_receipt_preview_step_4">FoodRadar memorizza automaticamente le modifiche manuali per gli scontrini futuri.</string>
+    <string name="manual_ch_receipt_preview_step_4">FridgeSave memorizza automaticamente le modifiche manuali per gli scontrini futuri.</string>
     <string name="manual_ch_mhd_title">Capire il semaforo scadenze</string>
     <string name="manual_ch_mhd_summary">Vedi a colpo d\'occhio quali alimenti sono freschi, in scadenza o da controllare.</string>
     <string name="manual_ch_mhd_green">Verde: più di 3 giorni di durata</string>
@@ -595,7 +595,7 @@
     <string name="manual_ch_locations_step_1">Frigorifero: ideale per latticini freschi, carne, salumi e verdure delicate.</string>
     <string name="manual_ch_locations_step_2">Congelatore: per surgelati e avanzi, con numero di cassetto.</string>
     <string name="manual_ch_locations_step_3">Dispensa: per alimenti secchi, conserve, bevande e scorte a lunga conservazione.</string>
-    <string name="manual_ch_locations_step_4">Scorta minima: se la quantità scende sotto la soglia, FoodRadar aggiunge l\'articolo alla lista della spesa.</string>
+    <string name="manual_ch_locations_step_4">Scorta minima: se la quantità scende sotto la soglia, FridgeSave aggiunge l\'articolo alla lista della spesa.</string>
     <string name="manual_ch_smart_title">Extra intelligenti</string>
     <string name="manual_ch_smart_summary">Radar offerte, piano pasti (salva-scadenze e ricette), giro spesa per negozio, statistiche e backup.</string>
     <string name="manual_ch_smart_step_1">Radar offerte: confronta i tuoi preferiti con i volantini attuali della tua zona.</string>
@@ -801,7 +801,7 @@
     <string name="help_gestures_and_design_faq_2_answer" formatted="false">Utilizzare i pulsanti più e meno accanto a ciascun cursore.</string>
     <string name="help_pdf_folder_import_title" formatted="false">Condividere PDF e monitorare cartelle</string>
     <string name="help_pdf_folder_import_summary" formatted="false">Importa ricevute digitali esistenti e configura controlli automatici in una cartella consentita.</string>
-    <string name="help_pdf_folder_import_step_1" formatted="false">Apri una ricevuta digitale nel tuo file o nell\'app del rivenditore e scegli Condividi con FoodRadar.</string>
+    <string name="help_pdf_folder_import_step_1" formatted="false">Apri una ricevuta digitale nel tuo file o nell\'app del rivenditore e scegli Condividi con FridgeSave.</string>
     <string name="help_pdf_folder_import_step_2" formatted="false">In alternativa, apri l\'importazione del file dal menu Plus e scegli un PDF o un\'immagine.</string>
     <string name="help_pdf_folder_import_step_3" formatted="false">Per i controlli automatici, scegliere una cartella e un intervallo nelle impostazioni. Conferma l\'accesso ai file Android.</string>
     <string name="help_pdf_folder_import_step_4" formatted="false">Controlla il rivenditore, la data di acquisto, le pagine e i totali nell\'anteprima. Salva solo gli articoli confermati.</string>
@@ -844,7 +844,7 @@
     <string name="help_online_offers" formatted="false">Offre radar e volantini per rivenditori</string>
     <string name="help_local_sync" formatted="false">Compagno Web tramite Wi-Fi e connessioni del dispositivo confermate</string>
     <string name="help_quick_import_tab" formatted="false">PDF ed e-mail</string>
-    <string name="help_quick_pdf_step_1" formatted="false">Apri PDF o l\'immagine della ricevuta nella sua app originale e condividila con FoodRadar.</string>
+    <string name="help_quick_pdf_step_1" formatted="false">Apri PDF o l\'immagine della ricevuta nella sua app originale e condividila con FridgeSave.</string>
     <string name="help_quick_pdf_step_2" formatted="false">In alternativa, scegli un file nel menu più. Controlla le pagine, la data e i totali prima di salvare.</string>
     <string name="help_quick_email_hint" formatted="false">Per il recupero automatico, configurare una casella di posta supportata. Il recupero della posta elettronica richiede l\'accesso a Internet.</string>
     <string name="help_quick_email_button" formatted="false">Aprire la configurazione dell\'e-mail</string>
@@ -903,12 +903,12 @@
     <string name="fr_left">Disponibile per la spesa: %1$.2f €</string>
     <string name="fr_over">Budget superato di %1$.2f €</string>
     <string name="fr_approx">circa %1$.2f €</string>
-    <!-- // FIX: it · FoodRadar 6cdb32b -->
+    <!-- // FIX: it · FridgeSave 6cdb32b -->
     <string name="widget_use_today">Da consumare oggi</string>
     <string name="rescue_contrast">Contrasto elevato</string>
     <string name="rescue_contrast_detail">Colori più intensi per le scadenze, contorni netti e schede opache</string>
     <string name="rescue_privacy">Privacy in breve</string>
-    <string name="rescue_privacy_body">FoodRadar salva le credenziali IMAP sul dispositivo e le usa per accedere al servizio di posta. Scontrini, scorte e termini appresi vengono elaborati e salvati sul dispositivo. Sincronizzazione, condivisione e backup possono creare copie fuori dall’app. Il file JSON include, tra gli altri dati, scorte e termini appresi, ma non le password IMAP né le immagini degli scontrini. Proteggi il file nella cartella Download.</string>
+    <string name="rescue_privacy_body">FridgeSave salva le credenziali IMAP sul dispositivo e le usa per accedere al servizio di posta. Scontrini, scorte e termini appresi vengono elaborati e salvati sul dispositivo. Sincronizzazione, condivisione e backup possono creare copie fuori dall’app. Il file JSON include, tra gli altri dati, scorte e termini appresi, ma non le password IMAP né le immagini degli scontrini. Proteggi il file nella cartella Download.</string>
     <string name="rescue_export">Esporta dati in JSON</string>
     <string name="rescue_delete_terms">Elimina termini appresi e correzioni locali</string>
     <string name="rescue_delete_logs">Cancella il registro locale dell’app</string>
@@ -932,4 +932,7 @@
     <string name="rescue_share">Condividi il risparmio settimanale come immagine</string>
     <string name="rescue_euros">Circa %1$.2f € risparmiati</string>
     <string name="rescue_co2">Circa %1$.2f kg di CO₂e evitati</string>
+    <string name="product_source_label">Fonte: %1$s</string>
+    <string name="product_ingredients_label">Ingredienti (INCI)</string>
+    <string name="product_ingredients_empty">Nessun ingrediente elencato</string>
 </resources>

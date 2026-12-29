@@ -289,8 +289,9 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
+            // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt.
             TopAppBar(
-                title = { Text("FoodRadar") },
+                title = { Text(stringResource(R.string.app_name)) },
                 actions = {
                     if (viewModel.isSyncing.value || viewModel.isFetchingImages.value) {
                         CircularProgressIndicator(
@@ -332,13 +333,13 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                         else -> "Guten Abend!"
                     }
                     Text(
-                        text = "$greeting Willkommen bei FoodRadar",
+                        text = "$greeting Willkommen bei FridgeSave",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Du hast ${displayedItems.size} Artikel im FoodRadar Vorrat.",
+                        text = "Du hast ${displayedItems.size} Artikel im FridgeSave Vorrat.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                     )

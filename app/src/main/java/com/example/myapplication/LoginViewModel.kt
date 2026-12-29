@@ -112,7 +112,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
         private fun buildCreateRestoreJson(userId: String, email: String): String = """
         {
           "rp": {
-            "name": "FoodRadar",
+            "name": "FridgeSave",
             "id": "$RP_ID"
           },
           "user": {
@@ -407,7 +407,7 @@ fun ManualLoginFormView(
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = "FoodRadar",
+            text = "FridgeSave",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary

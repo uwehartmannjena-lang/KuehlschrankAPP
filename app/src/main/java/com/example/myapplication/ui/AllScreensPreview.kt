@@ -30,7 +30,7 @@ fun AllScreensPreview() {
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = "FoodRadar 🍏 - UI Vorschau",
+                    text = "FridgeSave 🍏 - UI Vorschau",
                     style = MaterialTheme.typography.titleLarge
                 )
 

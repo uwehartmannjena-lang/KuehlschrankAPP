@@ -399,10 +399,12 @@ object MarketDictionaryHelper {
             val result = repository.fetchScannedProduct(cleanBarcode)
             val productDetails = result.getOrNull()
             if (productDetails != null) {
-                return@withContext mapOffCategories(productDetails.rawCategories, productDetails.categoriesTags)
+                return@withContext productDetails.category?.takeIf { it.isNotBlank() && it != "Sonstiges" }
+                    ?: mapOffCategories(productDetails.rawCategories, productDetails.categoriesTags)
             }
             "Sonstiges"
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.IMPORT, "resolveCategoryFromBarcode Fehler: ${e.javaClass.simpleName}")
             "Sonstiges"
         }
     }

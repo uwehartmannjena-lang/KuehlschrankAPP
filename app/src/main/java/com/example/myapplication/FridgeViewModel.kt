@@ -156,11 +156,51 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     val STORAGE_LOCATIONS = FridgeViewModel.STORAGE_LOCATIONS
 
     private val productRepository by lazy {
-        ProductRepository(dao, OpenFoodFactsApi.create())
+        val marketDb = com.example.myapplication.data.MarketProductDatabase.getInstance(applicationContext)
+        ProductRepository(
+            dao = dao,
+            openFoodFactsApi = api,
+            marketProductDao = marketDb.marketProductDao(),
+            productDao = marketDb.productDao(),
+            openFoodFactsRepository = offRepository
+        )
     }
 
     suspend fun fetchProductImage(ocrText: String): String {
         return productRepository.fetchProductImage(ocrText)
+    }
+
+    suspend fun searchOnlineProductSuggestions(query: String): List<com.example.myapplication.data.ProductData> {
+        return productRepository.searchFoodsWithUsdaFallback(query, skipLocal = true)
+    }
+
+    /**
+     * Ermittelt Quellenangabe & INCI-Inhaltsstoffe für ProductDetailScreen (aus Notes oder per Online-Nachladung).
+     */
+    suspend fun resolveProductMetadataForDetail(item: FridgeItem): Triple<String?, String?, String?> = withContext(Dispatchers.IO) {
+        val existingSource = com.example.myapplication.data.ProductSourceMetadata.extractSourceName(item.notes)
+        val existingType = com.example.myapplication.data.ProductSourceMetadata.extractSourceType(item.notes)
+        val existingInci = com.example.myapplication.data.ProductSourceMetadata.extractIngredientsText(item.notes)
+        if (!existingSource.isNullOrBlank()) {
+            return@withContext Triple(existingSource, existingType, existingInci)
+        }
+        val bcode = item.barcode?.trim()
+        if (!bcode.isNullOrBlank()) {
+            val online = offRepository.getProductByBarcode(bcode).getOrNull()
+            if (online != null) {
+                val updatedNotes = com.example.myapplication.data.ProductSourceMetadata.appendToNotes(
+                    existingNotes = item.notes,
+                    sourceName = online.sourceName,
+                    sourceType = online.sourceType,
+                    ingredientsText = online.resolvedIngredientsText()
+                )
+                if (updatedNotes != item.notes) {
+                    dao.updateItem(item.copy(notes = updatedNotes))
+                }
+                return@withContext Triple(online.sourceName, online.sourceType, online.resolvedIngredientsText())
+            }
+        }
+        Triple(existingSource, existingType, existingInci)
     }
 
     fun saveUserCorrection(ocrText: String, correctProductId: String) {
@@ -421,8 +461,26 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     val isPurchaseDateDetected = mutableStateOf(false)
     val removedOverlapCount = mutableIntStateOf(0)
     val stitchedReceiptText = mutableStateOf("")
+    val uncertainPageTransitions = mutableStateOf<List<KassenzettelParser.UncertainPageTransition>>(emptyList())
+    val isRetakingPage = mutableStateOf(false)
     val isAiReanalyzing = mutableStateOf(false)
     val aiReanalysisNotice = mutableStateOf<String?>(null)
+
+    private val cachedImportPageLines = mutableListOf<List<String>>()
+    private val cachedImportPagePositions = mutableListOf<List<KassenzettelParser.OcrLinePosition>>()
+    private var lastImportConfirmedOverlaps: List<KassenzettelParser.PageOverlap> = emptyList()
+
+    fun setScannedPageCache(
+        pageLines: List<List<String>>,
+        uncertainTransitions: List<KassenzettelParser.UncertainPageTransition>,
+        confirmedOverlaps: List<KassenzettelParser.PageOverlap> = emptyList()
+    ) {
+        cachedImportPageLines.clear()
+        cachedImportPageLines.addAll(pageLines)
+        cachedImportPagePositions.clear()
+        uncertainPageTransitions.value = uncertainTransitions
+        lastImportConfirmedOverlaps = confirmedOverlaps
+    }
 
     fun dismissAiReanalysisNotice() {
         aiReanalysisNotice.value = null
@@ -508,7 +566,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                     val targetDate = if (dateFound) extractedDate else detectedPurchaseDate.value
                     val dedupedAi = KassenzettelParser.reconcileDuplicatesAgainstTotal(
                         products = KassenzettelParser.deduplicateCrossPageProducts(
-                            filtered.map { it.copy(purchaseDate = targetDate) }
+                            filtered.map { it.copy(purchaseDate = targetDate) },
+                            confirmedOverlaps = lastImportConfirmedOverlaps
                         ),
                         extractedReceiptTotal = detectedReceiptTotal.value,
                         depositSum = detectedDepositSum.value,
@@ -545,6 +604,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         context = applicationContext,
                         rawText = textToAnalyze,
                         existingProducts = existingAsProducts,
+                        pageLines = cachedImportPageLines.toList(),
                         learnedCorrections = learnedMap,
                         existingReceiptTotal = detectedReceiptTotal.value,
                         existingDepositSum = detectedDepositSum.value,
@@ -1695,7 +1755,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT, json)
                 val date = SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(Date())
-                putExtra(Intent.EXTRA_SUBJECT, "FoodRadar Backup $date")
+                // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt.
+                putExtra(Intent.EXTRA_SUBJECT, "FridgeSave Backup $date")
             }
             context.startActivity(Intent.createChooser(intent, "Backup speichern"))
             com.example.myapplication.data.BackgroundTaskMonitor.finishTask("Datensicherung erfolgreich erstellt")
@@ -1806,13 +1867,14 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         val rawTrimmed = if (item.name.isBlank()) "Unbekannter Artikel" else item.name.trim()
         val validName = InventoryCleanupHelper.normalizeInventoryName(rawTrimmed, learnedCorrections.toMap())
 
-        val persisted = dao.insertItemAndReport(item.copy(
+        val persistedItem = item.copy(
             name = validName,
             expiryDate = item.expiryDate ?: (System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000),
             householdId = currentHouseholdId.value,
             lastRecallStatus = recallStatus,
             lastPrice = item.lastPrice
-        ))
+        )
+        val persisted = dao.insertItemAndReport(persistedItem)
 
         if (persisted) {
             val shoppingList = allShoppingItems.first()
@@ -1820,6 +1882,20 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 removeFromShoppingList(it)
             }
             logAction("Hinzugefügt", item.name)
+
+            // Unverpackte/manuell erfasste Grundlebensmittel ohne Barcode automatisch über Open Food Facts -> USDA anreichern
+            if (persistedItem.barcode.isNullOrBlank() && persistedItem.kcal == 0 && persistedItem.importHash == null) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    try {
+                        val enriched = enrichProductDetails(persistedItem)
+                        if (enriched != persistedItem) {
+                            dao.updateItem(enriched)
+                        }
+                    } catch (e: Exception) {
+                        AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.IMPORT, "Auto-Enrich Fehler: ${e.javaClass.simpleName}")
+                    }
+                }
+            }
         }
         return persisted
     }
@@ -2092,7 +2168,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         val shareText = generateShoppingListShareText(shoppingItems)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Einkaufsliste - FoodRadar")
+            putExtra(Intent.EXTRA_SUBJECT, "Einkaufsliste - FridgeSave")
             putExtra(Intent.EXTRA_TEXT, shareText)
         }
         context.startActivity(Intent.createChooser(intent, "Einkaufsliste teilen via..."))
@@ -2102,7 +2178,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         if (items.isEmpty()) return "Meine Einkaufsliste ist leer."
 
         val sb = StringBuilder()
-        sb.append("🛒 *Einkaufsliste - FoodRadar*\n\n")
+        sb.append("🛒 *Einkaufsliste - FridgeSave*\n\n")
 
         val unchecked = items.filter { !it.isChecked }
         val checked = items.filter { it.isChecked }
@@ -2391,6 +2467,11 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 // FIX: Alle Scan-Zwischenstände zu Beginn jedes Einzelbild-Scans sauber zurücksetzen.
                 removedOverlapCount.intValue = 0
                 stitchedReceiptText.value = ""
+                uncertainPageTransitions.value = emptyList()
+                isRetakingPage.value = false
+                cachedImportPageLines.clear()
+                cachedImportPagePositions.clear()
+                lastImportConfirmedOverlaps = emptyList()
                 aiReanalysisNotice.value = null
                 isPurchaseDateDetected.value = false
                 detectedPurchaseDate.value = System.currentTimeMillis()
@@ -2480,6 +2561,16 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         if (preOcrBitmap !== bitmap && !preOcrBitmap.isRecycled) {
                             try { preOcrBitmap.recycle() } catch (_: Throwable) {}
                         }
+                        val (singleLines, singlePositions) = KassenzettelParser.extractOrderedVisionLinesWithPositions(
+                            visionText = visionText,
+                            pageIndex = 0,
+                            imageWidth = bitmap.width,
+                            imageHeight = bitmap.height
+                        )
+                        cachedImportPageLines.clear()
+                        cachedImportPageLines.add(singleLines)
+                        cachedImportPagePositions.clear()
+                        cachedImportPagePositions.add(singlePositions)
                         importProgress.value = 0.75f
                         importStatusText.value = context.getString(R.string.import_progress_mapping)
                         products = try {
@@ -2567,6 +2658,11 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 // FIX: Alle Scan-Zwischenstände zu Beginn jedes PDF-Imports sauber zurücksetzen.
                 removedOverlapCount.intValue = 0
                 stitchedReceiptText.value = ""
+                uncertainPageTransitions.value = emptyList()
+                isRetakingPage.value = false
+                cachedImportPageLines.clear()
+                cachedImportPagePositions.clear()
+                lastImportConfirmedOverlaps = emptyList()
                 aiReanalysisNotice.value = null
                 isPurchaseDateDetected.value = false
                 detectedPurchaseDate.value = System.currentTimeMillis()
@@ -2673,6 +2769,11 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 // FIX: Alle Scan-Zwischenstände zu Beginn jedes Mehrfach-Uploads sauber zurücksetzen.
                 removedOverlapCount.intValue = 0
                 stitchedReceiptText.value = ""
+                uncertainPageTransitions.value = emptyList()
+                isRetakingPage.value = false
+                cachedImportPageLines.clear()
+                cachedImportPagePositions.clear()
+                lastImportConfirmedOverlaps = emptyList()
                 aiReanalysisNotice.value = null
                 isPurchaseDateDetected.value = false
                 detectedPurchaseDate.value = System.currentTimeMillis()
@@ -2681,6 +2782,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             val allProducts = mutableListOf<Product>()
             val allPageBitmaps = mutableListOf<Bitmap>()
             val pageLinesList = mutableListOf<List<String>>()
+            val perPagePositions = mutableListOf<List<KassenzettelParser.OcrLinePosition>>()
+            val allLinePositions = mutableListOf<KassenzettelParser.OcrLinePosition>()
             var multiDetectedTotal = 0.0
             var multiDepositSum = 0.0
             var multiDiscountSum = 0.0
@@ -2703,14 +2806,25 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                             }
                         }
                         if (tempFile.exists() && tempFile.length() > 0) {
-                            allPageBitmaps.addAll(PdfReceiptHelper.renderAllPageBitmaps(tempFile))
+                            val pdfBitmaps = PdfReceiptHelper.renderAllPageBitmaps(tempFile)
+                            allPageBitmaps.addAll(pdfBitmaps)
                             val embedded = PdfReceiptHelper.extractEmbeddedText(tempFile)
                             if (embedded.isNotBlank()) {
                                 pageLinesList.add(embedded.lines().map { it.trim() }.filter { it.isNotBlank() })
+                                perPagePositions.add(emptyList())
+                                for (extra in 1 until pdfBitmaps.size) {
+                                    pageLinesList.add(emptyList())
+                                    perPagePositions.add(emptyList())
+                                }
                                 val det = KassenzettelParser.parseReceiptDetailed(embedded, corrections, fileName)
                                 if (det.extractedReceiptTotal > 0.0) multiDetectedTotal = det.extractedReceiptTotal
                                 multiDepositSum += det.sumDeposit
                                 multiDiscountSum += det.sumDiscounts
+                            } else {
+                                repeat(pdfBitmaps.size) {
+                                    pageLinesList.add(emptyList())
+                                    perPagePositions.add(emptyList())
+                                }
                             }
                             val (pdfProducts, previewBmp) = KassenzettelParser.processPdf(
                                 context, tempFile, recognizer, corrections, originalFileName = fileName
@@ -2740,47 +2854,35 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                             if (previewBitmap == null) {
                                 previewBitmap = bitmap
                             }
-                            val corrections = dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
-                            var products: List<Product> = emptyList()
-
-                            if (useGeminiNano.value && isGeminiNanoSupported.value) {
-                                try {
-                                    products = geminiRepository.analyzeReceipt(bitmap)
-                                } catch (e: Exception) {
-                                    Log.e("FridgeViewModel", "Gemini Nano Analyse fehlgeschlagen, Fallback auf Offline-Parser", e)
-                                }
+                            val preOcrBitmap = com.example.myapplication.data.ReceiptScannerService.preprocessBitmapForOcr(bitmap)
+                            val image = InputImage.fromBitmap(preOcrBitmap, 0)
+                            val visionText = Tasks.await(recognizer.process(image))
+                            if (preOcrBitmap !== bitmap && !preOcrBitmap.isRecycled) {
+                                try { preOcrBitmap.recycle() } catch (_: Throwable) {}
                             }
-
-                            if (products.isEmpty() || products.sumOf { it.price } <= 0.0) {
-                                val preOcrBitmap = com.example.myapplication.data.ReceiptScannerService.preprocessBitmapForOcr(bitmap)
-                                val image = InputImage.fromBitmap(preOcrBitmap, 0)
-                                val visionText = Tasks.await(recognizer.process(image))
-                                if (preOcrBitmap !== bitmap && !preOcrBitmap.isRecycled) {
-                                    try { preOcrBitmap.recycle() } catch (_: Throwable) {}
-                                }
-                                val pageIdx = allPageBitmaps.lastIndex.coerceAtLeast(0)
-                                val (orderedLines, linePositions) = KassenzettelParser.extractOrderedVisionLinesWithPositions(
-                                    visionText = visionText,
-                                    pageIndex = pageIdx,
-                                    imageWidth = bitmap.width,
-                                    imageHeight = bitmap.height
-                                )
-                                if (orderedLines.isNotEmpty()) {
-                                    pageLinesList.add(orderedLines)
-                                    val detailed = KassenzettelParser.parseReceiptDetailed(orderedLines.joinToString("\n"), corrections, fileName)
-                                    if (detailed.extractedReceiptTotal > 0.0) multiDetectedTotal = detailed.extractedReceiptTotal
-                                    multiDepositSum += detailed.sumDeposit
-                                    multiDiscountSum += detailed.sumDiscounts
-                                    products = KassenzettelParser.attachCoordinatesToProducts(
+                            val pageIdx = allPageBitmaps.lastIndex.coerceAtLeast(0)
+                            val (orderedLines, linePositions) = KassenzettelParser.extractOrderedVisionLinesWithPositions(
+                                visionText = visionText,
+                                pageIndex = pageIdx,
+                                imageWidth = bitmap.width,
+                                imageHeight = bitmap.height
+                            )
+                            pageLinesList.add(orderedLines)
+                            perPagePositions.add(linePositions)
+                            allLinePositions.addAll(linePositions)
+                            if (orderedLines.isNotEmpty()) {
+                                val detailed = KassenzettelParser.parseReceiptDetailed(orderedLines.joinToString("\n"), corrections, fileName)
+                                if (detailed.extractedReceiptTotal > 0.0) multiDetectedTotal = detailed.extractedReceiptTotal
+                                allProducts.addAll(
+                                    KassenzettelParser.attachCoordinatesToProducts(
                                         products = detailed.products,
                                         linePositions = linePositions,
                                         imageWidth = bitmap.width,
                                         imageHeight = bitmap.height,
                                         pageIndex = pageIdx
                                     )
-                                }
+                                )
                             }
-                            allProducts.addAll(products)
                             tempFile.delete()
                         }
                     }
@@ -2789,26 +2891,65 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 }
             }
 
-            // FIX: Im 2-/Mehrseiten-Scan Kaufdatum über ALLE Rohtext-Seiten (insb. Seite 2 / Zahlungsbeleg) suchen und auf alle Artikel anwenden.
+            cachedImportPageLines.clear()
+            cachedImportPageLines.addAll(pageLinesList)
+            cachedImportPagePositions.clear()
+            cachedImportPagePositions.addAll(perPagePositions)
+
+            // FIX: Im 2-/Mehrseiten-Scan Stitch-First mit StitchResult (confirmedOverlaps & uncertainTransitions) ausführen.
             val (crossPageDate, crossPageDateDetected) = if (pageLinesList.isNotEmpty()) {
                 KassenzettelParser.extractDateAcrossPages(pageLinesList)
             } else {
                 Pair(System.currentTimeMillis(), false)
             }
-            val stitchedText = if (pageLinesList.size > 1) {
-                KassenzettelParser.stitchOcrPages(pageLinesList).joinToString("\n")
+            val nonEmptyPagesCount = pageLinesList.count { it.isNotEmpty() }
+            val stitchResult = if (nonEmptyPagesCount > 1) {
+                KassenzettelParser.stitchOcrPagesDetailed(pageLinesList)
             } else {
-                pageLinesList.firstOrNull().orEmpty().joinToString("\n")
+                KassenzettelParser.StitchResult(lines = pageLinesList.firstOrNull { it.isNotEmpty() }.orEmpty())
+            }
+            lastImportConfirmedOverlaps = stitchResult.overlaps
+            val stitchedText = stitchResult.lines.joinToString("\n")
+            val stitchedParsed = if (stitchedText.isNotBlank()) {
+                KassenzettelParser.parseReceiptDetailed(stitchedText, corrections)
+            } else null
+
+            if (stitchedParsed != null) {
+                if (stitchedParsed.extractedReceiptTotal > 0.0) multiDetectedTotal = stitchedParsed.extractedReceiptTotal
+                multiDepositSum = stitchedParsed.sumDeposit
+                multiDiscountSum = stitchedParsed.sumDiscounts
             }
 
-            // FIX: Bei 1-Seiten-Upload (<= 1 Seite) keine Mehrseiten-Überlappung zählen und removedOverlapCount strikt auf 0 halten.
-            val dedupedBase = if (allPageBitmaps.size > 1) {
-                KassenzettelParser.deduplicateCrossPageProducts(allProducts)
+            val firstBmp = allPageBitmaps.firstOrNull()
+            val stitchedSourceProducts = if (stitchedParsed != null && stitchedParsed.products.isNotEmpty()) {
+                KassenzettelParser.attachCoordinatesToProducts(
+                    products = stitchedParsed.products,
+                    linePositions = allLinePositions,
+                    imageWidth = firstBmp?.width ?: 1000,
+                    imageHeight = firstBmp?.height ?: 2000,
+                    pageIndex = 0
+                )
             } else {
                 allProducts
             }
-            val dedupedWithDate = if (crossPageDateDetected) {
-                dedupedBase.map { it.copy(purchaseDate = crossPageDate) }
+
+            // FIX: Seitenübergreifende Duplikate nur bei bestätigter Seitenüberlappung entfernen (echte Doppelkäufe erhalten).
+            val dedupedBase = if (allPageBitmaps.size > 1) {
+                KassenzettelParser.deduplicateCrossPageProducts(
+                    products = stitchedSourceProducts,
+                    confirmedOverlaps = stitchResult.overlaps
+                )
+            } else {
+                stitchedSourceProducts
+            }
+            val effectiveDate = when {
+                crossPageDateDetected -> crossPageDate
+                stitchedParsed?.dateDetected == true -> stitchedParsed.purchaseDate
+                else -> System.currentTimeMillis()
+            }
+            val effectiveDateDetected = crossPageDateDetected || (stitchedParsed?.dateDetected == true)
+            val dedupedWithDate = if (effectiveDateDetected) {
+                dedupedBase.map { it.copy(purchaseDate = effectiveDate) }
             } else {
                 dedupedBase
             }
@@ -2818,7 +2959,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 depositSum = multiDepositSum,
                 discountSum = multiDiscountSum
             )
-            val overlapRemoved = if (allPageBitmaps.size > 1) (allProducts.size - dedupedMultiProducts.size).coerceAtLeast(0) else 0
+            val overlapRemoved = if (nonEmptyPagesCount > 1) stitchResult.removedLineCount else 0
 
             withContext(Dispatchers.Main) {
                 previewBitmap?.let { receiptBitmap.value = it }
@@ -2829,8 +2970,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 detectedDepositSum.value = multiDepositSum
                 detectedDiscountSum.value = multiDiscountSum
                 stitchedReceiptText.value = stitchedText
-                if (crossPageDateDetected) {
-                    detectedPurchaseDate.value = crossPageDate
+                uncertainPageTransitions.value = stitchResult.uncertainTransitions
+                if (effectiveDateDetected) {
+                    detectedPurchaseDate.value = effectiveDate
                     isPurchaseDateDetected.value = true
                 }
                 removedOverlapCount.intValue = overlapRemoved
@@ -2840,6 +2982,146 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 } else {
                     Toast.makeText(applicationContext, "Keine Artikel in den ausgewählten Belegen erkannt.", Toast.LENGTH_SHORT).show()
                     showImportPreview.value = false
+                }
+            }
+        }
+    }
+
+    // FIX: Einzelne unscharfe Bonseite an pageIndex im ImportPreviewDialog neu aufnehmen (OCR nur für pageIndex, Rest aus Cache).
+    fun replaceImportPageFromUri(context: Context, pageIndex: Int, newPageUri: Uri) {
+        val currentPages = receiptPageBitmaps.value
+        if (pageIndex !in currentPages.indices || isRetakingPage.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            withContext(Dispatchers.Main) {
+                isRetakingPage.value = true
+                aiReanalysisNotice.value = null
+            }
+            try {
+                val prepped = ReceiptImagePreprocessor.prepareBitmapFromUri(context, newPageUri)
+                val newBitmap = prepped?.first ?: CameraHelper.downscaleBitmap(newPageUri, context, 2200)
+                if (prepped != null && prepped.second !== prepped.first && !prepped.second.isRecycled) {
+                    try { prepped.second.recycle() } catch (_: Throwable) {}
+                }
+                if (newBitmap == null) return@launch
+
+                val updatedPages = receiptPageBitmaps.value.toMutableList()
+                if (pageIndex !in updatedPages.indices) return@launch
+                updatedPages[pageIndex] = newBitmap
+
+                while (cachedImportPageLines.size < updatedPages.size) cachedImportPageLines.add(emptyList())
+                while (cachedImportPagePositions.size < updatedPages.size) cachedImportPagePositions.add(emptyList())
+
+                // Nur noch nicht gecachte Nachbarseiten einmalig initialisieren (bereits gecachte Seiten werden NICHT neu gescannt)
+                for (idx in updatedPages.indices) {
+                    if (idx != pageIndex && cachedImportPageLines[idx].isEmpty()) {
+                        val bmp = updatedPages[idx]
+                        val preOcr = com.example.myapplication.data.ReceiptScannerService.preprocessBitmapForOcr(bmp)
+                        val vision = Tasks.await(recognizer.process(InputImage.fromBitmap(preOcr, 0)))
+                        if (preOcr !== bmp && !preOcr.isRecycled) {
+                            try { preOcr.recycle() } catch (_: Throwable) {}
+                        }
+                        val (lines, positions) = KassenzettelParser.extractOrderedVisionLinesWithPositions(
+                            visionText = vision,
+                            pageIndex = idx,
+                            imageWidth = bmp.width,
+                            imageHeight = bmp.height
+                        )
+                        cachedImportPageLines[idx] = lines
+                        cachedImportPagePositions[idx] = positions
+                    }
+                }
+
+                // OCR ausschließlich für die ersetzte Seite pageIndex neu ausführen
+                val preOcrTarget = com.example.myapplication.data.ReceiptScannerService.preprocessBitmapForOcr(newBitmap)
+                val targetVision = Tasks.await(recognizer.process(InputImage.fromBitmap(preOcrTarget, 0)))
+                if (preOcrTarget !== newBitmap && !preOcrTarget.isRecycled) {
+                    try { preOcrTarget.recycle() } catch (_: Throwable) {}
+                }
+                val (newLines, newPositions) = KassenzettelParser.extractOrderedVisionLinesWithPositions(
+                    visionText = targetVision,
+                    pageIndex = pageIndex,
+                    imageWidth = newBitmap.width,
+                    imageHeight = newBitmap.height
+                )
+                cachedImportPageLines[pageIndex] = newLines
+                cachedImportPagePositions[pageIndex] = newPositions
+
+                val corrections = try {
+                    dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
+                } catch (_: Exception) {
+                    emptyMap()
+                }
+                val pageLinesSnapshot = cachedImportPageLines.toList()
+                val allPositions = cachedImportPagePositions.flatten()
+                val nonEmptyPagesCount = pageLinesSnapshot.count { it.isNotEmpty() }
+                val stitchResult = if (nonEmptyPagesCount > 1) {
+                    KassenzettelParser.stitchOcrPagesDetailed(pageLinesSnapshot)
+                } else {
+                    KassenzettelParser.StitchResult(lines = pageLinesSnapshot.firstOrNull { it.isNotEmpty() }.orEmpty())
+                }
+                lastImportConfirmedOverlaps = stitchResult.overlaps
+                val stitchedText = stitchResult.lines.joinToString("\n")
+                val (crossPageDate, crossPageDateDetected) = KassenzettelParser.extractDateAcrossPages(pageLinesSnapshot)
+                val detailed = if (stitchedText.isNotBlank()) {
+                    KassenzettelParser.parseReceiptDetailed(stitchedText, corrections)
+                } else null
+
+                val effectiveDate = when {
+                    crossPageDateDetected -> crossPageDate
+                    detailed?.dateDetected == true -> detailed.purchaseDate
+                    else -> detectedPurchaseDate.value
+                }
+                val effectiveDateDetected = crossPageDateDetected || (detailed?.dateDetected == true) || isPurchaseDateDetected.value
+
+                val firstBmp = updatedPages.firstOrNull()
+                val updatedProducts = if (detailed != null && detailed.products.isNotEmpty()) {
+                    val withCoords = KassenzettelParser.attachCoordinatesToProducts(
+                        products = detailed.products.map { it.copy(purchaseDate = effectiveDate) },
+                        linePositions = allPositions,
+                        imageWidth = firstBmp?.width ?: 1000,
+                        imageHeight = firstBmp?.height ?: 2000,
+                        pageIndex = 0
+                    )
+                    val dedupedBase = if (updatedPages.size > 1) {
+                        KassenzettelParser.deduplicateCrossPageProducts(withCoords, stitchResult.overlaps)
+                    } else {
+                        withCoords
+                    }
+                    val totalForReconcile = detailed.extractedReceiptTotal.takeIf { it > 0.0 } ?: detectedReceiptTotal.value
+                    KassenzettelParser.reconcileDuplicatesAgainstTotal(
+                        products = dedupedBase,
+                        extractedReceiptTotal = totalForReconcile,
+                        depositSum = detailed.sumDeposit,
+                        discountSum = detailed.sumDiscounts
+                    )
+                } else emptyList()
+
+                withContext(Dispatchers.Main) {
+                    receiptPageBitmaps.value = updatedPages.toList()
+                    if (pageIndex == 0) receiptBitmap.value = newBitmap
+                    stitchedReceiptText.value = stitchedText
+                    uncertainPageTransitions.value = stitchResult.uncertainTransitions
+                    removedOverlapCount.intValue = if (nonEmptyPagesCount > 1) stitchResult.removedLineCount else 0
+                    if (detailed != null) {
+                        if (detailed.extractedReceiptTotal > 0.0) detectedReceiptTotal.value = detailed.extractedReceiptTotal
+                        detectedDepositSum.value = detailed.sumDeposit
+                        detectedDiscountSum.value = detailed.sumDiscounts
+                    }
+                    detectedPurchaseDate.value = effectiveDate
+                    isPurchaseDateDetected.value = effectiveDateDetected
+                    if (updatedProducts.isNotEmpty()) {
+                        handleScannedProducts(updatedProducts, "SCAN_RETAKE_${System.currentTimeMillis()}")
+                    }
+                }
+            } catch (e: Exception) {
+                AppLogger.log(
+                    AppLogger.Level.WARN,
+                    AppLogger.Category.IMPORT,
+                    "Seiten-Neuaufnahme im Import-Dialog für Seite ${pageIndex + 1} fehlgeschlagen: ${e.javaClass.simpleName}"
+                )
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isRetakingPage.value = false
                 }
             }
         }
@@ -2908,30 +3190,46 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Lade Produktdaten & Nährwerte...", "", null)
             val query = customQuery?.ifBlank { null } ?: cleanSearchTerm(item.name)
             try {
-                // 1. Suche per Barcode (falls vorhanden), sonst per bereinigtem Namen
-                val barcodeValue = item.barcode
-                val productData = if (!barcodeValue.isNullOrBlank()) {
-                    val res = api.getProduktByBarcode(barcodeValue)
-                    if (res.status == 1) res.product else null
+                // FIX: Gemeinsame Open-Facts-Fallback-Kette (FOOD -> NON_FOOD -> BEAUTY -> PET_FOOD) + USDA-Fallback statt direktem OpenFoodFactsApi-Aufruf nutzen.
+                val barcodeValue = item.barcode?.trim()
+                val byBarcode = if (!barcodeValue.isNullOrBlank()) {
+                    offRepository.getProductByBarcode(barcodeValue).getOrNull()
                 } else {
-                    val searchRes = api.searchProduktByName(query)
-                    searchRes.products?.firstOrNull { !it.imageUrl.isNullOrBlank() }
-                        ?: searchRes.products?.firstOrNull()
+                    null
+                }
+                val productData = byBarcode ?: run {
+                    val searchMatches = productRepository.searchFoodsWithUsdaFallback(query)
+                    searchMatches.firstOrNull { !it.imageFrontUrl.isNullOrBlank() || !it.imageUrl.isNullOrBlank() }
+                        ?: searchMatches.firstOrNull()
                 }
 
                 if (productData != null) {
+                    val bestImg = productData.imageFrontUrl?.takeIf { it.isNotBlank() }
+                        ?: productData.imageUrl?.takeIf { it.isNotBlank() }
+                        ?: productData.imageSmallUrl?.takeIf { it.isNotBlank() }
+                    val updatedNotes = com.example.myapplication.data.ProductSourceMetadata.appendToNotes(
+                        existingNotes = item.notes,
+                        sourceName = productData.sourceName,
+                        sourceType = productData.sourceType,
+                        ingredientsText = productData.resolvedIngredientsText()
+                    )
                     val updatedItem = item.copy(
-                        imageUrl = productData.imageUrl ?: item.imageUrl,
+                        imageUrl = bestImg ?: item.imageUrl,
                         brand = productData.marke ?: item.brand,
-                        nutriScore = productData.nutriScore?.uppercase() ?: item.nutriScore,
-                        ecoScore = productData.ecoScore?.uppercase() ?: item.ecoScore,
+                        nutriScore = productData.nutriScore?.uppercase(Locale.ROOT) ?: item.nutriScore,
+                        ecoScore = productData.ecoScore?.uppercase(Locale.ROOT) ?: item.ecoScore,
                         allergens = productData.allergens ?: item.allergens,
                         kcal = productData.nutriments?.kcal100g?.toInt() ?: item.kcal,
                         sugar = productData.nutriments?.sugars100g ?: item.sugar,
                         salt = productData.nutriments?.salt100g ?: item.salt,
                         protein = productData.nutriments?.proteins100g ?: item.protein,
                         fat = productData.nutriments?.fat100g ?: item.fat,
-                        barcode = if (item.barcode.isNullOrBlank()) productData.code ?: item.barcode else item.barcode
+                        notes = updatedNotes,
+                        barcode = if (item.barcode.isNullOrBlank()) {
+                            productData.code?.takeUnless { it.startsWith("usda:") } ?: item.barcode
+                        } else {
+                            item.barcode
+                        }
                     )
                     dao.updateItem(updatedItem)
 
@@ -3457,93 +3755,207 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     fun fetchProductDetails(barcode: String, nameQuery: String? = null, onResult: (FridgeItem?) -> Unit) {
         viewModelScope.launch {
             try {
-                val cached = dao.getCachedProduct(barcode)
-                if (cached != null) {
-                    onResult(FridgeItem(
-                        name = cached.name, brand = cached.brand, imageUrl = cached.imageUrl,
-                        nutriScore = cached.nutriScore, ecoScore = cached.ecoScore, allergens = cached.allergens,
-                        kcal = cached.kcal, barcode = barcode, category = cached.categories.split(",").firstOrNull() ?: "Sonstiges",
-                        sugar = cached.sugar, salt = cached.salt, protein = cached.protein, fat = cached.fat
-                    ))
-                    return@launch
+                // FIX: Dashboard-Scanner und Produktsuche über ProductRepository (Open-Facts-Fallback-Kette + USDA) statt Direktaufruf auf OpenFoodFactsApi leiten.
+                val cleanBarcode = barcode.trim()
+                if (cleanBarcode.isNotBlank()) {
+                    when (val scanResult = productRepository.lookupBarcode(cleanBarcode)) {
+                        is com.example.myapplication.data.BarcodeScanResult.Success -> {
+                            val cached = withContext(Dispatchers.IO) { dao.getCachedProduct(cleanBarcode) }
+                            val metaNotes = com.example.myapplication.data.ProductSourceMetadata.appendToNotes(
+                                existingNotes = "",
+                                sourceName = scanResult.sourceName,
+                                sourceType = scanResult.sourceType,
+                                ingredientsText = scanResult.ingredientsText
+                            )
+                            val item = FridgeItem(
+                                name = scanResult.name,
+                                brand = scanResult.brand,
+                                quantity = scanResult.quantity,
+                                unit = scanResult.unit,
+                                imageUrl = scanResult.imageUrl,
+                                nutriScore = scanResult.nutriScore ?: cached?.nutriScore.orEmpty(),
+                                ecoScore = cached?.ecoScore.orEmpty(),
+                                allergens = cached?.allergens.orEmpty(),
+                                kcal = scanResult.caloriesKcal?.toInt() ?: cached?.kcal ?: 0,
+                                barcode = cleanBarcode,
+                                category = scanResult.category,
+                                sugar = scanResult.sugars ?: cached?.sugar ?: 0.0,
+                                salt = scanResult.salt ?: cached?.salt ?: 0.0,
+                                protein = scanResult.proteins ?: cached?.protein ?: 0.0,
+                                fat = scanResult.fat ?: cached?.fat ?: 0.0,
+                                notes = metaNotes
+                            )
+                            onResult(item)
+                            return@launch
+                        }
+                        is com.example.myapplication.data.BarcodeScanResult.Failure -> {
+                            // Falls kein NameQuery übergeben wurde, unbekannten Barcode melden
+                            if (nameQuery.isNullOrBlank()) {
+                                unknownBarcodeForPhoto.value = cleanBarcode
+                                onResult(null)
+                                return@launch
+                            }
+                        }
+                    }
                 }
 
-                val response = if (barcode.isNotBlank()) api.getProduktByBarcode(barcode) else null
-                if (response?.status == 1 && response.product != null) {
-                    val p = response.product
-                    val name = p.productName ?: "Unbekannter Artikel"
-                    val item = FridgeItem(
-                        name = name, brand = p.marke, imageUrl = p.imageUrl, nutriScore = p.nutriScore ?: "",
-                        ecoScore = p.ecoScore ?: "", allergens = p.allergens ?: "", kcal = p.nutriments?.kcal100g?.toInt() ?: 0,
-                        barcode = barcode, category = p.categories?.split(",")?.firstOrNull() ?: "Sonstiges",
-                        sugar = p.nutriments?.sugars100g ?: 0.0, salt = p.nutriments?.salt100g ?: 0.0,
-                        protein = p.nutriments?.proteins100g ?: 0.0, fat = p.nutriments?.fat100g ?: 0.0
-                    )
-
-                    dao.insertCachedProduct(CachedProduct(
-                        barcode = barcode, name = name, brand = p.marke, imageUrl = p.imageUrl,
-                        imageSmallUrl = p.imageSmallUrl, kcal = item.kcal, nutriScore = item.nutriScore,
-                        allergens = item.allergens, ecoScore = item.ecoScore, categories = p.categories ?: "",
-                        sugar = item.sugar, salt = item.salt, protein = item.protein, fat = item.fat,
-                        timestamp = System.currentTimeMillis()
-                    ))
-                    onResult(item)
-                } else if (!nameQuery.isNullOrBlank()) {
-                    val searchResponse = api.searchProduktByName(nameQuery)
-                    if (searchResponse.products?.isNotEmpty() == true) {
-                        val p = searchResponse.products.first()
+                if (!nameQuery.isNullOrBlank()) {
+                    val matches = productRepository.searchFoodsWithUsdaFallback(nameQuery)
+                    if (matches.isNotEmpty()) {
+                        val p = matches.first()
+                        val bestImg = p.imageFrontUrl?.takeIf { it.isNotBlank() }
+                            ?: p.imageUrl?.takeIf { it.isNotBlank() }
+                            ?: p.imageSmallUrl?.takeIf { it.isNotBlank() }
+                        val resolvedCategory = offRepository.mapOpenFoodFactsCategory(
+                            categories = p.categories,
+                            categoriesTags = p.categoriesTags,
+                            sourceType = p.sourceType
+                        )
+                        val cleanCode = p.code?.takeUnless { it.startsWith("usda:") }.orEmpty()
+                        val metaNotes = com.example.myapplication.data.ProductSourceMetadata.appendToNotes(
+                            existingNotes = "",
+                            sourceName = p.sourceName,
+                            sourceType = p.sourceType,
+                            ingredientsText = p.resolvedIngredientsText()
+                        )
                         val item = FridgeItem(
-                            name = p.productName ?: nameQuery,
+                            name = p.resolvedDisplayName() ?: nameQuery,
                             brand = p.marke,
-                            imageUrl = p.imageUrl,
-                            barcode = p.code ?: "",
+                            imageUrl = bestImg,
+                            barcode = cleanCode,
+                            category = resolvedCategory,
                             kcal = p.nutriments?.kcal100g?.toInt() ?: 0,
                             nutriScore = p.nutriScore ?: "",
                             sugar = p.nutriments?.sugars100g ?: 0.0,
                             salt = p.nutriments?.salt100g ?: 0.0,
                             protein = p.nutriments?.proteins100g ?: 0.0,
-                            fat = p.nutriments?.fat100g ?: 0.0
+                            fat = p.nutriments?.fat100g ?: 0.0,
+                            notes = metaNotes
                         )
-                        // Cachen des Suchergebnisses mit künstlichem Barcode falls keiner vorhanden
-                        val cacheCode = p.code ?: "SEARCH_${nameQuery.hashCode()}"
-                        dao.insertCachedProduct(CachedProduct(
-                            barcode = cacheCode, name = item.name, brand = item.brand, imageUrl = item.imageUrl,
-                            imageSmallUrl = p.imageSmallUrl, kcal = item.kcal, nutriScore = item.nutriScore,
-                            allergens = item.allergens, ecoScore = item.ecoScore, categories = p.categories ?: "",
-                            sugar = item.sugar, salt = item.salt, protein = item.protein, fat = item.fat,
-                            timestamp = System.currentTimeMillis()
-                        ))
+                        val cacheCode = cleanCode.ifBlank { "SEARCH_${nameQuery.hashCode()}" }
+                        withContext(Dispatchers.IO) {
+                            dao.insertCachedProduct(
+                                CachedProduct(
+                                    barcode = cacheCode,
+                                    name = item.name,
+                                    brand = p.marke,
+                                    imageUrl = bestImg,
+                                    imageSmallUrl = p.imageSmallUrl,
+                                    kcal = item.kcal,
+                                    nutriScore = item.nutriScore,
+                                    allergens = item.allergens,
+                                    ecoScore = item.ecoScore,
+                                    categories = resolvedCategory,
+                                    sugar = item.sugar,
+                                    salt = item.salt,
+                                    protein = item.protein,
+                                    fat = item.fat,
+                                    timestamp = System.currentTimeMillis()
+                                )
+                            )
+                        }
                         onResult(item)
-                    } else onResult(null)
+                    } else {
+                        onResult(null)
+                    }
                 } else {
-                    if (barcode.isNotBlank()) unknownBarcodeForPhoto.value = barcode
                     onResult(null)
                 }
             } catch (e: Exception) {
+                AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.IMPORT, "fetchProductDetails Fehler: ${e.javaClass.simpleName}")
                 onResult(null)
             }
         }
     }
+
     private suspend fun enrichProductDetails(item: FridgeItem): FridgeItem {
         return try {
             val rawHint = item.notes.substringAfter("RAW:", "").substringBefore(" @").substringBefore(" #").trim()
             val isLockedByStage1 = ReceiptImportSanitizer.resolveStage1LearnedOrEan(rawHint, item.name, item.barcode) != null
 
+            // 1. Bei vorhandenem Barcode zuerst die 4-stufige Open-Facts-Kette abfragen (FOOD -> NON_FOOD -> BEAUTY -> PET_FOOD)
+            val itemBarcode = item.barcode?.trim()
+            if (!itemBarcode.isNullOrBlank()) {
+                val barcodeProduct = offRepository.getProductByBarcode(itemBarcode).getOrNull()
+                if (barcodeProduct != null) {
+                    val bestImg = barcodeProduct.imageFrontUrl?.takeIf { it.isNotBlank() }
+                        ?: barcodeProduct.imageUrl?.takeIf { it.isNotBlank() }
+                        ?: barcodeProduct.imageSmallUrl?.takeIf { it.isNotBlank() }
+                    val detectedCat = offRepository.mapOpenFoodFactsCategory(
+                        categories = barcodeProduct.categories,
+                        categoriesTags = barcodeProduct.categoriesTags,
+                        sourceType = barcodeProduct.sourceType
+                    )
+                    val updatedNotes = com.example.myapplication.data.ProductSourceMetadata.appendToNotes(
+                        existingNotes = item.notes,
+                        sourceName = barcodeProduct.sourceName,
+                        sourceType = barcodeProduct.sourceType,
+                        ingredientsText = barcodeProduct.resolvedIngredientsText()
+                    )
+                    return item.copy(
+                        name = if (!isLockedByStage1) (barcodeProduct.resolvedDisplayName() ?: item.name) else item.name,
+                        brand = barcodeProduct.marke ?: item.brand,
+                        category = if (item.category.isBlank() || item.category.equals("Sonstiges", ignoreCase = true)) detectedCat else item.category,
+                        imageUrl = item.imageUrl?.takeIf { it.isNotBlank() } ?: bestImg,
+                        nutriScore = barcodeProduct.nutriScore?.uppercase(Locale.ROOT) ?: item.nutriScore,
+                        kcal = if (item.kcal > 0) item.kcal else (barcodeProduct.nutriments?.kcal100g?.toInt() ?: item.kcal),
+                        sugar = if (item.sugar > 0.0) item.sugar else (barcodeProduct.nutriments?.sugars100g ?: item.sugar),
+                        salt = if (item.salt > 0.0) item.salt else (barcodeProduct.nutriments?.salt100g ?: item.salt),
+                        protein = if (item.protein > 0.0) item.protein else (barcodeProduct.nutriments?.proteins100g ?: item.protein),
+                        fat = if (item.fat > 0.0) item.fat else (barcodeProduct.nutriments?.fat100g ?: item.fat),
+                        notes = updatedNotes
+                    )
+                }
+            }
+
+            // 2. Bild- & Namens-Prüfung über ProductImageResolver
             val resolved = ProductImageResolver.resolveOffProductDetails(item.name, item.barcode)
             val validatedName = resolved.validatedName?.takeIf { candidate ->
                 !isLockedByStage1 && ReceiptImportSanitizer.isValidOffProductNameMatch(item.name, candidate)
             }
 
-            if (resolved.imageUrl != null || validatedName != null || resolved.brand != null || resolved.nutriScore != null) {
-                return item.copy(
+            var workingItem = if (resolved.imageUrl != null || validatedName != null || resolved.brand != null || resolved.nutriScore != null) {
+                item.copy(
                     name = validatedName ?: item.name,
                     brand = resolved.brand ?: item.brand,
                     imageUrl = item.imageUrl?.takeIf { it.isNotBlank() } ?: resolved.imageUrl,
                     nutriScore = resolved.nutriScore ?: item.nutriScore,
                     kcal = if (item.kcal > 0) item.kcal else (resolved.kcal ?: item.kcal)
                 )
+            } else {
+                item
             }
-            item
+
+            // 3. Falls weiterhin keine Nährwerte vorhanden sind (z. B. unverpacktes Grundlebensmittel): Open Food Facts -> USDA FoodData Central
+            if (workingItem.kcal == 0) {
+                val fallbackProduct = productRepository.searchFoodsWithUsdaFallback(
+                    query = cleanSearchTerm(workingItem.name),
+                    requireNutrition = true
+                ).firstOrNull()
+                if (fallbackProduct != null) {
+                    val bestImg = fallbackProduct.imageFrontUrl?.takeIf { it.isNotBlank() }
+                        ?: fallbackProduct.imageUrl?.takeIf { it.isNotBlank() }
+                        ?: fallbackProduct.imageSmallUrl?.takeIf { it.isNotBlank() }
+                    val updatedNotes = com.example.myapplication.data.ProductSourceMetadata.appendToNotes(
+                        existingNotes = workingItem.notes,
+                        sourceName = fallbackProduct.sourceName,
+                        sourceType = fallbackProduct.sourceType,
+                        ingredientsText = fallbackProduct.resolvedIngredientsText()
+                    )
+                    workingItem = workingItem.copy(
+                        brand = fallbackProduct.marke ?: workingItem.brand,
+                        imageUrl = workingItem.imageUrl?.takeIf { it.isNotBlank() } ?: bestImg,
+                        nutriScore = fallbackProduct.nutriScore?.uppercase(Locale.ROOT) ?: workingItem.nutriScore,
+                        kcal = fallbackProduct.nutriments?.kcal100g?.toInt() ?: workingItem.kcal,
+                        sugar = if (workingItem.sugar > 0.0) workingItem.sugar else (fallbackProduct.nutriments?.sugars100g ?: workingItem.sugar),
+                        salt = if (workingItem.salt > 0.0) workingItem.salt else (fallbackProduct.nutriments?.salt100g ?: workingItem.salt),
+                        protein = if (workingItem.protein > 0.0) workingItem.protein else (fallbackProduct.nutriments?.proteins100g ?: workingItem.protein),
+                        fat = if (workingItem.fat > 0.0) workingItem.fat else (fallbackProduct.nutriments?.fat100g ?: workingItem.fat),
+                        notes = updatedNotes
+                    )
+                }
+            }
+            workingItem
         } catch (e: Exception) {
             Log.e("FridgeViewModel", "Fehler bei ProductImageResolver enrichment für '${item.name}'", e)
             item
@@ -3627,7 +4039,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         viewModelScope.launch(Dispatchers.IO) {
             com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Lade Produktdaten & Nährwerte...", "", null)
             withContext(Dispatchers.Main) {
-                Toast.makeText(applicationContext, "Suche in OpenFoodFacts...", Toast.LENGTH_SHORT).show()
+                Toast.makeText(applicationContext, "Suche in offenen Produktdatenbanken...", Toast.LENGTH_SHORT).show()
             }
             val enriched = enrichProductDetails(item)
             if (enriched != item) {

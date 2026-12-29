@@ -18,6 +18,7 @@ import android.widget.FrameLayout
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -184,6 +185,8 @@ fun ItemEditSheetContent(
     }
     var imageUrl by remember(item?.id) { mutableStateOf(item?.imageUrl) }
     var barcode by remember(item?.id) { mutableStateOf(item?.barcode) }
+    var selectedOnlineProduct by remember(item?.id) { mutableStateOf<com.example.myapplication.data.ProductData?>(null) }
+    var scannedBarcodeMeta by remember(item?.id) { mutableStateOf<ScannedBarcodeItem?>(null) }
     var pendingSavedItem by remember { mutableStateOf<FridgeItem?>(null) }
 
     LaunchedEffect(item) {
@@ -212,6 +215,7 @@ fun ItemEditSheetContent(
     val barcodeScanner = rememberBarcodeScanner { scanned ->
         name = scanned.productName
         barcode = scanned.barcode
+        scannedBarcodeMeta = scanned
         if (!scanned.imageUrl.isNullOrBlank()) {
             imageUrl = scanned.imageUrl
         }
@@ -282,13 +286,66 @@ fun ItemEditSheetContent(
 
             OutlinedTextField(
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = {
+                    name = it
+                    selectedOnlineProduct = null
+                },
                 label = { Text("Name") },
                 modifier = Modifier.fillMaxWidth(),
                 trailingIcon = {
                     BarcodeScannerIconButton(controller = barcodeScanner)
                 }
             )
+
+            // Freitextsuche mit USDA-Fallback bei 0 lokalen/OFF-Treffern für unverpackte Grundlebensmittel
+            val onlineSuggestions by androidx.compose.runtime.produceState(
+                initialValue = emptyList<com.example.myapplication.data.ProductData>(),
+                name,
+                item
+            ) {
+                if (item != null || name.trim().length < 2 || selectedOnlineProduct != null) {
+                    value = emptyList()
+                    return@produceState
+                }
+                kotlinx.coroutines.delay(350)
+                val localDictHits = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    com.example.myapplication.MarketDictionaryHelper.getSuggestions(name, context, limit = 3)
+                }
+                value = if (localDictHits.isEmpty()) {
+                    viewModel?.searchOnlineProductSuggestions(name)?.take(4).orEmpty()
+                } else {
+                    emptyList()
+                }
+            }
+            if (onlineSuggestions.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    onlineSuggestions.forEach { suggestion ->
+                        val display = suggestion.resolvedDisplayName() ?: return@forEach
+                        val label = if (!suggestion.sourceName.isNullOrBlank()) {
+                            "$display (${suggestion.sourceName})"
+                        } else {
+                            display
+                        }
+                        SuggestionChip(
+                            onClick = {
+                                name = display
+                                selectedOnlineProduct = suggestion
+                                val bestImg = suggestion.imageFrontUrl?.takeIf { it.isNotBlank() }
+                                    ?: suggestion.imageUrl?.takeIf { it.isNotBlank() }
+                                if (!bestImg.isNullOrBlank()) {
+                                    imageUrl = bestImg
+                                }
+                            },
+                            label = { Text(label, maxLines = 1) }
+                        )
+                    }
+                }
+            }
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -435,16 +492,47 @@ fun ItemEditSheetContent(
                         trimmedPrice.isBlank() -> 0.0
                         else -> trimmedPrice.replace(',', '.').toDoubleOrNull() ?: (item?.price ?: 0.0)
                     }
-                    val updatedItem = (item ?: FridgeItem(name = name)).copy(
+                    val onlineHit = selectedOnlineProduct
+                    val scannedMeta = scannedBarcodeMeta
+                    val baseItem = item ?: FridgeItem(name = name)
+                    val mergedNotes = when {
+                        onlineHit != null -> com.example.myapplication.data.ProductSourceMetadata.appendToNotes(
+                            existingNotes = baseItem.notes,
+                            sourceName = onlineHit.sourceName,
+                            sourceType = onlineHit.sourceType,
+                            ingredientsText = onlineHit.resolvedIngredientsText()
+                        )
+                        scannedMeta != null -> com.example.myapplication.data.ProductSourceMetadata.appendToNotes(
+                            existingNotes = baseItem.notes,
+                            sourceName = scannedMeta.sourceName,
+                            sourceType = scannedMeta.sourceType,
+                            ingredientsText = scannedMeta.ingredientsText
+                        )
+                        else -> baseItem.notes
+                    }
+                    val updatedItem = baseItem.copy(
                         name = name.trim(),
                         quantity = quantity,
                         unit = unit,
+                        category = scannedMeta?.category ?: baseItem.category,
+                        brand = onlineHit?.marke ?: scannedMeta?.brand ?: baseItem.brand,
+                        nutriScore = onlineHit?.nutriScore?.uppercase(Locale.ROOT)
+                            ?: scannedMeta?.nutriScore?.uppercase(Locale.ROOT)
+                            ?: baseItem.nutriScore,
                         storageLocation = location,
                         freezerDrawer = if (location == "Gefrierfach") drawer else 0,
                         expiryDate = parsedExpiry,
                         price = parsedPrice,
                         barcode = barcode ?: item?.barcode,
-                        imageUrl = imageUrl ?: item?.imageUrl
+                        imageUrl = imageUrl ?: item?.imageUrl,
+                        kcal = onlineHit?.nutriments?.kcal100g?.toInt()
+                            ?: scannedMeta?.calories?.toIntOrNull()
+                            ?: baseItem.kcal,
+                        sugar = onlineHit?.nutriments?.sugars100g ?: baseItem.sugar,
+                        salt = onlineHit?.nutriments?.salt100g ?: baseItem.salt,
+                        protein = onlineHit?.nutriments?.proteins100g ?: baseItem.protein,
+                        fat = onlineHit?.nutriments?.fat100g ?: baseItem.fat,
+                        notes = mergedNotes
                     )
                     // Lern-Logik: Falls Barcode vorhanden, Mapping im UserLearnedDao sichern
                     val currentBarcode = barcode ?: barcodeScanner.lastScannedBarcode

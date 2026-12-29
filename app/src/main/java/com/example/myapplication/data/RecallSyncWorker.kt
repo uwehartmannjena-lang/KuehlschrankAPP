@@ -115,7 +115,8 @@ class RecallSyncWorker(
                 connectTimeout = 8000
                 readTimeout = 8000
                 requestMethod = "GET"
-                setRequestProperty("User-Agent", "FoodRadar/1.0 (Android; Mobile)")
+                // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt.
+                setRequestProperty("User-Agent", "FridgeSave-Android/1.0")
             }
 
             if (conn.responseCode == HttpURLConnection.HTTP_OK) {

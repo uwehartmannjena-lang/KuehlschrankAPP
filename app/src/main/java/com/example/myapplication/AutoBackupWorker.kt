@@ -46,10 +46,10 @@ class AutoBackupWorker(
 
             val backupDir = File(context.filesDir, "autobackups").apply { mkdirs() }
             val dateStr = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.GERMANY).format(Date())
-            // FIX: Eigene temporäre Datei pro Lauf, Aufräumen auch bei Abbruch.
-            val tmp = File.createTempFile("foodradar_backup_${dateStr}_", ".json.tmp", backupDir)
+            // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt.
+            val tmp = File.createTempFile("fridgesave_backup_${dateStr}_", ".json.tmp", backupDir)
             tempFile = tmp
-            val targetFile = File(backupDir, "foodradar_backup_$dateStr.json")
+            val targetFile = File(backupDir, "fridgesave_backup_$dateStr.json")
 
             BufferedWriter(OutputStreamWriter(FileOutputStream(tmp), Charsets.UTF_8)).use { writer ->
                 Gson().toJson(backupPayload, writer)
@@ -61,7 +61,11 @@ class AutoBackupWorker(
             }
             tempFile = null
 
-            val existingFiles = backupDir.listFiles()?.filter { it.isFile && it.name.startsWith("foodradar_backup_") && it.name.endsWith(".json") }
+            val existingFiles = backupDir.listFiles()?.filter {
+                it.isFile &&
+                    (it.name.startsWith("fridgesave_backup_") || it.name.startsWith("foodradar_backup_")) &&
+                    it.name.endsWith(".json")
+            }
                 ?.sortedByDescending { it.lastModified() } ?: emptyList()
             if (existingFiles.size > 3) {
                 for (i in 3 until existingFiles.size) {

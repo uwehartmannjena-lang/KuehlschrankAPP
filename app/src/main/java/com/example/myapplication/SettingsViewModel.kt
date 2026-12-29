@@ -631,7 +631,8 @@ class SettingsViewModel(val applicationContext: Context) : ViewModel() {
                 val learnedCorrections = db.userLearnedDao().getAllLearnedCorrections()
 
                 val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-                val fileName = "fridge_backup_$timeStamp.json"
+                // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt.
+                val fileName = "FridgeSave_Backup_$timeStamp.json"
 
                 val backupMap = mapOf(
                     "version" to 1,

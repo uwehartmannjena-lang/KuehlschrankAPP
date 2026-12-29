@@ -425,7 +425,8 @@ class KassenzettelParserTest {
             "Datum 23.12.26 10:19 Uhr"
         )
 
-        val stitched = KassenzettelParser.stitchOcrPages(listOf(page1, page2, page3))
+        val stitchResult = KassenzettelParser.stitchOcrPagesDetailed(listOf(page1, page2, page3))
+        val stitched = stitchResult.lines
         assertEquals(1, stitched.count { it.contains("Bifens", ignoreCase = true) })
         assertEquals(1, stitched.count { it.contains("Act", ignoreCase = true) })
         assertEquals(1, stitched.count { it.contains("America", ignoreCase = true) })
@@ -440,7 +441,7 @@ class KassenzettelParserTest {
             Product(name = "Apfelrotkohl", price = 1.49, quantity = 1, pageIndex = 0),
             Product(name = "Apfelrotkoht", price = 1.49, quantity = 1, pageIndex = 1)
         )
-        val deduped = KassenzettelParser.deduplicateCrossPageProducts(crossPage)
+        val deduped = KassenzettelParser.deduplicateCrossPageProducts(crossPage, stitchResult.overlaps)
         assertEquals(2, deduped.size)
     }
 
@@ -512,7 +513,8 @@ class KassenzettelParserTest {
             "SUMME 72,18"
         )
 
-        val stitched = KassenzettelParser.stitchOcrPages(listOf(page1, page2))
+        val stitchResult = KassenzettelParser.stitchOcrPagesDetailed(listOf(page1, page2))
+        val stitched = stitchResult.lines
         assertEquals(1, stitched.count { it.contains("Eisbergsalat", ignoreCase = true) })
         assertEquals(1, stitched.count { it.contains("Frischmilch", ignoreCase = true) })
 
@@ -526,7 +528,7 @@ class KassenzettelParserTest {
             Product(name = "Eisbergsa Lat St", price = 0.99, quantity = 1, pageIndex = 1),
             Product(name = "Apfelrotkohl", price = 1.49, quantity = 1, pageIndex = 1)
         )
-        val deduped = KassenzettelParser.deduplicateCrossPageProducts(crossPage)
+        val deduped = KassenzettelParser.deduplicateCrossPageProducts(crossPage, stitchResult.overlaps)
         assertEquals(2, deduped.size)
     }
 
@@ -830,8 +832,15 @@ class KassenzettelParserTest {
             Product(name = "Nikolaustopf Bepf1", price = 2.99, quantity = 1, pageIndex = 1),
             Product(name = "Apfelrotkohl", price = 1.49, quantity = 1, pageIndex = 0)
         )
-        val dedupedCrossPage = KassenzettelParser.deduplicateCrossPageProducts(items)
+        val confirmedOverlap = listOf(
+            KassenzettelParser.PageOverlap(fromPageIndex = 0, toPageIndex = 1, matchedAnchors = 2)
+        )
+        val dedupedCrossPage = KassenzettelParser.deduplicateCrossPageProducts(items, confirmedOverlap)
         assertEquals(2, dedupedCrossPage.size)
+
+        // Ohne bestätigte Seitenüberlappung bleiben alle Positionen erhalten:
+        val keptWithoutOverlap = KassenzettelParser.deduplicateCrossPageProducts(items)
+        assertEquals(3, keptWithoutOverlap.size)
 
         val samePageOcr = listOf(
             Product(name = "Nikolaustopf Bepfl", price = 2.99, quantity = 1, pageIndex = 0),
@@ -941,5 +950,16 @@ class KassenzettelParserTest {
         assertEquals(2, parsed.products.size)
         assertEquals("Clementinen", parsed.products[0].name)
         assertEquals("K-Classic Backcamembert", parsed.products[1].name)
+    }
+
+    @Test
+    fun `test kaufland pfand rabatt testbeleg parses correctly with total sum 92,52`() {
+        val text = javaClass.getResource("/receipts/kaufland-pfand-rabatt.txt")!!.readText()
+        val parsed = KassenzettelParser.parseReceiptDetailed(text, filename = "20261206_182232.pdf")
+        assertEquals(92.52, parsed.totalAmount, 0.001)
+        assertEquals(92.52, parsed.calculatedTotal, 0.001)
+        assertTrue(parsed.sumDeposit < 0)
+        assertTrue(parsed.sumDiscounts > 0)
+        assertTrue(parsed.products.isNotEmpty())
     }
 }

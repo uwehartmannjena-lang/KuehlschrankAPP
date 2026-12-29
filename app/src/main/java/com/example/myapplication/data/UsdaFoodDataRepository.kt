@@ -23,6 +23,7 @@ private data class UsdaSearchResponse(
 private data class UsdaFoodItem(
     val fdcId: Long? = null,
     val description: String? = null,
+    val gtinUpc: String? = null,
     val brandOwner: String? = null,
     val brandName: String? = null,
     val foodCategory: String? = null,
@@ -38,7 +39,7 @@ private data class UsdaFoodNutrient(
     val value: Double? = null
 )
 
-class UsdaFoodDataRepository(
+open class UsdaFoodDataRepository(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
@@ -59,21 +60,115 @@ class UsdaFoodDataRepository(
         private const val NUTRIENT_SUGARS_ALT_ID = 1063
         private const val NUTRIENT_SAT_FAT_ID = 1258
         private const val NUTRIENT_SODIUM_ID = 1093
+
+        // Häufige deutsche Grundlebensmittel auf englische USDA-Suchbegriffe abbilden
+        private val GERMAN_TO_USDA_STAPLE_MAP = mapOf(
+            "apfel" to "apple raw",
+            "äpfel" to "apple raw",
+            "aepfel" to "apple raw",
+            "banane" to "banana raw",
+            "bananen" to "banana raw",
+            "birne" to "pear raw",
+            "birnen" to "pear raw",
+            "erdbeeren" to "strawberries raw",
+            "blaubeeren" to "blueberries raw",
+            "heidelbeeren" to "blueberries raw",
+            "himbeeren" to "raspberries raw",
+            "trauben" to "grapes raw",
+            "weintrauben" to "grapes raw",
+            "zitrone" to "lemon raw",
+            "orange" to "orange raw",
+            "mandarine" to "mandarin raw",
+            "brokkoli" to "broccoli raw",
+            "blumenkohl" to "cauliflower raw",
+            "karotte" to "carrot raw",
+            "karotten" to "carrot raw",
+            "möhre" to "carrot raw",
+            "möhren" to "carrot raw",
+            "kartoffel" to "potato raw",
+            "kartoffeln" to "potato raw",
+            "süßkartoffel" to "sweet potato raw",
+            "suesskartoffel" to "sweet potato raw",
+            "tomate" to "tomato raw",
+            "tomaten" to "tomato raw",
+            "gurke" to "cucumber raw",
+            "paprika" to "bell pepper raw",
+            "zwiebel" to "onion raw",
+            "zwiebeln" to "onion raw",
+            "knoblauch" to "garlic raw",
+            "spinat" to "spinach raw",
+            "zucchini" to "zucchini raw",
+            "aubergine" to "eggplant raw",
+            "champignons" to "mushrooms raw",
+            "pilze" to "mushrooms raw",
+            "reis" to "rice white raw",
+            "vollkornreis" to "rice brown raw",
+            "haferflocken" to "oats raw",
+            "mehl" to "wheat flour",
+            "weizenmehl" to "wheat flour",
+            "linsen" to "lentils raw",
+            "rote linsen" to "red lentils raw",
+            "kichererbsen" to "chickpeas raw",
+            "bohnen" to "beans raw",
+            "leinsamen" to "flaxseed",
+            "chiasamen" to "chia seeds",
+            "walnüsse" to "walnuts",
+            "mandeln" to "almonds",
+            "haselnüsse" to "hazelnuts",
+            "ei" to "egg whole raw",
+            "eier" to "egg whole raw",
+            "milch" to "milk whole",
+            "butter" to "butter",
+            "quark" to "quark cheese",
+            "hähnchen" to "chicken breast raw",
+            "hähnchenbrust" to "chicken breast raw",
+            "haehnchenbrust" to "chicken breast raw",
+            "putenbrust" to "turkey breast raw",
+            "rindfleisch" to "beef raw",
+            "rinderhack" to "ground beef raw",
+            "hackfleisch" to "ground beef raw",
+            "schweinefleisch" to "pork raw",
+            "lachs" to "salmon raw",
+            "thunfisch" to "tuna raw",
+            "kabeljau" to "cod raw"
+        )
     }
 
     /**
      * Sucht unverpackte Grundlebensmittel in der offenen USDA FoodData Central Datenbank.
      * Gibt bei Fehlern oder ungültiger Antwort sicher eine leere Liste zurück und protokolliert über AppLogger.
      */
-    suspend fun searchFoods(query: String, pageSize: Int = 10): List<ProductData> = withContext(Dispatchers.IO) {
+    open suspend fun searchFoods(query: String, pageSize: Int = 10): List<ProductData> = withContext(Dispatchers.IO) {
         val cleanQuery = query.trim()
         if (cleanQuery.length < 2) return@withContext emptyList()
 
-        try {
+        val normalizedKey = cleanQuery.lowercase(Locale.ROOT)
+        val effectiveQuery = GERMAN_TO_USDA_STAPLE_MAP[normalizedKey] ?: cleanQuery
+
+        val primaryResults = executeUsdaQuery(effectiveQuery, pageSize, preferUnpackagedDataTypes = true)
+        val results = if (primaryResults.isNotEmpty()) {
+            primaryResults
+        } else {
+            executeUsdaQuery(effectiveQuery, pageSize, preferUnpackagedDataTypes = false)
+        }
+
+        AppLogger.log(
+            AppLogger.Level.INFO,
+            AppLogger.Category.IMPORT,
+            "[DB-Lookup] USDA FoodData Central Anfrage '$cleanQuery' (Query='$effectiveQuery', Key=${if (apiKey == "DEMO_KEY") "DEMO_KEY" else "custom"}): ${results.size} Treffer"
+        )
+        results
+    }
+
+    // FIX: Barcode-/GTIN-Fallback über USDA FoodData Central für unvollständige oder fehlende Open-Facts-Treffer.
+    open suspend fun findByBarcode(barcode: String): ProductData? = withContext(Dispatchers.IO) {
+        val clean = barcode.trim()
+        if (clean.length < 6 || !clean.all { it.isDigit() }) return@withContext null
+        return@withContext try {
             val url = SEARCH_ENDPOINT.toHttpUrl().newBuilder()
                 .addQueryParameter("api_key", apiKey)
-                .addQueryParameter("query", cleanQuery)
-                .addQueryParameter("pageSize", pageSize.coerceIn(1, 25).toString())
+                .addQueryParameter("query", clean)
+                .addQueryParameter("pageSize", "5")
                 .build()
 
             val request = Request.Builder()
@@ -84,18 +179,62 @@ class UsdaFoodDataRepository(
                 .build()
 
             client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val body = response.body.string()
+                val parsed = gson.fromJson(body, UsdaSearchResponse::class.java)
+                val foods = parsed?.foods.orEmpty()
+                val normalizedTarget = clean.trimStart('0')
+                val matched = foods.firstOrNull { item ->
+                    val gtin = item.gtinUpc?.trim()
+                    !gtin.isNullOrBlank() && (gtin == clean || gtin.trimStart('0') == normalizedTarget)
+                }
+                matched?.let(::mapFoodToProductData)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.log(
+                AppLogger.Level.WARN,
+                AppLogger.Category.IMPORT,
+                "[DB-Lookup] USDA-Barcode-Abfrage fehlgeschlagen: ${e.javaClass.simpleName}"
+            )
+            null
+        }
+    }
+
+    private fun executeUsdaQuery(
+        effectiveQuery: String,
+        pageSize: Int,
+        preferUnpackagedDataTypes: Boolean
+    ): List<ProductData> {
+        return try {
+            val urlBuilder = SEARCH_ENDPOINT.toHttpUrl().newBuilder()
+                .addQueryParameter("api_key", apiKey)
+                .addQueryParameter("query", effectiveQuery)
+                .addQueryParameter("pageSize", pageSize.coerceIn(1, 25).toString())
+            if (preferUnpackagedDataTypes) {
+                urlBuilder.addQueryParameter("dataType", "Foundation,SR Legacy")
+            }
+
+            val request = Request.Builder()
+                .url(urlBuilder.build())
+                .get()
+                .header("User-Agent", OpenFoodFactsApi.USER_AGENT)
+                .header("Accept", "application/json")
+                .build()
+
+            client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     AppLogger.log(
                         AppLogger.Level.WARN,
                         AppLogger.Category.IMPORT,
-                        "USDA-Suche HTTP-Status ${response.code}"
+                        "[DB-Lookup] USDA-Suche HTTP-Status ${response.code}"
                     )
-                    return@withContext emptyList()
+                    return emptyList()
                 }
                 val body = response.body.string()
                 val parsed = gson.fromJson(body, UsdaSearchResponse::class.java)
-                val foods = parsed?.foods ?: return@withContext emptyList()
-
+                val foods = parsed?.foods ?: return emptyList()
                 foods.mapNotNull { item -> mapFoodToProductData(item) }
             }
         } catch (e: CancellationException) {
@@ -104,7 +243,7 @@ class UsdaFoodDataRepository(
             AppLogger.log(
                 AppLogger.Level.WARN,
                 AppLogger.Category.IMPORT,
-                "USDA-Suche fehlgeschlagen: ${e.javaClass.simpleName}"
+                "[DB-Lookup] USDA-Suche fehlgeschlagen: ${e.javaClass.simpleName}"
             )
             emptyList()
         }

@@ -30,7 +30,6 @@ import com.example.myapplication.MarketDictionaryHelper
 import com.example.myapplication.ReceiptImportSanitizer
 import com.example.myapplication.ScannerActivity
 import com.example.myapplication.data.AppDatabase
-import com.example.myapplication.data.OpenFoodFactsRepository
 import com.example.myapplication.data.UserLearnedCorrection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -43,7 +42,10 @@ data class ScannedBarcodeItem(
     val brand: String? = null,
     val nutriScore: String? = null,
     val calories: String? = null,
-    val category: String? = null
+    val category: String? = null,
+    val sourceName: String? = null,
+    val sourceType: String? = null,
+    val ingredientsText: String? = null
 )
 
 class BarcodeScannerController(
@@ -92,41 +94,48 @@ class BarcodeScannerController(
                     return@launch
                 }
 
-                // 2. OpenFoodFacts Online API Abfrage
-                val offRepo = OpenFoodFactsRepository()
-                val offResult = withContext(Dispatchers.IO) {
-                    offRepo.fetchScannedProduct(cleanBarcode)
+                // 2. Zentrale ProductRepository-Kaskade (Lokale DBs -> Open Food/Products/Beauty/Pet Food Facts)
+                val marketDb = com.example.myapplication.data.MarketProductDatabase.getInstance(context)
+                val productRepo = com.example.myapplication.data.ProductRepository(
+                    dao = db.fridgeItemDao(),
+                    marketProductDao = marketDb.marketProductDao(),
+                    productDao = marketDb.productDao()
+                )
+                val scanResult = withContext(Dispatchers.IO) {
+                    productRepo.lookupBarcode(cleanBarcode)
                 }
 
-                offResult.fold(
-                    onSuccess = { productDetails ->
-                        if (productDetails != null && productDetails.name.isNotBlank()) {
-                            val result = ScannedBarcodeItem(
-                                barcode = cleanBarcode,
-                                productName = productDetails.name.trim(),
-                                imageUrl = productDetails.imageUrl?.trim()?.takeIf { it.isNotBlank() },
-                                brand = productDetails.brand?.trim(),
-                                nutriScore = productDetails.nutriScore?.trim()?.takeIf { it.isNotBlank() },
-                                calories = productDetails.calories?.trim()?.takeIf { it.isNotBlank() },
-                                category = MarketDictionaryHelper.mapOffCategories(productDetails.rawCategories, productDetails.categoriesTags)
-                            )
-                            isScanning = false
-                            onProductScanned(result)
-
-                            // Automatisches Speichern im UserLearnedDao (Lern-Logik)
-                            saveLearnedMapping(cleanBarcode, result.productName, result.imageUrl)
-
-                            Toast.makeText(context, "Produktdaten erfolgreich übernommen", Toast.LENGTH_SHORT).show()
-                        } else {
-                            isScanning = false
-                            Toast.makeText(context, "Kein Produkt für Barcode $cleanBarcode gefunden", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    onFailure = { throwable ->
+                when (scanResult) {
+                    is com.example.myapplication.data.BarcodeScanResult.Success -> {
+                        val result = ScannedBarcodeItem(
+                            barcode = cleanBarcode,
+                            productName = scanResult.name.trim(),
+                            imageUrl = scanResult.imageUrl?.trim()?.takeIf { it.isNotBlank() },
+                            brand = scanResult.brand?.trim(),
+                            nutriScore = scanResult.nutriScore?.trim()?.takeIf { it.isNotBlank() },
+                            calories = scanResult.caloriesKcal?.toInt()?.toString(),
+                            category = scanResult.category.takeIf { it.isNotBlank() },
+                            sourceName = scanResult.sourceName,
+                            sourceType = scanResult.sourceType,
+                            ingredientsText = scanResult.ingredientsText
+                        )
                         isScanning = false
-                        Toast.makeText(context, "Fehler beim Laden: ${throwable.localizedMessage ?: "Offline"}", Toast.LENGTH_SHORT).show()
+                        onProductScanned(result)
+
+                        // Automatisches Speichern im UserLearnedDao (Lern-Logik)
+                        saveLearnedMapping(cleanBarcode, result.productName, result.imageUrl)
+
+                        Toast.makeText(context, "Produktdaten erfolgreich übernommen", Toast.LENGTH_SHORT).show()
                     }
-                )
+                    is com.example.myapplication.data.BarcodeScanResult.Failure.NotFound -> {
+                        isScanning = false
+                        Toast.makeText(context, "Kein Produkt für Barcode $cleanBarcode gefunden", Toast.LENGTH_SHORT).show()
+                    }
+                    is com.example.myapplication.data.BarcodeScanResult.Failure.NetworkError -> {
+                        isScanning = false
+                        Toast.makeText(context, "Fehler beim Laden: ${scanResult.throwable.localizedMessage ?: "Offline"}", Toast.LENGTH_SHORT).show()
+                    }
+                }
             } catch (e: Exception) {
                 isScanning = false
                 Toast.makeText(context, "Fehler beim Scannen: ${e.localizedMessage ?: "Unbekannt"}", Toast.LENGTH_SHORT).show()

@@ -502,45 +502,70 @@ object ProductImageResolver {
                 return@withContext ResolvedOffProduct(validatedName = null, imageUrl = null)
             }
 
-            // 1. Direkter Barcode-Abruf bei de.openfoodfacts.org (100 % exakt)
+            // 1. Sequenzieller Barcode-Abruf über alle 4 Open-Facts-Datenbanken (FOOD -> NON_FOOD -> BEAUTY -> PET_FOOD)
             if (!barcode.isNullOrBlank() && barcode.all { it.isDigit() } && barcode.length >= 8) {
-                var conn: HttpURLConnection? = null
-                try {
-                    val url = URL("https://de.openfoodfacts.org/api/v0/product/${barcode.trim()}.json")
-                    conn = (url.openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 3500
-                        readTimeout = 4500
-                        requestMethod = "GET"
-                        setRequestProperty("User-Agent", "FoodRadarAndroid/${BuildConfig.VERSION_NAME}")
-                    }
-                    if (conn.responseCode == 200) {
-                        val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                        val root = JsonParser.parseString(body).asJsonObject
-                        if (root.get("status")?.asInt == 1 && root.has("product")) {
-                            val prod = root.getAsJsonObject("product")
-                            val pName = prod.optString("product_name_de").ifBlank { prod.optString("product_name") }
-                            val img = prod.optString("image_front_small_url")
-                                .ifBlank { prod.optString("image_front_url") }
-                                .ifBlank { prod.optString("image_url") }
-                                .takeIf { it.startsWith("http") }
-                            val brand = prod.optString("brands").takeIf { it.isNotBlank() }
-                            val nutri = prod.optString("nutriscore_grade").takeIf { it.isNotBlank() }
-                            val kcal = prod.getAsJsonObject("nutriments")?.optDouble("energy-kcal_100g")?.toInt()
-
-                            if (img != null) imageCache[cacheKey] = img
-                            return@withContext ResolvedOffProduct(
-                                validatedName = pName.takeIf { it.length >= 3 },
-                                imageUrl = img,
-                                brand = brand,
-                                nutriScore = nutri,
-                                kcal = kcal
-                            )
+                val cleanCode = barcode.trim()
+                val trace = mutableListOf<String>()
+                for (source in com.example.myapplication.data.OpenFactsSource.entries) {
+                    var conn: HttpURLConnection? = null
+                    try {
+                        val url = URL("${source.baseUrl}api/v0/product/$cleanCode.json")
+                        conn = (url.openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 3500
+                            readTimeout = 4500
+                            requestMethod = "GET"
+                            setRequestProperty("User-Agent", com.example.myapplication.data.OpenFoodFactsApi.USER_AGENT)
                         }
+                        if (conn.responseCode == 200) {
+                            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                            val root = JsonParser.parseString(body).asJsonObject
+                            if (root.get("status")?.asInt == 1 && root.has("product")) {
+                                val prod = root.getAsJsonObject("product")
+                                val pName = prod.optString("product_name_de")
+                                    .ifBlank { prod.optString("product_name") }
+                                    .ifBlank { prod.optString("generic_name_de") }
+                                    .ifBlank { prod.optString("product_name_en") }
+                                    .ifBlank { prod.optString("generic_name") }
+                                    .ifBlank { prod.optString("brands") }
+                                val img = prod.optString("image_front_small_url")
+                                    .ifBlank { prod.optString("image_front_url") }
+                                    .ifBlank { prod.optString("image_url") }
+                                    .takeIf { it.startsWith("http") }
+                                val brand = prod.optString("brands").takeIf { it.isNotBlank() }
+                                val nutri = prod.optString("nutriscore_grade").takeIf { it.isNotBlank() }
+                                val kcal = prod.getAsJsonObject("nutriments")?.optDouble("energy-kcal_100g")?.toInt()
+
+                                trace.add("${source.type}=hit (${source.displayName})")
+                                AppLogger.log(
+                                    AppLogger.Level.INFO,
+                                    AppLogger.Category.IMPORT,
+                                    "[DB-Lookup] Bild-Resolver Barcode $cleanCode: ${trace.joinToString(", ")}"
+                                )
+                                if (img != null) imageCache[cacheKey] = img
+                                return@withContext ResolvedOffProduct(
+                                    validatedName = pName.takeIf { it.length >= 2 },
+                                    imageUrl = img,
+                                    brand = brand,
+                                    nutriScore = nutri,
+                                    kcal = kcal
+                                )
+                            } else {
+                                trace.add("${source.type}=miss")
+                            }
+                        } else {
+                            trace.add("${source.type}=miss")
+                        }
+                    } catch (e: Throwable) {
+                        trace.add("${source.type}=err(${e.javaClass.simpleName})")
+                    } finally {
+                        try { conn?.disconnect() } catch (_: Throwable) {}
                     }
-                } catch (_: Throwable) {
-                } finally {
-                    try { conn?.disconnect() } catch (_: Throwable) {}
                 }
+                AppLogger.log(
+                    AppLogger.Level.INFO,
+                    AppLogger.Category.IMPORT,
+                    "[DB-Lookup] Bild-Resolver Barcode $cleanCode: ${trace.joinToString(", ")}"
+                )
             }
 
             if (sanitizedQuery.length < 2) {
@@ -556,7 +581,7 @@ object ProductImageResolver {
                     connectTimeout = 4000
                     readTimeout = 5000
                     requestMethod = "GET"
-                    setRequestProperty("User-Agent", "FoodRadarAndroid/${BuildConfig.VERSION_NAME}")
+                    setRequestProperty("User-Agent", com.example.myapplication.data.OpenFoodFactsApi.USER_AGENT)
                 }
                 if (searchConn.responseCode == 200) {
                     val body = searchConn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }

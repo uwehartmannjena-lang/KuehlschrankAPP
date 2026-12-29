@@ -561,7 +561,8 @@ fun MainScreenContent(
 
     val multiScanLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            val barcodes = result.data?.getStringArrayExtra("SCANNED_BARCODES")
+            val barcodes = result.data?.getStringArrayListExtra("SCAN_RESULTS")
+                ?: result.data?.getStringArrayExtra("SCANNED_BARCODES")?.toList()
             if (!barcodes.isNullOrEmpty()) {
                 barcodes.forEach { code ->
                     fridgeViewModel.fetchProductDetails(code) { item ->
@@ -1837,11 +1838,19 @@ fun CorrectArticleDialog(
         }
     }
 
-    // Suche mit Debounce und abseits des Main-Threads (FTS-DB + Levenshtein sind teuer).
+    // Suche mit Debounce: lokale Wörterbücher + Online-Fallback (Open Food Facts -> USDA FoodData Central bei 0 lokalen Treffern).
     val suggestions: List<String> by produceState(initialValue = emptyList<String>(), searchQuery) {
         delay(250)
-        value = withContext(Dispatchers.Default) {
+        val localHits = withContext(Dispatchers.Default) {
             MarketDictionaryHelper.getSuggestions(searchQuery, context, limit = 5)
+        }
+        value = if (localHits.isNotEmpty() || searchQuery.trim().length < 2) {
+            localHits
+        } else {
+            viewModel.searchOnlineProductSuggestions(searchQuery)
+                .mapNotNull { it.resolvedDisplayName() }
+                .distinct()
+                .take(5)
         }
     }
     val scope = rememberCoroutineScope()
@@ -2540,12 +2549,13 @@ fun AnimatedFoodRadarHeader(
         }
     }
 
+    // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt.
     val (iconResId, iconDesc) = when (currentStyle) {
-        SettingsViewModel.DESIGN_STYLE_FRESH_FOCUS -> Pair(R.drawable.ic_style_fresh_focus, "FoodRadar Frische-Fokus Logo")
-        SettingsViewModel.DESIGN_STYLE_SMART_HOURGLASS -> Pair(R.drawable.ic_style_smart_hourglass, "FoodRadar Smart-Sanduhr Logo")
-        SettingsViewModel.DESIGN_STYLE_FOOD_TAG -> Pair(R.drawable.ic_style_food_tag, "FoodRadar Food-Tag Logo")
-        SettingsViewModel.DESIGN_STYLE_INFINITY_LOOP -> Pair(R.drawable.ic_style_infinity_loop, "FoodRadar Infinity-Schleife Logo")
-        else -> Pair(R.drawable.ic_foodradar_logo, "FoodRadar 3D Leuchtkühlschrank Logo")
+        SettingsViewModel.DESIGN_STYLE_FRESH_FOCUS -> Pair(R.drawable.ic_style_fresh_focus, "FridgeSave Frische-Fokus Logo")
+        SettingsViewModel.DESIGN_STYLE_SMART_HOURGLASS -> Pair(R.drawable.ic_style_smart_hourglass, "FridgeSave Smart-Sanduhr Logo")
+        SettingsViewModel.DESIGN_STYLE_FOOD_TAG -> Pair(R.drawable.ic_style_food_tag, "FridgeSave Food-Tag Logo")
+        SettingsViewModel.DESIGN_STYLE_INFINITY_LOOP -> Pair(R.drawable.ic_style_infinity_loop, "FridgeSave Infinity-Schleife Logo")
+        else -> Pair(R.drawable.ic_foodradar_logo, "FridgeSave 3D Leuchtkühlschrank Logo")
     }
 
     // Sanfte, lebendige Atmungs- & Intro-Animation für das 3D-Logo
@@ -2604,7 +2614,7 @@ fun AnimatedFoodRadarHeader(
         Spacer(Modifier.width(6.dp))
 
         Text(
-            text = "FoodRadar",
+            text = stringResource(R.string.app_name),
             fontWeight = FontWeight.ExtraBold,
             fontSize = 20.sp,
             letterSpacing = (-0.3).sp,

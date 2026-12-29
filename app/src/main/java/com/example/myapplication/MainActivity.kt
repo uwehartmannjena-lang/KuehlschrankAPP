@@ -190,7 +190,8 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
         CompanionSyncCoordinator(applicationContext).startObservingKnownDevices()
         KassenzettelParser.loadProfiles(this)
         PDFBoxResourceLoader.init(applicationContext)
-        AppLogger.log(AppLogger.Level.INFO, AppLogger.Category.UI, "FoodRadar gestartet (v${BuildConfig.VERSION_NAME})")
+        // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt.
+        AppLogger.log(AppLogger.Level.INFO, AppLogger.Category.UI, "FridgeSave gestartet (v${BuildConfig.VERSION_NAME})")
 
         setContent {
             val context = LocalContext.current
@@ -811,14 +812,31 @@ fun AppNavHost(
                         fat = it.fat,
                         sugars = it.sugar,
                         proteins = it.protein,
+                        salt = it.salt,
                         allergens = it.allergens.ifEmpty { null }
                     )
+                }
+            }
+            val initialMeta = remember(item?.notes) {
+                Triple(
+                    com.example.myapplication.data.ProductSourceMetadata.extractSourceName(item?.notes),
+                    com.example.myapplication.data.ProductSourceMetadata.extractSourceType(item?.notes),
+                    com.example.myapplication.data.ProductSourceMetadata.extractIngredientsText(item?.notes)
+                )
+            }
+            val resolvedMeta by androidx.compose.runtime.produceState(initialValue = initialMeta, item?.id, item?.notes, item?.barcode) {
+                value = initialMeta
+                if (item != null && initialMeta.first.isNullOrBlank() && !item.barcode.isNullOrBlank()) {
+                    value = fridgeViewModel.resolveProductMetadataForDetail(item)
                 }
             }
             ProductDetailScreen(
                 product = productEntity,
                 imageUrl = item?.imageUrl,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                sourceName = resolvedMeta.first,
+                sourceType = resolvedMeta.second,
+                ingredientsText = resolvedMeta.third
             )
         }
         composable<SettingsRoute> {

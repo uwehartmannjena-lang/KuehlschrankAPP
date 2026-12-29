@@ -179,8 +179,9 @@ fun StartupAnimationOverlay(
 
                 Spacer(modifier = Modifier.height(22.dp))
 
+                // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt.
                 Text(
-                    text = "FoodRadar",
+                    text = "FridgeSave",
                     color = onBackgroundColor,
                     fontSize = 30.sp,
                     fontWeight = FontWeight.ExtraBold,

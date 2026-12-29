@@ -83,8 +83,8 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".foodradartest"
-            versionNameSuffix = "-foodradar-test"
+            applicationIdSuffix = ".fridgesavetest"
+            versionNameSuffix = "-fridgesave-test"
             ndk {
                 abiFilters += listOf("arm64-v8a", "armeabi-v7a")
             }

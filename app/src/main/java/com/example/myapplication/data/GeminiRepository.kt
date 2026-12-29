@@ -466,7 +466,7 @@ class GeminiRepository(
             }
 
             val prompt = """
-                Du bist ein kreativer Koch-Assistent für die App 'FoodRadar'.
+                Du bist ein kreativer Koch-Assistent für die App 'FridgeSave'.
                 Hier ist mein aktueller Bestand im Kühlschrank:
                 $inventoryText
                 

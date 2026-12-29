@@ -73,7 +73,8 @@ private fun renderWeek(context: Context, result: StatisticsHelper.WeekBalance): 
             if (width > 940f) ink.textSize = size * 940f / width
             canvas.drawText(text, 70f, y, ink)
         }
-        line("FoodRadar   /   7 TAGE", 90f, 32f, true)
+        // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt.
+        line("FridgeSave   /   7 TAGE", 90f, 32f, true)
         line("Meine Wochen-Sparbilanz", 182f, 68f)
         line("Gerettete Lebensmittel · Schätzung", 277f, 38f, true)
         line("${result.count} Verbrauchsbuchungen", 346f, 54f)

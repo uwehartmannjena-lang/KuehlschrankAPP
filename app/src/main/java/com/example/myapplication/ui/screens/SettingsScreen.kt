@@ -3202,8 +3202,9 @@ fun LegalComplianceSection(modifier: Modifier = Modifier) {
         iconColor = MaterialTheme.colorScheme.primary
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt.
             Text(
-                "Transparenz und Schutz deiner Daten stehen bei FoodRadar an erster Stelle. Hier findest du unsere Richtlinien und rechtlichen Hinweise:",
+                "Transparenz und Schutz deiner Daten stehen bei FridgeSave an erster Stelle. Hier findest du unsere Richtlinien und rechtlichen Hinweise:",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -3320,7 +3321,7 @@ internal fun buildTesterDiagnosticReport(
         logs.takeLast(maxLogEntries).joinToString(separator = "\n")
     }
     return buildString {
-        appendLine("=== FoodRadar – Beta-Diagnosebericht ===")
+        appendLine("=== FridgeSave – Beta-Diagnosebericht ===")
         appendLine("App-Version: $appVersion")
         appendLine("Gerät: $deviceModel (Android SDK $sdkInt)")
         appendLine("Protokolleinträge (${logs.size} gesamt, letzte ${minOf(logs.size, maxLogEntries)}):")
@@ -3356,7 +3357,7 @@ fun BetaTesterFeedbackSection(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "Du testest aktuell die Vorabversion von FoodRadar. Falls ein Kassenbon nicht erkannt wird oder ein Anzeigefehler auftritt, kannst du hier direkt einen Diagnosebericht mit den letzten ${minOf(logs.size, 40)} App-Logs teilen.",
+                text = "Du testest aktuell die Vorabversion von FridgeSave. Falls ein Kassenbon nicht erkannt wird oder ein Anzeigefehler auftritt, kannst du hier direkt einen Diagnosebericht mit den letzten ${minOf(logs.size, 40)} App-Logs teilen.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -3371,7 +3372,7 @@ fun BetaTesterFeedbackSection(modifier: Modifier = Modifier) {
                     )
                     val sendIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
-                        putExtra(Intent.EXTRA_SUBJECT, "FoodRadar Beta-Feedback (v$appVersion)")
+                        putExtra(Intent.EXTRA_SUBJECT, "FridgeSave Beta-Feedback (v$appVersion)")
                         putExtra(Intent.EXTRA_TEXT, report)
                     }
                     try {
@@ -3398,7 +3399,7 @@ fun BetaTesterFeedbackSection(modifier: Modifier = Modifier) {
                     )
                     try {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                        clipboard?.setPrimaryClip(ClipData.newPlainText("FoodRadar Diagnosebericht", report))
+                        clipboard?.setPrimaryClip(ClipData.newPlainText("FridgeSave Diagnosebericht", report))
                         Toast.makeText(context, "Diagnosebericht in die Zwischenablage kopiert.", Toast.LENGTH_SHORT).show()
                     } catch (_: Exception) {
                         Toast.makeText(context, "Kopieren fehlgeschlagen.", Toast.LENGTH_SHORT).show()

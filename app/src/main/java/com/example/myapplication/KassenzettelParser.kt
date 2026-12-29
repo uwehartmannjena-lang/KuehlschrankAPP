@@ -684,30 +684,69 @@ object KassenzettelParser {
         return false
     }
 
-    // FIX: Robustes Stitch-First OCR-Seiten-Merging mit 50-Zeilen-Fenster, OCR-Dreher-Toleranz (>= 0.72) und Gap/Skip-Toleranz (Quote >= 65 %).
-    fun stitchOcrPages(pageLines: List<List<String>>): List<String> {
-        val nonEmptyPages = pageLines
-            .map { lines -> lines.map { it.trim() }.filter { it.isNotBlank() } }
-            .filter { it.isNotEmpty() }
-        if (nonEmptyPages.isEmpty()) return emptyList()
-        if (nonEmptyPages.size == 1) return nonEmptyPages.first()
+    data class PageOverlap(
+        val fromPageIndex: Int,
+        val toPageIndex: Int,
+        val matchedAnchors: Int,
+        val overlapLineNorms: Set<String> = emptySet()
+    )
 
-        val stitched = nonEmptyPages.first().toMutableList()
-        val stitchedNorm = stitched.map { normalizeLineForStitching(it) }.toMutableList()
+    data class UncertainPageTransition(
+        val fromPageIndex: Int,
+        val toPageIndex: Int,
+        val reason: String
+    )
 
-        for (pageIdx in 1 until nonEmptyPages.size) {
-            val nextPage = nonEmptyPages[pageIdx]
-            val nextNorm = nextPage.map { normalizeLineForStitching(it) }
+    data class StitchResult(
+        val lines: List<String>,
+        val overlaps: List<PageOverlap> = emptyList(),
+        val uncertainTransitions: List<UncertainPageTransition> = emptyList(),
+        val removedLineCount: Int = 0
+    )
 
+    // FIX: Überlappungen nur am tatsächlichen Seitenübergang; abweichende Preise und nicht
+    // zugeordnete Zeilen niemals als Duplikat verwerfen. Unklare Ein-Zeilen-Übergänge bleiben erhalten.
+    fun stitchOcrPages(pageLines: List<List<String>>): List<String> =
+        stitchOcrPagesDetailed(pageLines).lines
+
+    fun stitchOcrPagesDetailed(pageLines: List<List<String>>): StitchResult {
+        val indexedPages = pageLines.mapIndexedNotNull { pageIndex, lines ->
+            val cleaned = lines.map { it.trim() }.filter { it.isNotBlank() }
+            if (cleaned.isEmpty()) null else pageIndex to cleaned
+        }
+        if (indexedPages.isEmpty()) return StitchResult(emptyList())
+        if (indexedPages.size == 1) return StitchResult(indexedPages.first().second)
+
+        val rawTotalLines = indexedPages.sumOf { it.second.size }
+
+        fun prices(line: String): List<String> = PRICE_REGEX.findAll(line)
+            .map { it.groupValues[1].replace(',', '.') }.toList()
+
+        fun isUnpricedHeader(line: String): Boolean {
+            if (PRICE_REGEX.containsMatchIn(line)) return false
+            val upper = line.uppercase(Locale.ROOT)
+            return isAddressOrHeaderLine(line, upper) || isHeaderOrNoiseLine(line, upper)
+        }
+
+        data class Overlap(val pairs: List<Pair<Int, Int>>, val anchors: Int, val span: Int, val ratio: Double)
+        var stitched = indexedPages.first().second.toMutableList()
+        val confirmedOverlaps = mutableListOf<PageOverlap>()
+        val uncertainTransitions = mutableListOf<UncertainPageTransition>()
+
+        for (stepIdx in 1 until indexedPages.size) {
+            val prevPageIndex = indexedPages[stepIdx - 1].first
+            val (nextPageIndex, nextPage) = indexedPages[stepIdx]
+            val stitchedNorm = stitched.map(::normalizeLineForStitching)
+            val nextNorm = nextPage.map(::normalizeLineForStitching)
+            val previousPrices = stitched.map(::prices)
+            val nextPrices = nextPage.map(::prices)
             val tailSearchStart = (stitched.size - 50).coerceAtLeast(0)
             val headSearchLimit = minOf(nextPage.size, 50)
 
-            var bestMatchedAnchors = 0
-            var bestSpanLen = 0
-            var bestNextEndIdx = -1
-            var bestPrevEndIdx = stitched.size
-
             fun linesMatchAt(idxA: Int, idxB: Int): Boolean {
+                val aPrices = previousPrices[idxA]
+                val bPrices = nextPrices[idxB]
+                if (aPrices.isNotEmpty() && bPrices.isNotEmpty() && aPrices != bPrices) return false
                 val a = stitchedNorm[idxA]
                 val b = nextNorm[idxB]
                 return if (a.isBlank() && b.isBlank()) {
@@ -717,37 +756,37 @@ object KassenzettelParser {
                 }
             }
 
+            // Ein späterer Start auf der neuen Seite ist nur hinter eindeutigen
+            // Kopfzeilen zulässig, nicht hinter anderen (möglicherweise gekauften) Artikeln.
+            val starts = (0 until headSearchLimit).takeWhile { j ->
+                j == 0 || isUnpricedHeader(nextPage[j - 1])
+            }
+            var best: Overlap? = null
             for (i in tailSearchStart until stitched.size) {
                 if (stitchedNorm[i].isBlank()) continue
-                for (j in 0 until headSearchLimit) {
-                    if (!stitchLinesMatch(stitchedNorm[i], nextNorm[j])) continue
+                for (j in starts) {
+                    if (!linesMatchAt(i, j)) continue
 
                     var curA = i
                     var curB = j
-                    var matchedLines = 0
                     var matchedAnchors = 0
                     var totalSteps = 0
-                    var lastMatchEndA = i
-                    var lastMatchEndB = j
+                    val pairs = mutableListOf<Pair<Int, Int>>()
 
                     while (curA < stitched.size && curB < nextPage.size) {
                         if (linesMatchAt(curA, curB)) {
-                            matchedLines++
+                            pairs.add(curA to curB)
                             if (stitchedNorm[curA].isNotBlank()) matchedAnchors++
                             totalSteps++
                             curA++
                             curB++
-                            lastMatchEndA = curA
-                            lastMatchEndB = curB
                         } else {
-                            // Mindestens 1 nicht-passende Zwischenzeile (Skip/Gap oder OCR-Ausreißer) tolerieren
                             val canSubstitute = curA + 1 < stitched.size && curB + 1 < nextPage.size &&
                                 linesMatchAt(curA + 1, curB + 1)
                             val canSkipA = curA + 1 < stitched.size && linesMatchAt(curA + 1, curB)
                             val canSkipB = curB + 1 < nextPage.size && linesMatchAt(curA, curB + 1)
                             val canSkip2 = curA + 2 < stitched.size && curB + 2 < nextPage.size &&
                                 linesMatchAt(curA + 2, curB + 2)
-
                             when {
                                 canSubstitute -> {
                                     totalSteps++
@@ -772,50 +811,112 @@ object KassenzettelParser {
                         }
                     }
 
-                    val spanLen = maxOf(lastMatchEndA - i, lastMatchEndB - j)
-                    val ratio = if (totalSteps > 0) matchedLines.toDouble() / totalSteps.toDouble() else 0.0
-                    if (matchedAnchors >= 2 && ratio >= 0.65) {
-                        val isBetter = matchedAnchors > bestMatchedAnchors ||
-                            (matchedAnchors == bestMatchedAnchors && spanLen > bestSpanLen) ||
-                            (matchedAnchors == bestMatchedAnchors && spanLen == bestSpanLen && lastMatchEndA > bestPrevEndIdx)
-                        if (isBetter) {
-                            bestMatchedAnchors = matchedAnchors
-                            bestSpanLen = spanLen
-                            bestPrevEndIdx = lastMatchEndA
-                            bestNextEndIdx = lastMatchEndB
-                        }
+                    val lastPair = pairs.lastOrNull() ?: continue
+                    // Ein Treffer irgendwo in den letzten 50 Zeilen ist noch keine
+                    // Seitenüberlappung. Das Ende der bisherigen Seite muss passen.
+                    if (lastPair.first != stitched.lastIndex) continue
+                    val ratio = if (totalSteps > 0) pairs.size.toDouble() / totalSteps else 0.0
+                    val span = maxOf(lastPair.first - i + 1, lastPair.second - j + 1)
+                    if (matchedAnchors < 2 || ratio < 0.65) continue
+                    val previous = best
+                    if (previous == null || matchedAnchors > previous.anchors ||
+                        (matchedAnchors == previous.anchors && ratio > previous.ratio) ||
+                        (matchedAnchors == previous.anchors && ratio == previous.ratio && span > previous.span)
+                    ) {
+                        best = Overlap(pairs.toList(), matchedAnchors, span, ratio)
                     }
                 }
             }
 
-            if (bestMatchedAnchors >= 2 && bestNextEndIdx >= 0) {
-                while (stitched.size > bestPrevEndIdx) {
-                    stitched.removeAt(stitched.lastIndex)
-                    stitchedNorm.removeAt(stitchedNorm.lastIndex)
-                }
-                for (idx in bestNextEndIdx until nextPage.size) {
-                    stitched.add(nextPage[idx])
-                    stitchedNorm.add(nextNorm[idx])
-                }
-            } else {
-                // FIX: Fallback für knappe 2-Seiten-Überlappungen mit genau 1 starker gemeinsamer Grenz-Zeile.
+            val overlap = best
+            if (overlap == null) {
+                // Ein einziger gleicher Artikel am Übergang kann ein echter Doppel-Kauf sein.
+                // Den bestehenden Ein-Zeilen-Fallback nur für sichere, identische Kopf-/Adresszeilen nutzen.
                 val lastIdx = stitched.lastIndex
-                if (lastIdx >= 0 && nextPage.isNotEmpty() &&
-                    stitchedNorm[lastIdx].length >= 10 &&
-                    stitchLinesMatch(stitchedNorm[lastIdx], nextNorm[0])
+                if (lastIdx >= 0 && stitchedNorm[lastIdx].length >= 10 &&
+                    stitched[lastIdx] == nextPage[0] && isUnpricedHeader(stitched[lastIdx])
                 ) {
-                    for (idx in 1 until nextPage.size) {
-                        stitched.add(nextPage[idx])
-                        stitchedNorm.add(nextNorm[idx])
-                    }
+                    confirmedOverlaps.add(
+                        PageOverlap(
+                            fromPageIndex = prevPageIndex,
+                            toPageIndex = nextPageIndex,
+                            matchedAnchors = 1,
+                            overlapLineNorms = setOf(stitchedNorm[lastIdx]).filter { it.isNotBlank() }.toSet()
+                        )
+                    )
+                    stitched.addAll(nextPage.drop(1))
                 } else {
+                    val singleBoundaryMatch = lastIdx >= 0 && nextPage.isNotEmpty() &&
+                        stitchedNorm[lastIdx].isNotBlank() &&
+                        linesMatchAt(lastIdx, 0)
+                    val reason = if (singleBoundaryMatch) {
+                        "Einzelne gleiche Zeile am Übergang – bitte prüfen"
+                    } else {
+                        "Kein sicherer Seitenübergang erkannt – bitte prüfen"
+                    }
+                    uncertainTransitions.add(
+                        UncertainPageTransition(
+                            fromPageIndex = prevPageIndex,
+                            toPageIndex = nextPageIndex,
+                            reason = reason
+                        )
+                    )
                     stitched.addAll(nextPage)
-                    stitchedNorm.addAll(nextNorm)
                 }
+                continue
             }
+
+            val overlapStartPrev = overlap.pairs.first().first
+            val overlapEndNext = overlap.pairs.last().second
+            val overlapNorms = buildSet {
+                stitchedNorm.subList(overlapStartPrev, stitchedNorm.size)
+                    .filter { it.isNotBlank() }
+                    .forEach(::add)
+                nextNorm.subList(0, (overlapEndNext + 1).coerceAtMost(nextNorm.size))
+                    .filter { it.isNotBlank() }
+                    .forEach(::add)
+            }
+            confirmedOverlaps.add(
+                PageOverlap(
+                    fromPageIndex = prevPageIndex,
+                    toPageIndex = nextPageIndex,
+                    matchedAnchors = overlap.anchors,
+                    overlapLineNorms = overlapNorms
+                )
+            )
+
+            // Nur tatsächlich zugeordnete Zeilen zusammenführen. Lücken aus beiden
+            // Aufnahmen in Reihenfolge behalten, auch bei abweichender OCR/Preiszeile.
+            val merged = mutableListOf<String>()
+            var previousCursor = 0
+            var nextCursor = overlap.pairs.first().second
+            for ((previousIndex, nextIndex) in overlap.pairs) {
+                merged.addAll(stitched.subList(previousCursor, previousIndex))
+                merged.addAll(nextPage.subList(nextCursor, nextIndex))
+                // War der Preis in der ersten Aufnahme nicht lesbar, den vollständigen
+                // Text aus der zweiten bevorzugen statt die Preisangabe zu verlieren.
+                merged.add(
+                    if (previousPrices[previousIndex].isEmpty() && nextPrices[nextIndex].isNotEmpty()) {
+                        nextPage[nextIndex]
+                    } else {
+                        stitched[previousIndex]
+                    }
+                )
+                previousCursor = previousIndex + 1
+                nextCursor = nextIndex + 1
+            }
+            merged.addAll(stitched.subList(previousCursor, stitched.size))
+            merged.addAll(nextPage.subList(nextCursor, nextPage.size))
+            stitched = merged
         }
 
-        return stitched
+        val removedCount = (rawTotalLines - stitched.size).coerceAtLeast(0)
+        return StitchResult(
+            lines = stitched,
+            overlaps = confirmedOverlaps,
+            uncertainTransitions = uncertainTransitions,
+            removedLineCount = removedCount
+        )
     }
 
     // FIX: Ausreißer-Vergleichspreise (z. B. verrutschte Zwischensumme 79,18 € -> -76 €) herausfiltern.
@@ -827,8 +928,11 @@ object KassenzettelParser {
         return true
     }
 
-    // FIX: Cross-Page- und OCR-Dreher-Duplikat-Sicherung (erkennt z. B. "Felix Knattbermi" vs. "Felix Knaliber Mi", behält exakte Doppelkäufe derselben Seite).
-    fun deduplicateCrossPageProducts(products: List<Product>): List<Product> {
+    // FIX: Seitenübergreifende Duplikate nur noch bei nachgewiesener Seitenüberlappung entfernen; echte Doppelkäufe auf getrennten Seiten behalten.
+    fun deduplicateCrossPageProducts(
+        products: List<Product>,
+        confirmedOverlaps: List<PageOverlap> = emptyList()
+    ): List<Product> {
         if (products.size <= 1) return products
         val result = mutableListOf<Product>()
         for (candidate in products) {
@@ -838,8 +942,17 @@ object KassenzettelParser {
                 if (existNorm.isBlank()) {
                     false
                 } else if (existing.pageIndex != candidate.pageIndex) {
-                    // FIX: Nur dann überlappende Artikel zusammenlegen, wenn Name UND Preis/Menge wirklich zueinander passen.
-                    existing.quantity == candidate.quantity &&
+                    val minPage = minOf(existing.pageIndex, candidate.pageIndex)
+                    val maxPage = maxOf(existing.pageIndex, candidate.pageIndex)
+                    val matchingOverlap = confirmedOverlaps.firstOrNull { overlap ->
+                        overlap.fromPageIndex == minPage && overlap.toPageIndex == maxPage &&
+                            (overlap.overlapLineNorms.isEmpty() ||
+                                overlap.overlapLineNorms.any { norm ->
+                                    stitchLinesMatch(candNorm, norm) || stitchLinesMatch(existNorm, norm)
+                                })
+                    }
+                    matchingOverlap != null &&
+                        existing.quantity == candidate.quantity &&
                         abs(existing.price - candidate.price) <= 0.03 &&
                         stitchLinesMatch(existNorm, candNorm)
                 } else {

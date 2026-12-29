@@ -212,7 +212,12 @@ class EnrichmentWorker(private val context: Context, workerParams: WorkerParamet
         try {
             val db = AppDatabase.getDatabase(context)
             val dao = db.fridgeItemDao()
-            val api = OpenFoodFactsApi.create()
+            val marketDb = MarketProductDatabase.getInstance(context)
+            val productRepo = ProductRepository(
+                dao = dao,
+                marketProductDao = marketDb.marketProductDao(),
+                productDao = marketDb.productDao()
+            )
 
             // Hole alle Items, die kein Bild oder 0 kcal haben
             val itemsToEnrich = dao.getAllFridgeItems().first().filter { it.imageUrl == null || it.kcal == 0 }.take(10) // Max 10 pro Durchlauf um API zu schonen
@@ -225,23 +230,23 @@ class EnrichmentWorker(private val context: Context, workerParams: WorkerParamet
                 var newNutri = item.nutriScore
                 var newBrand = item.brand
 
-                val bcode = item.barcode
-                if (bcode != null) {
-                    val res = api.getProduktByBarcode(bcode)
-                    if (res.status == 1 && res.product != null) {
-                        newImg = res.product.imageUrl ?: newImg
-                        newKcal = res.product.nutriments?.kcal100g?.toInt() ?: newKcal
-                        newNutri = res.product.nutriScore ?: newNutri
-                        newBrand = res.product.marke ?: newBrand
+                val bcode = item.barcode?.trim()
+                if (!bcode.isNullOrBlank()) {
+                    val res = productRepo.lookupBarcode(bcode)
+                    if (res is BarcodeScanResult.Success) {
+                        newImg = res.imageUrl ?: newImg
+                        newKcal = res.caloriesKcal?.toInt() ?: newKcal
+                        newNutri = res.nutriScore ?: newNutri
+                        newBrand = res.brand ?: newBrand
                         updated = true
                     }
                 }
 
                 if (!updated) {
-                    val searchRes = api.searchProduktByName(item.name)
-                    if (searchRes.products?.isNotEmpty() == true) {
-                        val p = searchRes.products.first()
-                        newImg = p.imageUrl ?: newImg
+                    val matches = productRepo.searchFoodsWithUsdaFallback(item.name)
+                    if (matches.isNotEmpty()) {
+                        val p = matches.first()
+                        newImg = p.imageFrontUrl ?: p.imageUrl ?: newImg
                         newKcal = p.nutriments?.kcal100g?.toInt() ?: newKcal
                         newNutri = p.nutriScore ?: newNutri
                         newBrand = p.marke ?: newBrand

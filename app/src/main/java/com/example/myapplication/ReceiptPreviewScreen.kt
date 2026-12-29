@@ -16,6 +16,8 @@
 package com.example.myapplication
 
 import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -145,6 +147,8 @@ fun ReceiptPreviewScreen(
     val detectedPurchaseDate by viewModel.detectedPurchaseDate.collectAsState()
     val isPurchaseDateDetected by viewModel.isPurchaseDateDetected.collectAsState()
     val removedOverlapCount by viewModel.removedOverlapCount.collectAsState()
+    val uncertainTransitions by viewModel.uncertainPageTransitions.collectAsState(initial = emptyList())
+    val isRetakingPage by viewModel.isRetakingPage.collectAsState(initial = false)
     var showPurchaseDatePicker by remember { mutableStateOf(false) }
     val showEmailDialog by viewModel.showEmailReceiptSelectionDialog.collectAsState()
     val foundReceipts by viewModel.foundEmailReceipts.collectAsState()
@@ -362,6 +366,9 @@ fun ReceiptPreviewScreen(
                     focusedNormalizedY = focusedProduct?.normalizedY,
                     focusedArticleName = focusedProduct?.name,
                     onResetZoom = { focusedProductIndex = null },
+                    viewModel = viewModel,
+                    uncertainTransitions = uncertainTransitions,
+                    isRetaking = isRetakingPage,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
             }
@@ -900,12 +907,27 @@ fun ReceiptPagesPreviewPager(
     focusedNormalizedY: Float? = null,
     focusedArticleName: String? = null,
     onResetZoom: () -> Unit = {},
+    viewModel: ReceiptScanViewModel? = null,
+    uncertainTransitions: List<KassenzettelParser.UncertainPageTransition> = emptyList(),
+    isRetaking: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     if (pages.isEmpty()) return
     var currentPage by remember(pages.size) { mutableStateOf(0) }
     var isLineZoomActive by remember { mutableStateOf(false) }
     var showZoomDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val safeIndex = currentPage.coerceIn(0, pages.lastIndex)
+
+    val retakeLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null && viewModel != null) {
+            viewModel.replaceReceiptPage(context, safeIndex, uri)
+        }
+    }
+
+    val pageTransitionWarning = uncertainTransitions.firstOrNull { it.fromPageIndex == safeIndex || it.toPageIndex == safeIndex }
 
     // Automatischer Wechsel auf die passende Bon-Seite & Aktivierung des Zeilen-Zooms bei Artikel-Auswahl
     LaunchedEffect(focusedPageIndex, focusedBoundingBox, focusedNormalizedBox, focusedNormalizedY, focusedArticleName) {
@@ -918,8 +940,6 @@ fun ReceiptPagesPreviewPager(
             isLineZoomActive = false
         }
     }
-
-    val safeIndex = currentPage.coerceIn(0, pages.lastIndex)
     val currentBmp = pages[safeIndex]
     val activeBoxOnThisPage = remember(
         currentBmp,
@@ -954,6 +974,42 @@ fun ReceiptPagesPreviewPager(
         )
     ) {
         Column(modifier = Modifier.padding(8.dp)) {
+            if (pageTransitionWarning != null) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp)
+                        .clickable {
+                            val target = if (pageTransitionWarning.toPageIndex != safeIndex) pageTransitionWarning.toPageIndex else pageTransitionWarning.fromPageIndex
+                            if (target in pages.indices) {
+                                currentPage = target
+                                isLineZoomActive = false
+                            }
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Warning,
+                            contentDescription = "Bitte prüfen",
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "${pageTransitionWarning.reason} • Bitte prüfen (Antippen zum Springen)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1157,6 +1213,43 @@ fun ReceiptPagesPreviewPager(
                                     softWrap = false
                                 )
                             }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.clickable(enabled = !isRetaking) {
+                            retakeLauncher.launch("image/*")
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (isRetaking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = "Seite neu aufnehmen",
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(3.dp))
+                            Text(
+                                text = if (isRetaking) "Wird eingelesen…" else "Seite neu aufnehmen",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
 

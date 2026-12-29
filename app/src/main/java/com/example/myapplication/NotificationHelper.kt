@@ -145,7 +145,8 @@ object NotificationHelper {
         if (expiringItems.size > MAX_INBOX_LINES) {
             inboxStyle.setSummaryText("+ ${expiringItems.size - MAX_INBOX_LINES} weitere Artikel")
         } else {
-            inboxStyle.setSummaryText("FoodRadar • Vorrat prüfen")
+            // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt.
+            inboxStyle.setSummaryText("FridgeSave • Vorrat prüfen")
         }
 
         val notification = NotificationCompat.Builder(context, EXPIRY_CHANNEL_ID)

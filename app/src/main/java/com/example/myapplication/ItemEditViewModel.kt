@@ -161,72 +161,77 @@ class ItemEditViewModel(
         _uiState.value = _uiState.value.copy(isScanning = true, errorMessage = null)
         viewModelScope.launch {
             try {
-                val result = openFoodFactsRepository.fetchScannedProduct(cleanBarcode)
-                result.fold(
-                    onSuccess = { productDetails ->
-                        if (productDetails != null && !productDetails.name.isBlank()) {
-                            val productName = productDetails.name.trim()
-                            val officialPhotoUrl = productDetails.imageUrl?.trim()?.takeIf { it.isNotBlank() }
-                            val effectiveImageUrl = officialPhotoUrl ?: _uiState.value.imageUrl
-                            val detectedCategory = productDetails.category?.takeIf { it.isNotBlank() }
-                                ?: openFoodFactsRepository.mapOpenFoodFactsCategory(productDetails.rawCategories, productDetails.categoriesTags)
+                val app = getApplication<Application>()
+                val marketDb = com.example.myapplication.data.MarketProductDatabase.getInstance(app)
+                val productRepo = com.example.myapplication.data.ProductRepository(
+                    dao = AppDatabase.getDatabase(app).fridgeItemDao(),
+                    marketProductDao = marketDb.marketProductDao(),
+                    productDao = marketDb.productDao(),
+                    openFoodFactsRepository = openFoodFactsRepository
+                )
+                when (val scanResult = productRepo.lookupBarcode(cleanBarcode)) {
+                    is com.example.myapplication.data.BarcodeScanResult.Success -> {
+                        val productName = scanResult.name.trim()
+                        val officialPhotoUrl = scanResult.imageUrl?.trim()?.takeIf { it.isNotBlank() }
+                        val effectiveImageUrl = officialPhotoUrl ?: _uiState.value.imageUrl
+                        val detectedCategory = scanResult.category.takeIf { it.isNotBlank() } ?: "Sonstiges"
 
-                            _uiState.value = _uiState.value.copy(
-                                isScanning = false,
-                                barcode = cleanBarcode,
-                                name = productName,
-                                brand = productDetails.brand ?: _uiState.value.brand,
-                                imageUrl = effectiveImageUrl,
-                                category = detectedCategory,
-                                nutriScore = productDetails.nutriScore?.uppercase() ?: _uiState.value.nutriScore,
-                                calories = productDetails.calories ?: _uiState.value.calories,
-                                errorMessage = null
+                        _uiState.value = _uiState.value.copy(
+                            isScanning = false,
+                            barcode = cleanBarcode,
+                            name = productName,
+                            brand = scanResult.brand ?: _uiState.value.brand,
+                            imageUrl = effectiveImageUrl,
+                            category = detectedCategory,
+                            nutriScore = scanResult.nutriScore?.uppercase(java.util.Locale.ROOT) ?: _uiState.value.nutriScore,
+                            calories = scanResult.caloriesKcal?.toInt()?.toString() ?: _uiState.value.calories,
+                            errorMessage = null
+                        )
+
+                        // Lern-Logik: Mapping automatisch in das UserLearnedDao eintragen
+                        withContext(Dispatchers.IO) {
+                            userLearnedDao.insertCorrection(
+                                UserLearnedCorrection(
+                                    receiptRawText = cleanBarcode,
+                                    correctedName = productName,
+                                    imageUrl = effectiveImageUrl.takeIf { it.isNotBlank() }
+                                )
                             )
-
-                            // Lern-Logik: Mapping automatisch in das UserLearnedDao eintragen
-                            withContext(Dispatchers.IO) {
+                            val originName = initialOcrText?.trim()?.takeIf { it.isNotBlank() }
+                                ?: initialItem?.name?.trim()?.takeIf { it.isNotBlank() }
+                            if (!originName.isNullOrBlank() && originName != cleanBarcode && originName != productName) {
                                 userLearnedDao.insertCorrection(
                                     UserLearnedCorrection(
-                                        receiptRawText = cleanBarcode,
+                                        receiptRawText = originName,
                                         correctedName = productName,
                                         imageUrl = effectiveImageUrl.takeIf { it.isNotBlank() }
                                     )
                                 )
-                                val originName = initialOcrText?.trim()?.takeIf { it.isNotBlank() }
-                                    ?: initialItem?.name?.trim()?.takeIf { it.isNotBlank() }
-                                if (!originName.isNullOrBlank() && originName != cleanBarcode && originName != productName) {
-                                    userLearnedDao.insertCorrection(
-                                        UserLearnedCorrection(
-                                            receiptRawText = originName,
-                                            correctedName = productName,
-                                            imageUrl = effectiveImageUrl.takeIf { it.isNotBlank() }
-                                        )
-                                    )
-                                }
                             }
-
-                            ReceiptImportSanitizer.addLearnedCorrection(cleanBarcode, productName)
-                            MarketDictionaryHelper.addLearnedCorrectionWithImage(
-                                cleanBarcode,
-                                productName,
-                                effectiveImageUrl.takeIf { it.isNotBlank() }
-                            )
-
-                            checkWasteHistory(productName)
-
-                            onResult?.invoke(true, null)
-                        } else {
-                            val notFoundMsg = "Kein Produkt bei Open Food Facts gefunden."
-                            _uiState.value = _uiState.value.copy(
-                                isScanning = false,
-                                barcode = cleanBarcode,
-                                errorMessage = notFoundMsg
-                            )
-                            onResult?.invoke(false, notFoundMsg)
                         }
-                    },
-                    onFailure = { throwable ->
-                        val errorMsg = "Fehler beim Laden: ${throwable.localizedMessage ?: "Verbindungsfehler"}"
+
+                        ReceiptImportSanitizer.addLearnedCorrection(cleanBarcode, productName)
+                        MarketDictionaryHelper.addLearnedCorrectionWithImage(
+                            cleanBarcode,
+                            productName,
+                            effectiveImageUrl.takeIf { it.isNotBlank() }
+                        )
+
+                        checkWasteHistory(productName)
+
+                        onResult?.invoke(true, null)
+                    }
+                    is com.example.myapplication.data.BarcodeScanResult.Failure.NotFound -> {
+                        val notFoundMsg = "Kein Produkt in den offenen Produktdatenbanken gefunden."
+                        _uiState.value = _uiState.value.copy(
+                            isScanning = false,
+                            barcode = cleanBarcode,
+                            errorMessage = notFoundMsg
+                        )
+                        onResult?.invoke(false, notFoundMsg)
+                    }
+                    is com.example.myapplication.data.BarcodeScanResult.Failure.NetworkError -> {
+                        val errorMsg = "Fehler beim Laden: ${scanResult.throwable.localizedMessage ?: "Verbindungsfehler"}"
                         _uiState.value = _uiState.value.copy(
                             isScanning = false,
                             barcode = cleanBarcode,
@@ -234,7 +239,7 @@ class ItemEditViewModel(
                         )
                         onResult?.invoke(false, errorMsg)
                     }
-                )
+                }
             } catch (e: Exception) {
                 val errorMsg = "Fehler beim Scannen: ${e.localizedMessage ?: "Unbekannter Fehler"}"
                 _uiState.value = _uiState.value.copy(

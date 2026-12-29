@@ -100,7 +100,7 @@ class StatisticsHelperTest {
             freshnessScore = 90
         )
 
-        assertTrue(report.startsWith("FoodRadar – Statistikbericht (Dieser Monat)"))
+        assertTrue(report.startsWith("FridgeSave – Statistikbericht (Dieser Monat)"))
         assertFalse(report.contains("FrischeRadar"))
         assertTrue(report.contains("Dieser Monat"))
         assertTrue(report.contains("35,50 €"))

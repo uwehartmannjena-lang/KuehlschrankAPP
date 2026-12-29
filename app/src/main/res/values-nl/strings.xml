@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- FIX: Alle UI-Texte in SettingsScreen.kt vollständig auf stringResource in 9 Sprachen umgestellt. -->
-    <string name="app_name">FoodRadar</string>
+    <string name="app_name">FridgeSave</string>
     <string name="app_subtitle">Voorraad &amp; Versheid Tracker</string>
     <string name="vorrat">Voorraad</string>
     <string name="einkauf">Boodschappen</string>
@@ -348,7 +348,7 @@
     <string name="view_nutrition">Voedingswaarden</string>
 
     <!-- ONBOARDING &amp; TOUR -->
-    <string name="onboarding_title_welcome">Welkom bij FoodRadar</string>
+    <string name="onboarding_title_welcome">Welkom bij FridgeSave</string>
     <string name="onboarding_title_scan">Kassabon &amp; Barcode Scan</string>
     <string name="onboarding_title_offers">Aanbiedingen-Radar &amp; Volglijst</string>
     <string name="onboarding_btn_skip">Overslaan</string>
@@ -424,7 +424,7 @@
     <string name="rescue_plan_search_recipe">Recept Zoeken</string>
     <string name="rescue_plan_add_missing">Ontbrekende kopen</string>
     <string name="rescue_plan_desc">Reddingsplan Overzicht</string>
-    <string name="widget_title">FoodRadar – Vandaag Opmaken</string>
+    <string name="widget_title">FridgeSave – Vandaag Opmaken</string>
     <string name="widget_empty">Geen naderende voorraad</string>
     <string name="widget_scan_btn">Bon Scannen</string>
     <string name="widget_desc">Toont je meest urgente artikelen</string>
@@ -481,7 +481,7 @@
     <string name="widget_info_tomorrow">Nog 1 dag</string>
     <string name="widget_info_days">Nog %1$d dagen</string>
     <string name="settings_help_title">Instellingen Hulp &amp; Overzicht</string>
-    <string name="settings_help_welcome">Welkom bij FoodRadar Instellingen 🍏</string>
+    <string name="settings_help_welcome">Welkom bij FridgeSave Instellingen 🍏</string>
     <string name="settings_help_bullet_1">• Ontwerp &amp; Weergave: Pas kleurenthema\'s, achtergronden en 3D-kaartstijlen aan.</string>
     <string name="settings_help_bullet_2">• Voorraad, houdbaarheid &amp; eenheden: Beheer huishoudgrootte en drempels.</string>
     <string name="settings_help_bullet_3">• Scan, AI &amp; automatisering: Configureer barcodescanner, offline AI en opschoning.</string>
@@ -532,25 +532,25 @@
     <string name="email_guide_tab_forwarding">Doorsturen</string>
     <string name="email_guide_gmail_step_1">Schakel tweestapsverificatie (2FA) in voor je Google-account.</string>
     <string name="email_guide_gmail_step_2">Open myaccount.google.com/apppasswords in je browser.</string>
-    <string name="email_guide_gmail_step_3">Voer „FoodRadar“ in als app-naam en maak een app-wachtwoord aan.</string>
-    <string name="email_guide_gmail_step_4">Plak de 16-tekencode als app-wachtwoord in FoodRadar.</string>
+    <string name="email_guide_gmail_step_3">Voer „FridgeSave“ in als app-naam en maak een app-wachtwoord aan.</string>
+    <string name="email_guide_gmail_step_4">Plak de 16-tekencode als app-wachtwoord in FridgeSave.</string>
     <string name="email_guide_gmail_note">Let op: De code wordt maar één keer getoond. Spaties worden automatisch verwijderd. Na het wijzigen van je Google-wachtwoord moet je een nieuw app-wachtwoord aanmaken.</string>
     <string name="email_guide_btn_google">Google-pagina openen</string>
     <string name="email_guide_tonline_step_1">Log in bij Telekom E-Mail Center → tandwiel → Alle instellingen weergeven.</string>
     <string name="email_guide_tonline_step_2">Open Wachtwoorden → stel een „Wachtwoord voor e-mailprogramma\'s“ in.</string>
     <string name="email_guide_tonline_step_3">Of in Telekom Kundencenter: Profiel beheren → Inloggegevens → Overige wachtwoorden.</string>
-    <string name="email_guide_tonline_step_4">Vul dit wachtwoord in FoodRadar in met secureimap.t-online.de (poort 993).</string>
+    <string name="email_guide_tonline_step_4">Vul dit wachtwoord in FridgeSave in met secureimap.t-online.de (poort 993).</string>
     <string name="email_guide_tonline_note">Let op: Het wachtwoord voor e-mailprogramma\'s moet anders zijn dan je gewone Telekom-inlogwachtwoord.</string>
     <string name="email_guide_btn_telekom">Telekom-hulp openen</string>
     <string name="email_guide_gmx_step_1">Log in op GMX of WEB.DE in je browser en open Instellingen.</string>
     <string name="email_guide_gmx_step_2">Ga naar E-mail ontvangen → POP3/IMAP.</string>
     <string name="email_guide_gmx_step_3">Schakel „POP3- en IMAP-toegang toestaan“ in en sla op.</string>
-    <string name="email_guide_gmx_step_4">Vul je gegevens in FoodRadar in (imap.gmx.net of imap.web.de, poort 993).</string>
+    <string name="email_guide_gmx_step_4">Vul je gegevens in FridgeSave in (imap.gmx.net of imap.web.de, poort 993).</string>
     <string name="email_guide_gmx_note">Let op: Toegang wordt na langere inactiviteit automatisch uitgeschakeld. Bij actieve 2FA op GMX maak je een apart app-wachtwoord aan onder Account beheren → Inloggen &amp; beveiliging → App-wachtwoorden.</string>
     <string name="email_guide_btn_gmx">GMX-hulp</string>
     <string name="email_guide_btn_webde">WEB.DE-hulp</string>
     <string name="email_guide_other_icloud_title">iCloud</string>
-    <string name="email_guide_other_icloud_desc">Open account.apple.com → Inloggen en beveiliging → App-specifieke wachtwoorden en maak een wachtwoord voor FoodRadar.</string>
+    <string name="email_guide_other_icloud_desc">Open account.apple.com → Inloggen en beveiliging → App-specifieke wachtwoorden en maak een wachtwoord voor FridgeSave.</string>
     <string name="email_guide_other_yahoo_title">Yahoo</string>
     <string name="email_guide_other_yahoo_desc">Open Accountgegevens → Accountbeveiliging → App-wachtwoorden genereren en beheren.</string>
     <string name="email_guide_other_ionos_title">IONOS / 1&amp;1</string>
@@ -558,7 +558,7 @@
     <string name="email_guide_other_outlook_title">Outlook / Hotmail / Live</string>
     <string name="email_guide_other_outlook_desc">Let op: Vereist OAuth2 / Modern Authentication. Een standaardwachtwoord wordt niet meer ondersteund voor IMAP op privéaccounts.</string>
     <string name="email_guide_btn_apple">Apple-account openen</string>
-    <string name="email_guide_forwarding_tip">Tip: Als je e-mails van T-Online, GMX, WEB.DE of Outlook automatisch naar Gmail doorstuurt, hoef je in FoodRadar alleen je Gmail-adres en 16-cijferig Google-app-wachtwoord in te vullen.</string>
+    <string name="email_guide_forwarding_tip">Tip: Als je e-mails van T-Online, GMX, WEB.DE of Outlook automatisch naar Gmail doorstuurt, hoef je in FridgeSave alleen je Gmail-adres en 16-cijferig Google-app-wachtwoord in te vullen.</string>
     <string name="email_guide_forwarding_pop3_warning">Waarschuwing: Volgens Google stopt het ophalen via POP3 („E-mail uit andere accounts checken“) in Gmail-web in januari 2027 – stel daarom direct automatisch doorsturen in bij je bron-postvak.</string>
     <string name="manual_legend_title">Kleurlegenda:</string>
     <string name="manual_how_it_works">Zo werkt het:</string>
@@ -571,13 +571,13 @@
     <string name="manual_ch_receipt_scan_step_1">Leg de kassabon vlak neer bij helder licht zonder harde schaduwen.</string>
     <string name="manual_ch_receipt_scan_step_2">Fotografeer recht van boven zodat elke regel scherp en volledig zichtbaar is.</string>
     <string name="manual_ch_receipt_scan_step_3">Verdeel erg lange kassabonnen in 2–3 overlappende foto\'s.</string>
-    <string name="manual_ch_receipt_scan_step_4">Deel digitale kassabonnen (bijv. REWE, Netto, Lidl Plus) direct als PDF naar FoodRadar.</string>
+    <string name="manual_ch_receipt_scan_step_4">Deel digitale kassabonnen (bijv. REWE, Netto, Lidl Plus) direct als PDF naar FridgeSave.</string>
     <string name="manual_ch_receipt_preview_title">Voorbeeld controleren &amp; Leren</string>
     <string name="manual_ch_receipt_preview_summary">Controleer het totaal, corrigeer via suggesties, vink non-food/statiegeld uit en onthoud wijzigingen automatisch.</string>
     <string name="manual_ch_receipt_preview_step_1">Gebruik de totaalcontrole bovenaan om herkende prijzen met het bonbedrag te vergelijken.</string>
     <string name="manual_ch_receipt_preview_step_2">Tik op onduidelijke regels en kies de juiste naam uit de suggestielijst.</string>
     <string name="manual_ch_receipt_preview_step_3">Vink non-foodartikelen of statiegeld uit als ze niet in je voorraad hoeven.</string>
-    <string name="manual_ch_receipt_preview_step_4">FoodRadar onthoudt handmatige correcties automatisch voor toekomstige kassabonnen.</string>
+    <string name="manual_ch_receipt_preview_step_4">FridgeSave onthoudt handmatige correcties automatisch voor toekomstige kassabonnen.</string>
     <string name="manual_ch_mhd_title">THT-stoplicht begrijpen</string>
     <string name="manual_ch_mhd_summary">Zie in één oogopslag welke producten vers zijn, bijna verlopen of gecontroleerd moeten worden.</string>
     <string name="manual_ch_mhd_green">Groen: meer dan 3 dagen houdbaar</string>
@@ -595,7 +595,7 @@
     <string name="manual_ch_locations_step_1">Koelkast: ideaal voor verse zuivel, vlees, beleg en kwetsbare groenten.</string>
     <string name="manual_ch_locations_step_2">Vriezer: voor diepvriesproducten en restjes, inclusief ladenummer.</string>
     <string name="manual_ch_locations_step_3">Voorraadkast: voor droge producten, blikken, dranken en houdbare voorraad.</string>
-    <string name="manual_ch_locations_step_4">Minimumvoorraad: Daalt het aantal daaronder, dan zet FoodRadar het artikel automatisch op de boodschappenlijst.</string>
+    <string name="manual_ch_locations_step_4">Minimumvoorraad: Daalt het aantal daaronder, dan zet FridgeSave het artikel automatisch op de boodschappenlijst.</string>
     <string name="manual_ch_smart_title">Slimme extra\'s</string>
     <string name="manual_ch_smart_summary">Aanbiedingenradar, maaltijdplan (THT-redders &amp; recepten), winkelroute per supermarkt plus statistieken &amp; back-up.</string>
     <string name="manual_ch_smart_step_1">Aanbiedingenradar: Vergelijkt je favorieten met actuele folders in jouw regio.</string>
@@ -801,7 +801,7 @@
     <string name="help_gestures_and_design_faq_2_answer" formatted="false">Gebruik de plus- en minknoppen naast elke schuifregelaar.</string>
     <string name="help_pdf_folder_import_title" formatted="false">PDF\'s delen en mappen controleren</string>
     <string name="help_pdf_folder_import_summary" formatted="false">Importeer bestaande digitale bonnen en configureer automatische cheques in een toegestane map.</string>
-    <string name="help_pdf_folder_import_step_1" formatted="false">Open een digitale kassabon in uw dossier- of winkelapp en kies voor Deel met FoodRadar.</string>
+    <string name="help_pdf_folder_import_step_1" formatted="false">Open een digitale kassabon in uw dossier- of winkelapp en kies voor Deel met FridgeSave.</string>
     <string name="help_pdf_folder_import_step_2" formatted="false">U kunt ook de bestandsimport openen vanuit het plusmenu en een PDF of afbeelding kiezen.</string>
     <string name="help_pdf_folder_import_step_3" formatted="false">Voor automatische controles kiest u een map en een interval in de instellingen. Bevestig toegang tot Android-bestanden.</string>
     <string name="help_pdf_folder_import_step_4" formatted="false">Bekijk de verkoper, aankoopdatum, pagina\'s en totalen in het voorbeeld. Bewaar alleen bevestigde artikelen.</string>
@@ -844,7 +844,7 @@
     <string name="help_online_offers" formatted="false">Biedt radar- en detailhandelaarfolders</string>
     <string name="help_local_sync" formatted="false">Webgezel via Wi-Fi en bevestigde apparaatverbindingen</string>
     <string name="help_quick_import_tab" formatted="false">PDF en e-mail</string>
-    <string name="help_quick_pdf_step_1" formatted="false">Open de PDF- of bonafbeelding in de originele app en deel deze met FoodRadar.</string>
+    <string name="help_quick_pdf_step_1" formatted="false">Open de PDF- of bonafbeelding in de originele app en deel deze met FridgeSave.</string>
     <string name="help_quick_pdf_step_2" formatted="false">U kunt ook een bestand kiezen in het plusmenu. Controleer pagina\'s, datum en totalen voordat u deze opslaat.</string>
     <string name="help_quick_email_hint" formatted="false">Configureer een ondersteunde mailbox voor automatisch ophalen. Voor het ophalen van e-mail is internettoegang vereist.</string>
     <string name="help_quick_email_button" formatted="false">Open e-mailinstellingen</string>
@@ -903,12 +903,12 @@
     <string name="fr_left">Beschikbaar voor deze boodschappen: %1$.2f €</string>
     <string name="fr_over">Budget met %1$.2f € overschreden</string>
     <string name="fr_approx">ca. %1$.2f €</string>
-    <!-- // FIX: nl · FoodRadar 6cdb32b -->
+    <!-- // FIX: nl · FridgeSave 6cdb32b -->
     <string name="widget_use_today">Vandaag opmaken</string>
     <string name="rescue_contrast">Hoog contrast</string>
     <string name="rescue_contrast_detail">Duidelijke houdbaarheidskleuren, scherpe randen en ondoorzichtige kaarten</string>
     <string name="rescue_privacy">Privacy in het kort</string>
-    <string name="rescue_privacy_body">FoodRadar bewaart je IMAP-inloggegevens op dit apparaat en gebruikt ze om in te loggen bij je mailprovider. Kassabonnen, voorraad en aangeleerde termen worden op je apparaat verwerkt en opgeslagen. Bij synchroniseren, delen of het maken van back-ups kunnen kopieën buiten de app ontstaan. Het JSON-bestand bevat onder meer je voorraad en aangeleerde termen, maar geen IMAP-wachtwoorden of bonafbeeldingen. Bewaar het bestand veilig in Downloads.</string>
+    <string name="rescue_privacy_body">FridgeSave bewaart je IMAP-inloggegevens op dit apparaat en gebruikt ze om in te loggen bij je mailprovider. Kassabonnen, voorraad en aangeleerde termen worden op je apparaat verwerkt en opgeslagen. Bij synchroniseren, delen of het maken van back-ups kunnen kopieën buiten de app ontstaan. Het JSON-bestand bevat onder meer je voorraad en aangeleerde termen, maar geen IMAP-wachtwoorden of bonafbeeldingen. Bewaar het bestand veilig in Downloads.</string>
     <string name="rescue_export">Gegevens exporteren als JSON</string>
     <string name="rescue_delete_terms">Lokale termen en correcties wissen</string>
     <string name="rescue_delete_logs">Lokaal applogboek wissen</string>
@@ -932,4 +932,7 @@
     <string name="rescue_share">Weekbesparing als afbeelding delen</string>
     <string name="rescue_euros">Ongeveer € %1$.2f bespaard</string>
     <string name="rescue_co2">Ongeveer %1$.2f kg CO₂e vermeden</string>
+    <string name="product_source_label">Bron: %1$s</string>
+    <string name="product_ingredients_label">Ingrediënten (INCI)</string>
+    <string name="product_ingredients_empty">Geen ingrediënten vermeld</string>
 </resources>

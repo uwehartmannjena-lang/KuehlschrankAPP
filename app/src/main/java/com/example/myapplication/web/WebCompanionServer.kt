@@ -157,8 +157,9 @@ object WebCompanionServer {
 
     private fun registerNsdService(context: Context, port: Int) {
         try {
+            // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt.
             val serviceInfo = NsdServiceInfo().apply {
-                serviceName = "foodradar"
+                serviceName = "fridgesave"
                 serviceType = "_http._tcp."
                 setPort(port)
             }
@@ -280,8 +281,8 @@ object WebCompanionServer {
                 method == "GET" && path == "/manifest.json" -> {
                     val manifest = """
                         {
-                          "name": "FoodRadar PC-Begleiter",
-                          "short_name": "FoodRadar",
+                          "name": "FridgeSave PC-Begleiter",
+                          "short_name": "FridgeSave",
                           "start_url": "/",
                           "display": "standalone",
                           "background_color": "#2e7d32",
@@ -517,7 +518,7 @@ object WebCompanionServer {
                 <meta charset="UTF-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
                 <link rel="manifest" href="/manifest.json">
-                <title>FoodRadar PC-Begleiter</title>
+                <title>FridgeSave PC-Begleiter</title>
                 <style>
                     :root { --primary: #2e7d32; --bg: #f5f5f5; --card: #ffffff; --text: #212121; }
                     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; background-color: var(--bg); color: var(--text); }
@@ -553,7 +554,7 @@ object WebCompanionServer {
             <body>
                 <header>
                     <div>
-                        <h1>FoodRadar PC-Begleiter</h1>
+                        <h1>FridgeSave PC-Begleiter</h1>
                         <span id="connection-status" style="font-size: 0.8rem; background: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 10px;">🟡 Verbindung wird hergestellt...</span>
                     </div>
                     <nav>

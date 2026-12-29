@@ -1,1 +1,4 @@
-<resources><string name="app_name">FoodRadar Test</string></resources>
+<resources>
+    <!-- // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt. -->
+    <string name="app_name">FridgeSave</string>
+</resources>

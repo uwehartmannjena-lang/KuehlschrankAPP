@@ -148,6 +148,7 @@ object AppHelpManager {
             titleRes = R.string.help_offers_radar_title,
             summaryRes = R.string.help_offers_radar_summary,
             targetKey = "watchlist_btn",
+            guideImageRes = R.drawable.guide_deals_flyers,
             anchorIconRes = R.drawable.ic_3d_bio_market,
             stepResIds = listOf(R.string.help_offers_radar_step_1, R.string.help_offers_radar_step_2, R.string.help_offers_radar_step_3, R.string.help_offers_radar_step_4),
             faqs = listOf(FAQItem(questionRes = R.string.help_offers_radar_faq_1_question, answerRes = R.string.help_offers_radar_faq_1_answer), FAQItem(questionRes = R.string.help_offers_radar_faq_2_question, answerRes = R.string.help_offers_radar_faq_2_answer))
@@ -160,6 +161,7 @@ object AppHelpManager {
             titleRes = R.string.help_shopping_list_title,
             summaryRes = R.string.help_shopping_list_summary,
             targetKey = "shopping_tab",
+            guideImageRes = R.drawable.guide_shopping_budget,
             anchorIconRes = R.drawable.ic_3d_shopping_planner,
             stepResIds = listOf(R.string.help_shopping_list_step_1, R.string.help_shopping_list_step_2, R.string.help_shopping_list_step_3, R.string.help_shopping_list_step_4),
             faqs = listOf(FAQItem(questionRes = R.string.help_shopping_list_faq_1_question, answerRes = R.string.help_shopping_list_faq_1_answer), FAQItem(questionRes = R.string.help_shopping_list_faq_2_question, answerRes = R.string.help_shopping_list_faq_2_answer))
@@ -172,6 +174,7 @@ object AppHelpManager {
             titleRes = R.string.help_meal_planner_title,
             summaryRes = R.string.help_meal_planner_summary,
             targetKey = "plan_tab",
+            guideImageRes = R.drawable.guide_mhd_recipes,
             anchorIconRes = R.drawable.ic_3d_recipe,
             stepResIds = listOf(R.string.help_meal_planner_step_1, R.string.help_meal_planner_step_2, R.string.help_meal_planner_step_3, R.string.help_meal_planner_step_4),
             faqs = listOf(FAQItem(questionRes = R.string.help_meal_planner_faq_1_question, answerRes = R.string.help_meal_planner_faq_1_answer), FAQItem(questionRes = R.string.help_meal_planner_faq_2_question, answerRes = R.string.help_meal_planner_faq_2_answer))
@@ -184,6 +187,7 @@ object AppHelpManager {
             titleRes = R.string.help_statistics_sustainability_title,
             summaryRes = R.string.help_statistics_sustainability_summary,
             targetKey = "stats_tab",
+            guideImageRes = R.drawable.guide_stats_sustainability,
             anchorIconRes = R.drawable.ic_3d_graphite,
             stepResIds = listOf(R.string.help_statistics_sustainability_step_1, R.string.help_statistics_sustainability_step_2, R.string.help_statistics_sustainability_step_3, R.string.help_statistics_sustainability_step_4),
             faqs = listOf(FAQItem(questionRes = R.string.help_statistics_sustainability_faq_1_question, answerRes = R.string.help_statistics_sustainability_faq_1_answer), FAQItem(questionRes = R.string.help_statistics_sustainability_faq_2_question, answerRes = R.string.help_statistics_sustainability_faq_2_answer))
@@ -196,6 +200,7 @@ object AppHelpManager {
             titleRes = R.string.help_bluetooth_scale_title,
             summaryRes = R.string.help_bluetooth_scale_summary,
             targetKey = "scale_btn",
+            guideImageRes = R.drawable.guide_bluetooth_scale,
             anchorIconRes = R.drawable.ic_3d_household,
             stepResIds = listOf(R.string.help_bluetooth_scale_step_1, R.string.help_bluetooth_scale_step_2, R.string.help_bluetooth_scale_step_3, R.string.help_bluetooth_scale_step_4),
             faqs = listOf(FAQItem(questionRes = R.string.help_bluetooth_scale_faq_1_question, answerRes = R.string.help_bluetooth_scale_faq_1_answer), FAQItem(questionRes = R.string.help_bluetooth_scale_faq_2_question, answerRes = R.string.help_bluetooth_scale_faq_2_answer))
@@ -208,6 +213,7 @@ object AppHelpManager {
             titleRes = R.string.help_units_management_title,
             summaryRes = R.string.help_units_management_summary,
             targetKey = "units_card",
+            guideImageRes = R.drawable.guide_packaging_units,
             anchorIconRes = R.drawable.ic_3d_pantry,
             stepResIds = listOf(R.string.help_units_management_step_1, R.string.help_units_management_step_2, R.string.help_units_management_step_3, R.string.help_units_management_step_4),
             faqs = listOf(FAQItem(questionRes = R.string.help_units_management_faq_1_question, answerRes = R.string.help_units_management_faq_1_answer), FAQItem(questionRes = R.string.help_units_management_faq_2_question, answerRes = R.string.help_units_management_faq_2_answer))
@@ -220,6 +226,7 @@ object AppHelpManager {
             titleRes = R.string.help_privacy_offline_security_title,
             summaryRes = R.string.help_privacy_offline_security_summary,
             targetKey = "security_card",
+            guideImageRes = R.drawable.guide_offline_privacy_backup,
             anchorIconRes = R.drawable.ic_3d_warning,
             stepResIds = listOf(R.string.help_privacy_offline_security_step_1, R.string.help_privacy_offline_security_step_2, R.string.help_privacy_offline_security_step_3, R.string.help_privacy_offline_security_step_4),
             faqs = listOf(FAQItem(questionRes = R.string.help_privacy_offline_security_faq_1_question, answerRes = R.string.help_privacy_offline_security_faq_1_answer), FAQItem(questionRes = R.string.help_privacy_offline_security_faq_2_question, answerRes = R.string.help_privacy_offline_security_faq_2_answer))
@@ -232,6 +239,7 @@ object AppHelpManager {
             titleRes = R.string.help_gestures_and_design_title,
             summaryRes = R.string.help_gestures_and_design_summary,
             targetKey = "item_card",
+            guideImageRes = R.drawable.guide_swipes_display,
             anchorIconRes = R.drawable.ic_3d_freshness_timer,
             stepResIds = listOf(R.string.help_gestures_and_design_step_1, R.string.help_gestures_and_design_step_2, R.string.help_gestures_and_design_step_3, R.string.help_gestures_and_design_step_4),
             faqs = listOf(FAQItem(questionRes = R.string.help_gestures_and_design_faq_1_question, answerRes = R.string.help_gestures_and_design_faq_1_answer), FAQItem(questionRes = R.string.help_gestures_and_design_faq_2_question, answerRes = R.string.help_gestures_and_design_faq_2_answer))
@@ -244,6 +252,7 @@ object AppHelpManager {
             titleRes = R.string.help_pdf_folder_import_title,
             summaryRes = R.string.help_pdf_folder_import_summary,
             targetKey = "scan_btn",
+            guideImageRes = R.drawable.guide_pdf_folder_watch,
             anchorIconRes = R.drawable.ic_3d_sync,
             stepResIds = listOf(R.string.help_pdf_folder_import_step_1, R.string.help_pdf_folder_import_step_2, R.string.help_pdf_folder_import_step_3, R.string.help_pdf_folder_import_step_4),
             faqs = listOf(FAQItem(questionRes = R.string.help_pdf_folder_import_faq_1_question, answerRes = R.string.help_pdf_folder_import_faq_1_answer), FAQItem(questionRes = R.string.help_pdf_folder_import_faq_2_question, answerRes = R.string.help_pdf_folder_import_faq_2_answer))
@@ -256,6 +265,7 @@ object AppHelpManager {
             titleRes = R.string.help_wifi_family_sync_title,
             summaryRes = R.string.help_wifi_family_sync_summary,
             targetKey = "settings_btn",
+            guideImageRes = R.drawable.guide_wlan_family_sync,
             anchorIconRes = R.drawable.ic_3d_sync,
             stepResIds = listOf(R.string.help_wifi_family_sync_step_1, R.string.help_wifi_family_sync_step_2, R.string.help_wifi_family_sync_step_3, R.string.help_wifi_family_sync_step_4),
             faqs = listOf(FAQItem(questionRes = R.string.help_wifi_family_sync_faq_1_question, answerRes = R.string.help_wifi_family_sync_faq_1_answer), FAQItem(questionRes = R.string.help_wifi_family_sync_faq_2_question, answerRes = R.string.help_wifi_family_sync_faq_2_answer))
@@ -286,7 +296,8 @@ object AppHelpManager {
             titleRes = R.string.onboarding_title_fridge, descriptionRes = R.string.onboarding_desc_fridge,
             guideImageRes = R.drawable.guide_mhd_traffic_light, anchorIconRes = R.drawable.ic_3d_freshness_timer),
         OnboardingStep("gestures", targetKey = "item_card", icon = Icons.Default.Swipe,
-            titleRes = R.string.onboarding_title_gestures, descriptionRes = R.string.onboarding_desc_gestures)
+            titleRes = R.string.onboarding_title_gestures, descriptionRes = R.string.onboarding_desc_gestures,
+            guideImageRes = R.drawable.guide_swipes_display)
     )
 
     val connectionCapabilities = listOf(

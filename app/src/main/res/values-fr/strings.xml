@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- FIX: Alle UI-Texte in SettingsScreen.kt vollständig auf stringResource in 9 Sprachen umgestellt. -->
-    <string name="app_name">FoodRadar</string>
+    <string name="app_name">FridgeSave</string>
     <string name="app_subtitle">Suivi des Stocks et Fraîcheur</string>
     <string name="vorrat">Stock</string>
     <string name="einkauf">Achats</string>
@@ -348,7 +348,7 @@
     <string name="view_nutrition">Valeurs nutritionnelles</string>
 
     <!-- ONBOARDING &amp; TOUR -->
-    <string name="onboarding_title_welcome">Bienvenue sur FoodRadar</string>
+    <string name="onboarding_title_welcome">Bienvenue sur FridgeSave</string>
     <string name="onboarding_title_scan">Numérisation Ticket &amp; Code-barres</string>
     <string name="onboarding_title_offers">Radar d\'Offres &amp; Liste de Suivi</string>
     <string name="onboarding_btn_skip">Passer</string>
@@ -424,7 +424,7 @@
     <string name="rescue_plan_search_recipe">Chercher Recette</string>
     <string name="rescue_plan_add_missing">Acheter Manquants</string>
     <string name="rescue_plan_desc">Aperçu du Plan de Sauvetage</string>
-    <string name="widget_title">FoodRadar – À consommer aujourd\'hui</string>
+    <string name="widget_title">FridgeSave – À consommer aujourd\'hui</string>
     <string name="widget_empty">Aucun stock urgent</string>
     <string name="widget_scan_btn">Scanner Reçu</string>
     <string name="widget_desc">Affiche vos articles urgents</string>
@@ -481,7 +481,7 @@
     <string name="widget_info_tomorrow">1 jour restant</string>
     <string name="widget_info_days">%1$d jours restants</string>
     <string name="settings_help_title">Aide des Paramètres &amp; Aperçu</string>
-    <string name="settings_help_welcome">Bienvenue dans les paramètres de FoodRadar 🍏</string>
+    <string name="settings_help_welcome">Bienvenue dans les paramètres de FridgeSave 🍏</string>
     <string name="settings_help_bullet_1">• Design &amp; Affichage : Personnalisez les thèmes de couleurs, arrière-plans, styles de cartes 3D.</string>
     <string name="settings_help_bullet_2">• Réserve, péremption &amp; unités : Gérez la taille du foyer, les seuils et les unités personnalisées.</string>
     <string name="settings_help_bullet_3">• Scan, IA &amp; automatisation : Configurez le scanner de codes-barres, l\'IA hors ligne.</string>
@@ -532,25 +532,25 @@
     <string name="email_guide_tab_forwarding">Transfert</string>
     <string name="email_guide_gmail_step_1">Activez la validation en deux étapes (2FA) sur votre compte Google.</string>
     <string name="email_guide_gmail_step_2">Ouvrez myaccount.google.com/apppasswords dans votre navigateur.</string>
-    <string name="email_guide_gmail_step_3">Saisissez « FoodRadar » comme nom d\'application et créez un mot de passe d\'application.</string>
-    <string name="email_guide_gmail_step_4">Collez le code à 16 caractères dans FoodRadar.</string>
+    <string name="email_guide_gmail_step_3">Saisissez « FridgeSave » comme nom d\'application et créez un mot de passe d\'application.</string>
+    <string name="email_guide_gmail_step_4">Collez le code à 16 caractères dans FridgeSave.</string>
     <string name="email_guide_gmail_note">Remarque : Le code ne s\'affiche qu\'une seule fois. Les espaces sont supprimés automatiquement. Après un changement de mot de passe Google, créez un nouveau mot de passe d\'application.</string>
     <string name="email_guide_btn_google">Ouvrir la page Google</string>
     <string name="email_guide_tonline_step_1">Connectez-vous au Telekom E-Mail Center → engrenage → Afficher tous les paramètres.</string>
     <string name="email_guide_tonline_step_2">Ouvrez Mots de passe → définissez un « Mot de passe pour les programmes de messagerie ».</string>
     <string name="email_guide_tonline_step_3">Sinon dans le Telekom Kundencenter : Gérer le profil → Données de connexion → Autres mots de passe.</string>
-    <string name="email_guide_tonline_step_4">Saisissez ce mot de passe dans FoodRadar avec secureimap.t-online.de (port 993).</string>
+    <string name="email_guide_tonline_step_4">Saisissez ce mot de passe dans FridgeSave avec secureimap.t-online.de (port 993).</string>
     <string name="email_guide_tonline_note">Remarque : Ce mot de passe doit être différent de votre mot de passe de connexion Telekom habituel.</string>
     <string name="email_guide_btn_telekom">Ouvrir l\'aide Telekom</string>
     <string name="email_guide_gmx_step_1">Connectez-vous à GMX ou WEB.DE dans le navigateur puis ouvrez Paramètres.</string>
     <string name="email_guide_gmx_step_2">Allez dans Recevoir des e-mails → POP3/IMAP.</string>
     <string name="email_guide_gmx_step_3">Activez « Autoriser l\'accès POP3 et IMAP » et enregistrez.</string>
-    <string name="email_guide_gmx_step_4">Saisissez vos identifiants dans FoodRadar (imap.gmx.net ou imap.web.de, port 993).</string>
+    <string name="email_guide_gmx_step_4">Saisissez vos identifiants dans FridgeSave (imap.gmx.net ou imap.web.de, port 993).</string>
     <string name="email_guide_gmx_note">Remarque : L\'accès se désactive automatiquement après une inactivité prolongée. Avec la 2FA activée sur GMX, créez un mot de passe d\'application séparé dans Gérer le compte → Connexion et sécurité → Mots de passe d\'application.</string>
     <string name="email_guide_btn_gmx">Aide GMX</string>
     <string name="email_guide_btn_webde">Aide WEB.DE</string>
     <string name="email_guide_other_icloud_title">iCloud</string>
-    <string name="email_guide_other_icloud_desc">Ouvrez account.apple.com → Connexion et sécurité → Mots de passe pour application et créez-en un pour FoodRadar.</string>
+    <string name="email_guide_other_icloud_desc">Ouvrez account.apple.com → Connexion et sécurité → Mots de passe pour application et créez-en un pour FridgeSave.</string>
     <string name="email_guide_other_yahoo_title">Yahoo</string>
     <string name="email_guide_other_yahoo_desc">Ouvrez Infos du compte → Sécurité du compte → Générer et gérer les mots de passe d\'application.</string>
     <string name="email_guide_other_ionos_title">IONOS / 1&amp;1</string>
@@ -558,7 +558,7 @@
     <string name="email_guide_other_outlook_title">Outlook / Hotmail / Live</string>
     <string name="email_guide_other_outlook_desc">Remarque : Nécessite OAuth2 / Modern Authentication. Le mot de passe standard n\'est plus pris en charge pour IMAP sur les comptes personnels.</string>
     <string name="email_guide_btn_apple">Ouvrir le compte Apple</string>
-    <string name="email_guide_forwarding_tip">Astuce : Si vous transférez automatiquement vos e-mails de T-Online, GMX, WEB.DE ou Outlook vers Gmail, saisissez simplement votre adresse Gmail et votre mot de passe d\'application Google dans FoodRadar.</string>
+    <string name="email_guide_forwarding_tip">Astuce : Si vous transférez automatiquement vos e-mails de T-Online, GMX, WEB.DE ou Outlook vers Gmail, saisissez simplement votre adresse Gmail et votre mot de passe d\'application Google dans FridgeSave.</string>
     <string name="email_guide_forwarding_pop3_warning">Attention : Selon Google, la récupération POP3 (« Consulter les messages d\'autres comptes ») dans Gmail Web prendra fin en janvier 2027 – configurez plutôt un transfert automatique direct dans la boîte source.</string>
     <string name="manual_legend_title">Légende des couleurs :</string>
     <string name="manual_how_it_works">Comment ça marche :</string>
@@ -571,13 +571,13 @@
     <string name="manual_ch_receipt_scan_step_1">Posez le ticket bien à plat sous une lumière claire et uniforme sans ombres marquées.</string>
     <string name="manual_ch_receipt_scan_step_2">Photographiez bien à la verticale pour garder toutes les lignes nettes.</string>
     <string name="manual_ch_receipt_scan_step_3">Divisez les tickets très longs en 2 à 3 photos qui se chevauchent.</string>
-    <string name="manual_ch_receipt_scan_step_4">Partagez vos e-tickets (ex. REWE, Netto, Lidl Plus) directement en PDF vers FoodRadar.</string>
+    <string name="manual_ch_receipt_scan_step_4">Partagez vos e-tickets (ex. REWE, Netto, Lidl Plus) directement en PDF vers FridgeSave.</string>
     <string name="manual_ch_receipt_preview_title">Vérifier l\'aperçu &amp; Apprendre</string>
     <string name="manual_ch_receipt_preview_summary">Vérifiez le total, corrigez via les suggestions, décochez non-alimentaire/consignes et mémorisez vos corrections.</string>
     <string name="manual_ch_receipt_preview_step_1">Utilisez le contrôle du total en haut pour comparer les prix détectés avec le montant du ticket.</string>
     <string name="manual_ch_receipt_preview_step_2">Touchez les lignes peu claires et choisissez le bon produit dans la liste de suggestions.</string>
     <string name="manual_ch_receipt_preview_step_3">Décochez les articles non alimentaires ou consignes à ne pas ajouter au stock.</string>
-    <string name="manual_ch_receipt_preview_step_4">FoodRadar mémorise automatiquement vos corrections manuelles pour les prochains tickets.</string>
+    <string name="manual_ch_receipt_preview_step_4">FridgeSave mémorise automatiquement vos corrections manuelles pour les prochains tickets.</string>
     <string name="manual_ch_mhd_title">Comprendre le feu de péremption</string>
     <string name="manual_ch_mhd_summary">Repérez en un coup d\'œil les produits frais, bientôt périmés ou à vérifier.</string>
     <string name="manual_ch_mhd_green">Vert : plus de 3 jours restants</string>
@@ -595,7 +595,7 @@
     <string name="manual_ch_locations_step_1">Réfrigérateur : idéal pour produits laitiers, viandes, charcuterie et légumes frais.</string>
     <string name="manual_ch_locations_step_2">Congélateur : pour surgelés et restes, avec numéro de tiroir.</string>
     <string name="manual_ch_locations_step_3">Garde-manger : pour produits secs, conserves, boissons et denrées longues.</string>
-    <string name="manual_ch_locations_step_4">Stock minimum : en dessous du seuil, FoodRadar ajoute automatiquement l\'article à la liste de courses.</string>
+    <string name="manual_ch_locations_step_4">Stock minimum : en dessous du seuil, FridgeSave ajoute automatiquement l\'article à la liste de courses.</string>
     <string name="manual_ch_smart_title">Extras intelligents</string>
     <string name="manual_ch_smart_summary">Radar promos, planning repas (anti-gaspi &amp; recettes), parcours de courses par magasin, statistiques et sauvegarde.</string>
     <string name="manual_ch_smart_step_1">Radar promos : compare vos favoris aux catalogues actuels de votre région.</string>
@@ -802,7 +802,7 @@ Balance de cuisine</string>
     <string name="help_gestures_and_design_faq_2_answer" formatted="false">Utilisez les boutons plus et moins à côté de chaque curseur.</string>
     <string name="help_pdf_folder_import_title" formatted="false">Partager des PDF et surveiller un dossier</string>
     <string name="help_pdf_folder_import_summary" formatted="false">Importez les reçus numériques existants et configurez les chèques automatiques dans un dossier autorisé.</string>
-    <string name="help_pdf_folder_import_step_1" formatted="false">Ouvrez un reçu numérique dans votre fichier ou dans votre application de détaillant et choisissez Partager avec FoodRadar.</string>
+    <string name="help_pdf_folder_import_step_1" formatted="false">Ouvrez un reçu numérique dans votre fichier ou dans votre application de détaillant et choisissez Partager avec FridgeSave.</string>
     <string name="help_pdf_folder_import_step_2" formatted="false">Vous pouvez également ouvrir l\'importation de fichiers à partir du menu Plus et choisir un PDF ou une image.</string>
     <string name="help_pdf_folder_import_step_3" formatted="false">Pour les vérifications automatiques, choisissez un dossier et un intervalle dans les paramètres. Confirmez l\'accès aux fichiers Android.</string>
     <string name="help_pdf_folder_import_step_4" formatted="false">Vérifiez le détaillant, la date d\'achat, les pages et les totaux dans l\'aperçu. Enregistrez uniquement les éléments confirmés.</string>
@@ -845,7 +845,7 @@ Balance de cuisine</string>
     <string name="help_online_offers" formatted="false">Propose des radars et des dépliants pour les détaillants</string>
     <string name="help_local_sync" formatted="false">Compagnon Web via Wi-Fi et connexions d\'appareils confirmées</string>
     <string name="help_quick_import_tab" formatted="false">PDF et e-mail</string>
-    <string name="help_quick_pdf_step_1" formatted="false">Ouvrez le PDF ou l\'image du reçu dans son application d\'origine et partagez-le avec FoodRadar.</string>
+    <string name="help_quick_pdf_step_1" formatted="false">Ouvrez le PDF ou l\'image du reçu dans son application d\'origine et partagez-le avec FridgeSave.</string>
     <string name="help_quick_pdf_step_2" formatted="false">Vous pouvez également choisir un fichier dans le menu plus. Vérifiez les pages, la date et les totaux avant de sauvegarder.</string>
     <string name="help_quick_email_hint" formatted="false">Pour la récupération automatique, configurez une boîte aux lettres prise en charge. La récupération des e-mails nécessite un accès à Internet.</string>
     <string name="help_quick_email_button" formatted="false">Ouvrir la configuration de la messagerie</string>
@@ -904,12 +904,12 @@ Balance de cuisine</string>
     <string name="fr_left">Disponible pour ces courses : %1$.2f €</string>
     <string name="fr_over">Dépassement du budget : %1$.2f €</string>
     <string name="fr_approx">env. %1$.2f €</string>
-    <!-- // FIX: fr · FoodRadar 6cdb32b -->
+    <!-- // FIX: fr · FridgeSave 6cdb32b -->
     <string name="widget_use_today">À consommer aujourd’hui</string>
     <string name="rescue_contrast">Contraste élevé</string>
     <string name="rescue_contrast_detail">Dates limites plus visibles, contours nets et cartes opaques</string>
     <string name="rescue_privacy">Confidentialité en bref</string>
-    <string name="rescue_privacy_body">FoodRadar conserve vos identifiants IMAP sur cet appareil et les utilise pour se connecter à votre messagerie. Les tickets, les stocks et les termes appris sont traités et enregistrés sur l’appareil. La synchronisation, le partage ou les sauvegardes peuvent créer des copies hors de l’appli. Le fichier JSON contient notamment les stocks et les termes appris, mais ni mots de passe IMAP ni images des tickets. Protégez ce fichier dans Téléchargements.</string>
+    <string name="rescue_privacy_body">FridgeSave conserve vos identifiants IMAP sur cet appareil et les utilise pour se connecter à votre messagerie. Les tickets, les stocks et les termes appris sont traités et enregistrés sur l’appareil. La synchronisation, le partage ou les sauvegardes peuvent créer des copies hors de l’appli. Le fichier JSON contient notamment les stocks et les termes appris, mais ni mots de passe IMAP ni images des tickets. Protégez ce fichier dans Téléchargements.</string>
     <string name="rescue_export">Exporter les données en JSON</string>
     <string name="rescue_delete_terms">Effacer les termes appris et les corrections locales</string>
     <string name="rescue_delete_logs">Effacer le journal local de l’appli</string>
@@ -933,4 +933,7 @@ Balance de cuisine</string>
     <string name="rescue_share">Partager le bilan de la semaine en image</string>
     <string name="rescue_euros">Environ %1$.2f € économisés</string>
     <string name="rescue_co2">Environ %1$.2f kg de CO₂e évités</string>
+    <string name="product_source_label">Source : %1$s</string>
+    <string name="product_ingredients_label">Ingrédients (INCI)</string>
+    <string name="product_ingredients_empty">Aucun ingrédient répertorié</string>
 </resources>

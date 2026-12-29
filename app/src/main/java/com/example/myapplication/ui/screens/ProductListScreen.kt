@@ -48,6 +48,8 @@ fun ProductListScreen(
 ) {
     val lazyPagingItems: LazyPagingItems<Product> = viewModel.productsFlow.collectAsLazyPagingItems()
     val searchQuery by viewModel.searchQuery.collectAsState()
+    val onlineFallbackProducts by viewModel.onlineFallbackProducts.collectAsState()
+    val isOnlineSearching by viewModel.isOnlineSearching.collectAsState()
 
     val available by viewModel.availableCount.collectAsState(initial = -1)
     val recent by viewModel.recentSearches.collectAsState()
@@ -113,8 +115,10 @@ fun ProductListScreen(
                     }
                 }
             }
-            if (available != 0) ProductPagedList(
+            if (available != 0 || searchQuery.trim().length >= 2) ProductPagedList(
                 lazyPagingItems = lazyPagingItems,
+                onlineFallbackProducts = onlineFallbackProducts,
+                isOnlineSearching = isOnlineSearching,
                 onProductClick = { viewModel.rememberSearch(); onProductClick(it) },
                 modifier = Modifier.weight(1f).fillMaxWidth()
             )
@@ -129,6 +133,8 @@ fun ProductListScreen(
 fun ProductPagedList(
     lazyPagingItems: LazyPagingItems<Product>,
     modifier: Modifier = Modifier,
+    onlineFallbackProducts: List<Product> = emptyList(),
+    isOnlineSearching: Boolean = false,
     onProductClick: (Product) -> Unit = {}
 ) {
     LazyColumn(
@@ -154,18 +160,35 @@ fun ProductPagedList(
             }
             is LoadState.NotLoading -> {
                 if (lazyPagingItems.itemCount == 0) {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 64.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Keine passenden Produkte gefunden.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                    if (isOnlineSearching) {
+                        items(4) {
+                            ProductShimmerCard()
+                        }
+                    } else if (onlineFallbackProducts.isNotEmpty()) {
+                        items(
+                            count = onlineFallbackProducts.size,
+                            key = { idx -> "online_${onlineFallbackProducts[idx].id}_$idx" }
+                        ) { idx ->
+                            val product = onlineFallbackProducts[idx]
+                            ProductItemCard(
+                                product = product,
+                                onClick = { onProductClick(product) }
                             )
+                        }
+                    } else {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 64.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Keine passenden Produkte gefunden.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 } else {

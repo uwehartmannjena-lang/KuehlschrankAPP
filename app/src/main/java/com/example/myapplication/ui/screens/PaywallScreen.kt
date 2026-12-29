@@ -93,8 +93,9 @@ fun PaywallScreen(
 
                 Spacer(Modifier.height(16.dp))
 
+                // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt.
                 Text(
-                    text = "FoodRadar Premium",
+                    text = "FridgeSave Premium",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
@@ -106,7 +107,7 @@ fun PaywallScreen(
                     text = if (subStatus == SubscriptionStatus.EXPIRED) {
                         "Deine kostenlose 14-tägige Testphase ist abgelaufen. Schalte jetzt alle Premium-Features frei:"
                     } else {
-                        "Noch $remainingDays Tage kostenlos testen. Hol dir das volle FoodRadar-Erlebnis:"
+                        "Noch $remainingDays Tage kostenlos testen. Hol dir das volle FridgeSave-Erlebnis:"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -134,7 +135,7 @@ fun PaywallScreen(
                         )
                         PaywallFeatureRow(
                             icon = Icons.Outlined.NotificationsActive,
-                            title = "Automatisches FoodRadar-Tracking",
+                            title = "Automatisches FridgeSave-Tracking",
                             description = "Rechtzeitige Benachrichtigungen vor Ablauf"
                         )
                         PaywallFeatureRow(

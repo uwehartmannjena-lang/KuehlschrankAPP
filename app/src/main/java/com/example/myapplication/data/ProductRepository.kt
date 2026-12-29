@@ -74,15 +74,15 @@ class ProductRepository(
             return localCorrection.imageUrl
         }
 
-        // SCHRITT B: OpenFoodFacts API
-        try {
-            val response = openFoodFactsApi.searchProduktByName(cleanOcr)
-            val firstWithImage = response.products?.find { !it.imageUrl.isNullOrBlank() }
-            if (firstWithImage?.imageUrl != null) {
-                return firstWithImage.imageUrl
-            }
-        } catch (_: Exception) {
-            // Netzfehlertoleranz
+        // SCHRITT B: Gemeinsame OpenFoodFactsRepository-Suche
+        val products = openFoodFactsRepository.searchProducts(cleanOcr)
+        val bestImageUrl = products.firstNotNullOfOrNull { product ->
+            product.imageFrontUrl?.trim()?.takeIf { it.isNotBlank() }
+                ?: product.imageUrl?.trim()?.takeIf { it.isNotBlank() }
+                ?: product.imageSmallUrl?.trim()?.takeIf { it.isNotBlank() }
+        }
+        if (bestImageUrl != null) {
+            return bestImageUrl
         }
 
         // SCHRITT C: Alternative Fallback-API
@@ -117,7 +117,12 @@ class ProductRepository(
 
         // 1a. Lokale FridgeDatabase: cached_products
         val cached = dao.getCachedProduct(cleanBarcode)
-        if (cached != null) {
+        if (cached != null && cached.name.isNotBlank() && cached.name != "Unbekannter Artikel") {
+            com.example.myapplication.AppLogger.log(
+                com.example.myapplication.AppLogger.Level.INFO,
+                com.example.myapplication.AppLogger.Category.IMPORT,
+                "[DB-Lookup] Barcode $cleanBarcode: lokal=hit (cached_products)"
+            )
             val firstCat = cached.categories.split(",").firstOrNull()?.trim() ?: "Sonstiges"
             return@withContext BarcodeScanResult.Success(
                 barcode = cleanBarcode,
@@ -127,13 +132,24 @@ class ProductRepository(
                 unit = "Stk.",
                 category = if (firstCat.isNotBlank()) firstCat else "Sonstiges",
                 imageUrl = cached.imageUrl,
-                isFromOfflineDb = true
+                isFromOfflineDb = true,
+                caloriesKcal = cached.kcal.takeIf { it > 0 }?.toDouble(),
+                nutriScore = cached.nutriScore.takeIf { it.isNotBlank() },
+                sugars = cached.sugar.takeIf { it > 0.0 },
+                salt = cached.salt.takeIf { it > 0.0 },
+                proteins = cached.protein.takeIf { it > 0.0 },
+                fat = cached.fat.takeIf { it > 0.0 }
             )
         }
 
         // 1b. Lokale FridgeDatabase: fridge_items
         val existingItem = dao.getItemByBarcode(cleanBarcode)
-        if (existingItem != null) {
+        if (existingItem != null && existingItem.name.isNotBlank() && existingItem.name != "Unbekannter Artikel") {
+            com.example.myapplication.AppLogger.log(
+                com.example.myapplication.AppLogger.Level.INFO,
+                com.example.myapplication.AppLogger.Category.IMPORT,
+                "[DB-Lookup] Barcode $cleanBarcode: lokal=hit (fridge_items)"
+            )
             return@withContext BarcodeScanResult.Success(
                 barcode = cleanBarcode,
                 name = existingItem.name,
@@ -142,13 +158,21 @@ class ProductRepository(
                 unit = existingItem.unit,
                 category = existingItem.category,
                 imageUrl = existingItem.imageUrl,
-                isFromOfflineDb = true
+                isFromOfflineDb = true,
+                sourceName = ProductSourceMetadata.extractSourceName(existingItem.notes),
+                sourceType = ProductSourceMetadata.extractSourceType(existingItem.notes),
+                ingredientsText = ProductSourceMetadata.extractIngredientsText(existingItem.notes)
             )
         }
 
         // 1c. Lokale market_products.db (ProductDao / MarketProductDao)
         val productEntity = productDao?.findByReceiptPattern(cleanBarcode)
         if (productEntity != null && productEntity.cleanName.isNotBlank()) {
+            com.example.myapplication.AppLogger.log(
+                com.example.myapplication.AppLogger.Level.INFO,
+                com.example.myapplication.AppLogger.Category.IMPORT,
+                "[DB-Lookup] Barcode $cleanBarcode: lokal=hit (market_products)"
+            )
             return@withContext BarcodeScanResult.Success(
                 barcode = cleanBarcode,
                 name = productEntity.cleanName,
@@ -169,6 +193,11 @@ class ProductRepository(
 
         val marketDictEntry = marketProductDao?.findExactMatchGeneral(cleanBarcode)
         if (marketDictEntry != null && marketDictEntry.cleanName.isNotBlank()) {
+            com.example.myapplication.AppLogger.log(
+                com.example.myapplication.AppLogger.Level.INFO,
+                com.example.myapplication.AppLogger.Category.IMPORT,
+                "[DB-Lookup] Barcode $cleanBarcode: lokal=hit (market_dictionary)"
+            )
             return@withContext BarcodeScanResult.Success(
                 barcode = cleanBarcode,
                 name = marketDictEntry.cleanName,
@@ -196,12 +225,16 @@ class ProductRepository(
 
                     val nutrition = openFoodFactsRepository.parseNutriments(productData)
 
+                    val bestImageUrl = productData.imageFrontUrl?.trim()?.takeIf { it.isNotBlank() }
+                        ?: productData.imageUrl?.trim()?.takeIf { it.isNotBlank() }
+                        ?: productData.imageSmallUrl?.trim()?.takeIf { it.isNotBlank() }
+
                     // 3. Sofort in lokale Datenbank cachen für zukünftige Offline-Scans
                     val newCachedProduct = CachedProduct(
                         barcode = cleanBarcode,
                         name = name,
                         brand = brand,
-                        imageUrl = productData.imageUrl,
+                        imageUrl = bestImageUrl,
                         imageSmallUrl = productData.imageSmallUrl,
                         kcal = nutrition.caloriesKcal?.toInt() ?: 0,
                         nutriScore = nutrition.nutriScore ?: "",
@@ -242,7 +275,7 @@ class ProductRepository(
                         quantity = qty,
                         unit = unit,
                         category = category,
-                        imageUrl = productData.imageUrl,
+                        imageUrl = bestImageUrl,
                         isFromOfflineDb = false,
                         nutriScore = nutrition.nutriScore,
                         caloriesKcal = nutrition.caloriesKcal,
@@ -269,51 +302,82 @@ class ProductRepository(
 
     /**
      * Freitextsuche mit gestaffeltem Fallback:
-     * 1. Lokale Room-Datenbank (market_products)
+     * 1. Lokale Room-Datenbank (market_products), sofern nicht bereits vom Aufrufer geprüft (skipLocal)
      * 2. Open Food Facts
-     * 3. USDA FoodData Central (für unverpackte Grundlebensmittel, nur wenn 1 & 2 leer sind)
+     * 3. USDA FoodData Central (für unverpackte Grundlebensmittel, wenn 1 & 2 keine passenden Treffer liefern)
      */
-    suspend fun searchFoodsWithUsdaFallback(query: String): List<ProductData> = withContext(Dispatchers.IO) {
+    suspend fun searchFoodsWithUsdaFallback(
+        query: String,
+        skipLocal: Boolean = false,
+        requireNutrition: Boolean = false
+    ): List<ProductData> = withContext(Dispatchers.IO) {
         val cleanQuery = query.trim()
         if (cleanQuery.length < 2) return@withContext emptyList()
 
-        val localMatches = try {
-            productDao?.searchProductsFast(cleanQuery, limit = 10).orEmpty().map { entity ->
-                ProductData(
-                    code = entity.receiptPattern.takeIf { it.isNotBlank() },
-                    productName = entity.cleanName,
-                    categories = entity.category,
-                    nutriScore = entity.nutriScore,
-                    allergens = entity.allergens,
-                    nutriments = NutrimentsData(
-                        kcal100g = entity.caloriesKcal,
-                        proteins100g = entity.proteins,
-                        fat100g = entity.fat,
-                        saturatedFat100g = entity.saturatedFat,
-                        carbohydrates100g = entity.carbohydrates,
-                        sugars100g = entity.sugars,
-                        salt100g = entity.salt
-                    ),
-                    sourceName = "Lokale Datenbank",
-                    sourceType = OpenFactsSource.FOOD.type
-                )
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            com.example.myapplication.AppLogger.log(
-                com.example.myapplication.AppLogger.Level.WARN,
-                com.example.myapplication.AppLogger.Category.DB,
-                "Lokale Produktsuche fehlgeschlagen: ${e.javaClass.simpleName}"
-            )
+        val localMatches = if (skipLocal) {
             emptyList()
+        } else {
+            try {
+                productDao?.searchProductsFast(cleanQuery, limit = 10).orEmpty()
+                    .filter { !requireNutrition || (it.caloriesKcal != null && it.caloriesKcal > 0.0) }
+                    .map { entity ->
+                        ProductData(
+                            code = entity.receiptPattern.takeIf { it.isNotBlank() },
+                            productName = entity.cleanName,
+                            categories = entity.category,
+                            nutriScore = entity.nutriScore,
+                            allergens = entity.allergens,
+                            nutriments = NutrimentsData(
+                                kcal100g = entity.caloriesKcal,
+                                proteins100g = entity.proteins,
+                                fat100g = entity.fat,
+                                saturatedFat100g = entity.saturatedFat,
+                                carbohydrates100g = entity.carbohydrates,
+                                sugars100g = entity.sugars,
+                                salt100g = entity.salt
+                            ),
+                            sourceName = "Lokale Datenbank",
+                            sourceType = OpenFactsSource.FOOD.type
+                        )
+                    }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                com.example.myapplication.AppLogger.log(
+                    com.example.myapplication.AppLogger.Level.WARN,
+                    com.example.myapplication.AppLogger.Category.DB,
+                    "Lokale Produktsuche fehlgeschlagen: ${e.javaClass.simpleName}"
+                )
+                emptyList()
+            }
         }
-        if (localMatches.isNotEmpty()) return@withContext localMatches
+        if (localMatches.isNotEmpty()) {
+            com.example.myapplication.AppLogger.log(
+                com.example.myapplication.AppLogger.Level.INFO,
+                com.example.myapplication.AppLogger.Category.IMPORT,
+                "[DB-Lookup] Suche '$cleanQuery': lokal=${localMatches.size}, OFF=0, USDA=0"
+            )
+            return@withContext localMatches
+        }
 
         val offMatches = openFoodFactsRepository.searchProducts(cleanQuery)
-        if (offMatches.isNotEmpty()) return@withContext offMatches
+            .filter { !requireNutrition || ((it.nutriments?.kcal100g ?: it.nutriments?.kcalServing ?: 0.0) > 0.0) }
+        if (offMatches.isNotEmpty()) {
+            com.example.myapplication.AppLogger.log(
+                com.example.myapplication.AppLogger.Level.INFO,
+                com.example.myapplication.AppLogger.Category.IMPORT,
+                "[DB-Lookup] Suche '$cleanQuery': lokal=0, OFF=${offMatches.size}, USDA=0"
+            )
+            return@withContext offMatches
+        }
 
-        usdaFoodDataRepository.searchFoods(cleanQuery)
+        val usdaMatches = usdaFoodDataRepository.searchFoods(cleanQuery)
+        com.example.myapplication.AppLogger.log(
+            com.example.myapplication.AppLogger.Level.INFO,
+            com.example.myapplication.AppLogger.Category.IMPORT,
+            "[DB-Lookup] Suche '$cleanQuery': lokal=0, OFF=0, USDA=${usdaMatches.size}"
+        )
+        usdaMatches
     }
 
     /**

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- FIX: Alle UI-Texte in SettingsScreen.kt vollständig auf stringResource in 9 Sprachen umgestellt. -->
-    <string name="app_name">FoodRadar</string>
+    <string name="app_name">FridgeSave</string>
     <string name="app_subtitle">Kiler &amp; Tazelik Takipçisi</string>
     <string name="vorrat">Stok</string>
     <string name="einkauf">Alışveriş</string>
@@ -348,7 +348,7 @@
     <string name="view_nutrition">Besin değerleri</string>
 
     <!-- ONBOARDING &amp; TOUR -->
-    <string name="onboarding_title_welcome">FoodRadar\'a Hoş Geldiniz</string>
+    <string name="onboarding_title_welcome">FridgeSave\'e Hoş Geldiniz</string>
     <string name="onboarding_title_scan">Fiş ve Barkod Tarama</string>
     <string name="onboarding_title_offers">Fırsat Radarı ve İzleme Listesi</string>
     <string name="onboarding_btn_skip">Atla</string>
@@ -424,7 +424,7 @@
     <string name="rescue_plan_search_recipe">Tarif Ara</string>
     <string name="rescue_plan_add_missing">Eksikleri Al</string>
     <string name="rescue_plan_desc">Kurtarma Planı Genel Bakış</string>
-    <string name="widget_title">FoodRadar – Bugün Tüket</string>
+    <string name="widget_title">FridgeSave – Bugün Tüket</string>
     <string name="widget_empty">Yaklaşan stok yok</string>
     <string name="widget_scan_btn">Fiş Tara</string>
     <string name="widget_desc">Acil ürünlerinizi gösterir</string>
@@ -481,7 +481,7 @@
     <string name="widget_info_tomorrow">1 gün kaldı</string>
     <string name="widget_info_days">%1$d gün kaldı</string>
     <string name="settings_help_title">Ayarlar Yardımı &amp; Genel Bakış</string>
-    <string name="settings_help_welcome">FoodRadar Ayarlarına Hoş Geldiniz 🍏</string>
+    <string name="settings_help_welcome">FridgeSave Ayarlarına Hoş Geldiniz 🍏</string>
     <string name="settings_help_bullet_1">• Tasarım ve Görünüm: Renk temalarını, arka planları ve 3D kart stilerini özelleştirin.</string>
     <string name="settings_help_bullet_2">• Kiler, Son Kullanma &amp; Birimler: Hane halkı boyutunu ve birimleri yönetin.</string>
     <string name="settings_help_bullet_3">• Tarama, Yapay Zeka &amp; Otomasyon: Barkod tarayıcıyı ve yapay zekayı yapılandırın.</string>
@@ -532,25 +532,25 @@
     <string name="email_guide_tab_forwarding">Yönlendirme</string>
     <string name="email_guide_gmail_step_1">Google Hesabınızda 2 Adımlı Doğrulamayı (2FA) etkinleştirin.</string>
     <string name="email_guide_gmail_step_2">Tarayıcıda myaccount.google.com/apppasswords sayfasını açın.</string>
-    <string name="email_guide_gmail_step_3">Uygulama adı olarak „FoodRadar“ yazın ve bir uygulama şifresi oluşturun.</string>
-    <string name="email_guide_gmail_step_4">16 haneli kodu FoodRadar uygulama şifresi alanına yapıştırın.</string>
+    <string name="email_guide_gmail_step_3">Uygulama adı olarak „FridgeSave“ yazın ve bir uygulama şifresi oluşturun.</string>
+    <string name="email_guide_gmail_step_4">16 haneli kodu FridgeSave uygulama şifresi alanına yapıştırın.</string>
     <string name="email_guide_gmail_note">Not: Kod yalnızca bir kez gösterilir. Boşluklar otomatik olarak silinir. Google şifrenizi değiştirirseniz yeni bir uygulama şifresi oluşturmanız gerekir.</string>
     <string name="email_guide_btn_google">Google Sayfasını Aç</string>
     <string name="email_guide_tonline_step_1">Telekom E-Mail Center\'a giriş yapın → dişli simgesi → Tüm ayarları göster.</string>
     <string name="email_guide_tonline_step_2">Şifreler → „E-posta programları için şifre“ belirleyin.</string>
     <string name="email_guide_tonline_step_3">Alternatif olarak Telekom Kundencenter: Profili yönet → Giriş bilgileri → Diğer şifreler.</string>
-    <string name="email_guide_tonline_step_4">Bu şifreyi secureimap.t-online.de (port 993) ile FoodRadar\'a girin.</string>
+    <string name="email_guide_tonline_step_4">Bu şifreyi secureimap.t-online.de (port 993) ile FridgeSave\'e girin.</string>
     <string name="email_guide_tonline_note">Not: E-posta programları şifresi normal Telekom giriş şifrenizden farklı olmalıdır.</string>
     <string name="email_guide_btn_telekom">Telekom Yardımını Aç</string>
     <string name="email_guide_gmx_step_1">Tarayıcıdan GMX veya WEB.DE hesabınıza giriş yapıp Ayarlar\'ı açın.</string>
     <string name="email_guide_gmx_step_2">E-posta alma → POP3/IMAP bölümüne gidin.</string>
     <string name="email_guide_gmx_step_3">„POP3 ve IMAP erişimine izin ver“ seçeneğini etkinleştirip kaydedin.</string>
-    <string name="email_guide_gmx_step_4">Bilgilerinizi FoodRadar\'a girin (imap.gmx.net veya imap.web.de, port 993).</string>
+    <string name="email_guide_gmx_step_4">Bilgilerinizi FridgeSave\'e girin (imap.gmx.net veya imap.web.de, port 993).</string>
     <string name="email_guide_gmx_note">Not: Uzun süre kullanılmazsa erişim otomatik kapanır. GMX\'te 2FA etkinse Hesabı Yönet → Giriş ve Güvenlik → Uygulama Şifreleri altından ayrı bir uygulama şifresi oluşturun.</string>
     <string name="email_guide_btn_gmx">GMX Yardımı</string>
     <string name="email_guide_btn_webde">WEB.DE Yardımı</string>
     <string name="email_guide_other_icloud_title">iCloud</string>
-    <string name="email_guide_other_icloud_desc">account.apple.com → Giriş ve Güvenlik → Uygulamaya Özel Parolalar bölümünden FoodRadar için şifre oluşturun.</string>
+    <string name="email_guide_other_icloud_desc">account.apple.com → Giriş ve Güvenlik → Uygulamaya Özel Parolalar bölümünden FridgeSave için şifre oluşturun.</string>
     <string name="email_guide_other_yahoo_title">Yahoo</string>
     <string name="email_guide_other_yahoo_desc">Hesap Bilgileri → Hesap Güvenliği → Uygulama şifreleri oluştur ve yönet.</string>
     <string name="email_guide_other_ionos_title">IONOS / 1&amp;1</string>
@@ -558,7 +558,7 @@
     <string name="email_guide_other_outlook_title">Outlook / Hotmail / Live</string>
     <string name="email_guide_other_outlook_desc">Not: OAuth2 / Modern Authentication gerektirir. Kişisel hesaplarda IMAP için standart şifre artık desteklenmemektedir.</string>
     <string name="email_guide_btn_apple">Apple Hesabını Aç</string>
-    <string name="email_guide_forwarding_tip">İpucu: T-Online, GMX, WEB.DE veya Outlook e-postalarını otomatik olarak Gmail\'e yönlendiriyorsanız, FoodRadar\'a yalnızca Gmail adresinizi + 16 haneli Google uygulama şifrenizi girmeniz yeterlidir.</string>
+    <string name="email_guide_forwarding_tip">İpucu: T-Online, GMX, WEB.DE veya Outlook e-postalarını otomatik olarak Gmail\'e yönlendiriyorsanız, FridgeSave\'e yalnızca Gmail adresinizi + 16 haneli Google uygulama şifrenizi girmeniz yeterlidir.</string>
     <string name="email_guide_forwarding_pop3_warning">Önemli uyarı: Google\'a göre Gmail Web\'deki POP3 alma („Diğer hesaplardaki postaları kontrol et“) Ocak 2027\'de sona eriyor – bunun yerine doğrudan kaynak posta kutusunda otomatik yönlendirme kurun.</string>
     <string name="manual_legend_title">Renk açıklaması:</string>
     <string name="manual_how_it_works">Nasıl çalışır:</string>
@@ -571,13 +571,13 @@
     <string name="manual_ch_receipt_scan_step_1">Fişi güçlü gölgeler olmadan düz ve parlak bir ışıkta yerleştirin.</string>
     <string name="manual_ch_receipt_scan_step_2">Tüm satırlar net olacak şekilde tam üstten dikey fotoğraf çekin.</string>
     <string name="manual_ch_receipt_scan_step_3">Çok uzun fişleri 2–3 örtüşen fotoğrafa bölün.</string>
-    <string name="manual_ch_receipt_scan_step_4">Dijital e-fişleri (ör. REWE, Netto, Lidl Plus) doğrudan PDF olarak FoodRadar\'a paylaşın.</string>
+    <string name="manual_ch_receipt_scan_step_4">Dijital e-fişleri (ör. REWE, Netto, Lidl Plus) doğrudan PDF olarak FridgeSave\'e paylaşın.</string>
     <string name="manual_ch_receipt_preview_title">Önizlemeyi kontrol et &amp; Öğrenme</string>
     <string name="manual_ch_receipt_preview_summary">Toplam kontrolü yapın, öneri listesinden düzeltin, gıda dışı/depozito kalemlerini çıkarın ve değişiklikleri otomatik kaydedin.</string>
     <string name="manual_ch_receipt_preview_step_1">Algılanan ürün fiyatlarını fiş toplamıyla karşılaştırmak için üstteki toplam kontrolünü kullanın.</string>
     <string name="manual_ch_receipt_preview_step_2">Belirsiz satırlara dokunun ve öneri listesinden doğru ürün adını seçin.</string>
     <string name="manual_ch_receipt_preview_step_3">Kilerinizde istemediğiniz gıda dışı ürünleri veya depozitoları kolayca işaretini kaldırarak çıkarın.</string>
-    <string name="manual_ch_receipt_preview_step_4">FoodRadar manuel düzeltmelerinizi gelecekteki fişler için otomatik olarak hatırlar.</string>
+    <string name="manual_ch_receipt_preview_step_4">FridgeSave manuel düzeltmelerinizi gelecekteki fişler için otomatik olarak hatırlar.</string>
     <string name="manual_ch_mhd_title">Son kullanma trafik ışığını anlama</string>
     <string name="manual_ch_mhd_summary">Hangi ürünlerin taze olduğunu, yakında biteceğini veya kontrol edilmesi gerektiğini bir bakışta görün.</string>
     <string name="manual_ch_mhd_green">Yeşil: 3 günden fazla süre var</string>
@@ -595,7 +595,7 @@
     <string name="manual_ch_locations_step_1">Buzdolabı: taze süt ürünleri, et, şarküteri ve hassas sebzeler için idealdir.</string>
     <string name="manual_ch_locations_step_2">Derin dondurucu: dondurulmuş ürünler ve artan yemekler için – çekmece numarasıyla birlikte.</string>
     <string name="manual_ch_locations_step_3">Kiler: kuru gıdalar, konserveler, içecekler ve uzun ömürlü stoklar için.</string>
-    <string name="manual_ch_locations_step_4">Minimum stok: Miktar sınırın altına düştüğünde FoodRadar ürünü otomatik olarak alışveriş listesine ekler.</string>
+    <string name="manual_ch_locations_step_4">Minimum stok: Miktar sınırın altına düştüğünde FridgeSave ürünü otomatik olarak alışveriş listesine ekler.</string>
     <string name="manual_ch_smart_title">Akıllı ekstralar</string>
     <string name="manual_ch_smart_summary">Fırsat radarı, öğün planı (israf önleyici tarifler), markete göre alışveriş turu, istatistikler ve yedekleme.</string>
     <string name="manual_ch_smart_step_1">Fırsat radarı: Favorilerinizi bölgenizdeki güncel market broşürleriyle karşılaştırır.</string>
@@ -802,7 +802,7 @@ Alt gezinme bölümünde</string>
     <string name="help_gestures_and_design_faq_2_answer" formatted="false">Her kaydırıcının yanındaki artı ve eksi düğmelerini kullanın.</string>
     <string name="help_pdf_folder_import_title" formatted="false">PDF paylaşımı ve klasör izleme</string>
     <string name="help_pdf_folder_import_summary" formatted="false">Mevcut dijital makbuzları içe aktarın ve izin verilen bir klasörde otomatik kontrolleri yapılandırın.</string>
-    <string name="help_pdf_folder_import_step_1" formatted="false">Dosyanızda veya satıcı uygulamanızda dijital bir makbuz açın ve FoodRadar ile Paylaş\'ı seçin.</string>
+    <string name="help_pdf_folder_import_step_1" formatted="false">Dosyanızda veya satıcı uygulamanızda dijital bir makbuz açın ve FridgeSave ile Paylaş\'ı seçin.</string>
     <string name="help_pdf_folder_import_step_2" formatted="false">Alternatif olarak, artı menüsünden dosya içe aktarmayı açın ve bir PDF veya görüntü seçin.</string>
     <string name="help_pdf_folder_import_step_3" formatted="false">Otomatik kontroller için ayarlarda bir klasör ve bir aralık seçin. Android dosya erişimini onaylayın.</string>
     <string name="help_pdf_folder_import_step_4" formatted="false">Önizlemede perakendeciyi, satın alma tarihini, sayfaları ve toplamları inceleyin. Yalnızca onaylanmış öğeleri kaydedin.</string>
@@ -845,7 +845,7 @@ Alt gezinme bölümünde</string>
     <string name="help_online_offers" formatted="false">Radar ve perakendeci broşürleri sunar</string>
     <string name="help_local_sync" formatted="false">Wi-Fi ve onaylanmış cihaz bağlantıları üzerinden web arkadaşı</string>
     <string name="help_quick_import_tab" formatted="false">PDF ve e-posta</string>
-    <string name="help_quick_pdf_step_1" formatted="false">PDF\'yi veya fatura görüntüsünü orijinal uygulamasında açın ve FoodRadar ile paylaşın.</string>
+    <string name="help_quick_pdf_step_1" formatted="false">PDF\'yi veya fatura görüntüsünü orijinal uygulamasında açın ve FridgeSave ile paylaşın.</string>
     <string name="help_quick_pdf_step_2" formatted="false">Alternatif olarak artı menüsünden bir dosya seçin. Kaydetmeden önce sayfaları, tarihi ve toplamları kontrol edin.</string>
     <string name="help_quick_email_hint" formatted="false">Otomatik alma için desteklenen bir posta kutusunu yapılandırın. E-posta alma işlemi internet erişimi gerektirir.</string>
     <string name="help_quick_email_button" formatted="false">E-posta kurulumunu aç</string>
@@ -904,12 +904,12 @@ Alt gezinme bölümünde</string>
     <string name="fr_left">Bu alışveriş için kalan: %1$.2f €</string>
     <string name="fr_over">Bütçe aşımı: %1$.2f €</string>
     <string name="fr_approx">yaklaşık %1$.2f €</string>
-    <!-- // FIX: tr · FoodRadar 6cdb32b -->
+    <!-- // FIX: tr · FridgeSave 6cdb32b -->
     <string name="widget_use_today">Bugün tüket</string>
     <string name="rescue_contrast">Yüksek kontrast</string>
     <string name="rescue_contrast_detail">Tüketim tarihleri için belirgin renkler, net kenarlıklar ve opak kartlar</string>
     <string name="rescue_privacy">Gizliliğe genel bakış</string>
-    <string name="rescue_privacy_body">FoodRadar, IMAP giriş bilgilerinizi cihazda saklar ve e-posta sağlayıcınızda oturum açmak için kullanır. Fişler, stok bilgileri ve öğrenilen terimler cihazda işlenir ve saklanır. Senkronizasyon, paylaşım veya yedekleme sırasında uygulama dışında kopyalar oluşabilir. JSON dosyası stok bilgileri ve öğrenilen terimler gibi verileri içerir ancak IMAP parolalarını veya fiş görsellerini içermez. İndirilenler klasöründeki dosyayı güvende tutun.</string>
+    <string name="rescue_privacy_body">FridgeSave, IMAP giriş bilgilerinizi cihazda saklar ve e-posta sağlayıcınızda oturum açmak için kullanır. Fişler, stok bilgileri ve öğrenilen terimler cihazda işlenir ve saklanır. Senkronizasyon, paylaşım veya yedekleme sırasında uygulama dışında kopyalar oluşabilir. JSON dosyası stok bilgileri ve öğrenilen terimler gibi verileri içerir ancak IMAP parolalarını veya fiş görsellerini içermez. İndirilenler klasöründeki dosyayı güvende tutun.</string>
     <string name="rescue_export">Verileri JSON olarak dışa aktar</string>
     <string name="rescue_delete_terms">Yerel öğrenilmiş terimleri ve düzeltmeleri sil</string>
     <string name="rescue_delete_logs">Yerel uygulama günlüğünü temizle</string>
@@ -933,4 +933,7 @@ Alt gezinme bölümünde</string>
     <string name="rescue_share">Haftalık tasarrufu görsel olarak paylaş</string>
     <string name="rescue_euros">Yaklaşık %1$.2f € tasarruf</string>
     <string name="rescue_co2">Yaklaşık %1$.2f kg CO₂e salımı önlendi</string>
+    <string name="product_source_label">Kaynak: %1$s</string>
+    <string name="product_ingredients_label">İçindekiler (INCI)</string>
+    <string name="product_ingredients_empty">İçindekiler listelenmedi</string>
 </resources>

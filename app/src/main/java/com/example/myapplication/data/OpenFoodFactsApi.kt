@@ -6,6 +6,7 @@ package com.example.myapplication.data
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonDeserializer
 import okhttp3.OkHttpClient
+import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
@@ -26,6 +27,11 @@ interface OpenFoodFactsApi {
         @Url url: String
     ): ProductResponse
 
+    @GET
+    suspend fun getProduktResponseByUrl(
+        @Url url: String
+    ): Response<ProductResponse>
+
     @GET("cgi/search.pl?search_simple=1&action=process&json=1&page_size=10&lc=de")
     suspend fun searchProduktByName(
         @Query("search_terms") name: String
@@ -40,7 +46,8 @@ interface OpenFoodFactsApi {
         private const val BASE_URL = "https://de.openfoodfacts.org/"
         private const val PRIMARY_HOST = "de.openfoodfacts.org"
         private const val FALLBACK_HOST = "world.openfoodfacts.org"
-        const val USER_AGENT = "FoodRadar-Android/1.0 - https://github.com/uwehartmannjena-lang/KuehlschrankAPP"
+        // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt.
+        const val USER_AGENT = "FridgeSave-Android/1.0"
 
         fun create(): OpenFoodFactsApi {
             val okHttpClient = OkHttpClient.Builder()

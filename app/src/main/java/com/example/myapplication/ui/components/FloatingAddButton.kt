@@ -52,11 +52,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.myapplication.R
 
 /**
  * WindowSizeClass-Einteilung nach Android Material 3 Richtlinien.
@@ -84,8 +87,9 @@ enum class WindowSizeClass {
 fun FloatingAddButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    text: String = "Hinzufügen",
+    text: String = stringResource(R.string.hinzufuegen),
     expanded: Boolean = true,
+    enablePulseAnimation: Boolean = true,
 ) {
     val primaryColor = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val primaryDark = Color(
@@ -139,16 +143,20 @@ fun FloatingAddButton(
         }
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "fab_glow_pulse")
-    val pulseGlow by infiniteTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 0.80f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "pulse_glow"
-    )
+    val pulseGlow by if (enablePulseAnimation) {
+        val infiniteTransition = rememberInfiniteTransition(label = "fab_glow_pulse")
+        infiniteTransition.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 0.80f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "pulse_glow"
+        )
+    } else {
+        remember { androidx.compose.runtime.mutableFloatStateOf(0.6f) }
+    }
 
     val glassAlpha by animateFloatAsState(
         targetValue = if (isPressed) 0.95f else 0.50f,
@@ -291,6 +299,8 @@ fun FloatingAddButton(
                         fontSize = 14.sp,
                         letterSpacing = 0.2.sp,
                         maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                         style = LocalTextStyle.current.copy(
                             shadow = Shadow(
                                 color = Color(0x55000000),

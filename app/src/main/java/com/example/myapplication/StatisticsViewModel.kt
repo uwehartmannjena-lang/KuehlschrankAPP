@@ -222,7 +222,8 @@ class StatisticsViewModel(
                 }
 
                 // Header
-                canvas.drawText("FoodRadar 🍏 - Monatsstatistik", 40f, 55f, titlePaint)
+                // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt.
+                canvas.drawText("FridgeSave 🍏 - Monatsstatistik", 40f, 55f, titlePaint)
                 val creationDateStr = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date())
                 canvas.drawText("Zeitraum: ${timeFrame.title} • Erstellt am: $creationDateStr", 40f, 75f, subtitlePaint)
                 canvas.drawLine(40f, 90f, 555f, 90f, linePaint)
@@ -277,12 +278,12 @@ class StatisticsViewModel(
 
                 // Footer
                 canvas.drawLine(40f, 790f, 555f, 790f, linePaint)
-                canvas.drawText("Erstellt mit FoodRadar 🍏 • Für nachhaltiges Haushalten & weniger Lebensmittelverschwendung", 40f, 810f, subtitlePaint)
+                canvas.drawText("Erstellt mit FridgeSave 🍏 • Für nachhaltiges Haushalten & weniger Lebensmittelverschwendung", 40f, 810f, subtitlePaint)
 
                 pdfDocument.finishPage(page)
 
                 // PDF temporär im Cache speichern
-                val exportFile = File(context.cacheDir, "FoodRadar_Statistik_${System.currentTimeMillis()}.pdf")
+                val exportFile = File(context.cacheDir, "FridgeSave_Statistik_${System.currentTimeMillis()}.pdf")
                 FileOutputStream(exportFile).use { fos ->
                     pdfDocument.writeTo(fos)
                 }
@@ -297,8 +298,8 @@ class StatisticsViewModel(
                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "application/pdf"
                     putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_SUBJECT, "FoodRadar - Monatsstatistik (${timeFrame.title})")
-                    putExtra(Intent.EXTRA_TEXT, "Hier ist meine Monatsstatistik aus FoodRadar 🍏")
+                    putExtra(Intent.EXTRA_SUBJECT, "FridgeSave - Monatsstatistik (${timeFrame.title})")
+                    putExtra(Intent.EXTRA_TEXT, "Hier ist meine Monatsstatistik aus FridgeSave 🍏")
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
 

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- FIX: Alle UI-Texte in SettingsScreen.kt vollständig auf stringResource in 9 Sprachen umgestellt. -->
-    <string name="app_name">FoodRadar</string>
+    <string name="app_name">FridgeSave</string>
     <string name="app_subtitle">Monitor Świeżości i Zapasów</string>
     <string name="vorrat">Zapasy</string>
     <string name="einkauf">Zakupy</string>
@@ -348,7 +348,7 @@
     <string name="view_nutrition">Wartości odżywcze</string>
 
     <!-- ONBOARDING &amp; TOUR -->
-    <string name="onboarding_title_welcome">Witaj w FoodRadar</string>
+    <string name="onboarding_title_welcome">Witaj w FridgeSave</string>
     <string name="onboarding_title_scan">Skanowanie Paragonów i Kodów Kreskowych</string>
     <string name="onboarding_title_offers">Radar Ofert i Lista Obserwowanych</string>
     <string name="onboarding_btn_skip">Pomiń</string>
@@ -424,7 +424,7 @@
     <string name="rescue_plan_search_recipe">Szukaj Przepisu</string>
     <string name="rescue_plan_add_missing">Kup Brakujące</string>
     <string name="rescue_plan_desc">Przegląd Planu Ratunkowego</string>
-    <string name="widget_title">FoodRadar – Zużyj Dziś</string>
+    <string name="widget_title">FridgeSave – Zużyj Dziś</string>
     <string name="widget_empty">Brak zbliżających się zapasów</string>
     <string name="widget_scan_btn">Skanuj Paragon</string>
     <string name="widget_desc">Pokazuje pilne produkty</string>
@@ -481,7 +481,7 @@
     <string name="widget_info_tomorrow">Został 1 dzień</string>
     <string name="widget_info_days">Pozostało %1$d dni</string>
     <string name="settings_help_title">Pomoc w Ustawieniach i Przegląd</string>
-    <string name="settings_help_welcome">Witaj w ustawieniach FoodRadar 🍏</string>
+    <string name="settings_help_welcome">Witaj w ustawieniach FridgeSave 🍏</string>
     <string name="settings_help_bullet_1">• Wygląd i wyświetlanie: Dostosuj motywy kolorów, tła i style kart 3D.</string>
     <string name="settings_help_bullet_2">• Spiżarnia, ważność i jednostki: Zarządzaj wielkością gospodarstwa domowego.</string>
     <string name="settings_help_bullet_3">• Skanowanie, AI i automatyzacja: Skonfiguruj skaner kodów kreskowych i AI.</string>
@@ -532,25 +532,25 @@
     <string name="email_guide_tab_forwarding">Przekierowanie</string>
     <string name="email_guide_gmail_step_1">Włącz weryfikację dwuetapową (2FA) na koncie Google.</string>
     <string name="email_guide_gmail_step_2">Otwórz myaccount.google.com/apppasswords w przeglądarce.</string>
-    <string name="email_guide_gmail_step_3">Wpisz „FoodRadar“ jako nazwę aplikacji i utwórz hasło do aplikacji.</string>
-    <string name="email_guide_gmail_step_4">Wklej 16-znakowy kod w FoodRadar jako hasło aplikacji.</string>
+    <string name="email_guide_gmail_step_3">Wpisz „FridgeSave“ jako nazwę aplikacji i utwórz hasło do aplikacji.</string>
+    <string name="email_guide_gmail_step_4">Wklej 16-znakowy kod w FridgeSave jako hasło aplikacji.</string>
     <string name="email_guide_gmail_note">Wskazówka: Kod jest wyświetlany tylko raz. Spacje są usuwane automatycznie. Po zmianie hasła Google należy utworzyć nowe hasło aplikacji.</string>
     <string name="email_guide_btn_google">Otwórz stronę Google</string>
     <string name="email_guide_tonline_step_1">Zaloguj się w Telekom E-Mail Center → koło zębate → Pokaż wszystkie ustawienia.</string>
     <string name="email_guide_tonline_step_2">Otwórz Hasła → ustaw „Hasło dla programów pocztowych“.</string>
     <string name="email_guide_tonline_step_3">Alternatywnie w Telekom Kundencenter: Zarządzaj profilem → Dane logowania → Inne hasła.</string>
-    <string name="email_guide_tonline_step_4">Wpisz to hasło w FoodRadar z serwerem secureimap.t-online.de (port 993).</string>
+    <string name="email_guide_tonline_step_4">Wpisz to hasło w FridgeSave z serwerem secureimap.t-online.de (port 993).</string>
     <string name="email_guide_tonline_note">Wskazówka: Hasło dla programów pocztowych musi różnić się od zwykłego hasła logowania Telekom.</string>
     <string name="email_guide_btn_telekom">Otwórz pomoc Telekom</string>
     <string name="email_guide_gmx_step_1">Zaloguj się do GMX lub WEB.DE w przeglądarce i otwórz Ustawienia.</string>
     <string name="email_guide_gmx_step_2">Przejdź do Odbieranie poczty → POP3/IMAP.</string>
     <string name="email_guide_gmx_step_3">Włącz „Zezwalaj na dostęp POP3 i IMAP“ i zapisz zmiany.</string>
-    <string name="email_guide_gmx_step_4">Wpisz dane logowania w FoodRadar (imap.gmx.net lub imap.web.de, port 993).</string>
+    <string name="email_guide_gmx_step_4">Wpisz dane logowania w FridgeSave (imap.gmx.net lub imap.web.de, port 993).</string>
     <string name="email_guide_gmx_note">Wskazówka: Dostęp wyłącza się automatycznie po dłuższej nieaktywności. Przy aktywnym 2FA w GMX utwórz osobne hasło aplikacji w Zarządzaj kontem → Logowanie i bezpieczeństwo → Hasła aplikacji.</string>
     <string name="email_guide_btn_gmx">Pomoc GMX</string>
     <string name="email_guide_btn_webde">Pomoc WEB.DE</string>
     <string name="email_guide_other_icloud_title">iCloud</string>
-    <string name="email_guide_other_icloud_desc">Otwórz account.apple.com → Logowanie i ochrona → Hasła do aplikacji i utwórz hasło dla FoodRadar.</string>
+    <string name="email_guide_other_icloud_desc">Otwórz account.apple.com → Logowanie i ochrona → Hasła do aplikacji i utwórz hasło dla FridgeSave.</string>
     <string name="email_guide_other_yahoo_title">Yahoo</string>
     <string name="email_guide_other_yahoo_desc">Otwórz Informacje o koncie → Zabezpieczenia konta → Generuj hasła aplikacji i zarządzaj nimi.</string>
     <string name="email_guide_other_ionos_title">IONOS / 1&amp;1</string>
@@ -558,7 +558,7 @@
     <string name="email_guide_other_outlook_title">Outlook / Hotmail / Live</string>
     <string name="email_guide_other_outlook_desc">Wskazówka: Wymaga OAuth2 / Modern Authentication. Standardowe hasło nie jest już obsługiwane dla IMAP na kontach prywatnych.</string>
     <string name="email_guide_btn_apple">Otwórz konto Apple</string>
-    <string name="email_guide_forwarding_tip">Wskazówka: Jeśli automatycznie przekierowujesz wiadomości z T-Online, GMX, WEB.DE lub Outlooka na Gmaila, w FoodRadar wystarczy wpisać adres Gmail + 16-znakowe hasło aplikacji Google.</string>
+    <string name="email_guide_forwarding_tip">Wskazówka: Jeśli automatycznie przekierowujesz wiadomości z T-Online, GMX, WEB.DE lub Outlooka na Gmaila, w FridgeSave wystarczy wpisać adres Gmail + 16-znakowe hasło aplikacji Google.</string>
     <string name="email_guide_forwarding_pop3_warning">Ważne ostrzeżenie: Według Google pobieranie POP3 („Sprawdź pocztę na innych kontach“) w webowym Gmailu zakończy się w styczniu 2027 r. – skonfiguruj bezpośrednie automatyczne przekierowanie w skrzynce źródłowej.</string>
     <string name="manual_legend_title">Legenda kolorów:</string>
     <string name="manual_how_it_works">Jak to działa:</string>
@@ -571,13 +571,13 @@
     <string name="manual_ch_receipt_scan_step_1">Połóż paragon płasko w jasnym świetle bez ostrych cieni.</string>
     <string name="manual_ch_receipt_scan_step_2">Zrób zdjęcie pionowo z góry, aby wszystkie wiersze były ostre i pełne.</string>
     <string name="manual_ch_receipt_scan_step_3">Bardzo długie paragony podziel na 2–3 zachodzące na siebie zdjęcia.</string>
-    <string name="manual_ch_receipt_scan_step_4">Udostępniaj cyfrowe e-paragony (np. REWE, Netto, Lidl Plus) bezpośrednio jako PDF do FoodRadar.</string>
+    <string name="manual_ch_receipt_scan_step_4">Udostępniaj cyfrowe e-paragony (np. REWE, Netto, Lidl Plus) bezpośrednio jako PDF do FridgeSave.</string>
     <string name="manual_ch_receipt_preview_title">Sprawdzanie podglądu i nauka</string>
     <string name="manual_ch_receipt_preview_summary">Sprawdź sumę, popraw nazwy z listy podpowiedzi, odznacz produkty niespożywcze/kaucje i zapisz poprawki automatycznie.</string>
     <string name="manual_ch_receipt_preview_step_1">Użyj kontroli sumy u góry, aby porównać rozpoznane ceny z kwotą na paragonie.</string>
     <string name="manual_ch_receipt_preview_step_2">Dotknij niejasnych pozycji i wybierz właściwą nazwę z listy podpowiedzi.</string>
     <string name="manual_ch_receipt_preview_step_3">Odznacz produkty niespożywcze lub kaucje, których nie chcesz dodawać do zapasów.</string>
-    <string name="manual_ch_receipt_preview_step_4">FoodRadar automatycznie zapamiętuje ręczne zmiany dla przyszłych paragonów.</string>
+    <string name="manual_ch_receipt_preview_step_4">FridgeSave automatycznie zapamiętuje ręczne zmiany dla przyszłych paragonów.</string>
     <string name="manual_ch_mhd_title">Jak działa sygnalizacja daty ważności</string>
     <string name="manual_ch_mhd_summary">Sprawdź jednym rzutem oka, co jest świeże, wkrótce wygasa lub wymaga kontroli.</string>
     <string name="manual_ch_mhd_green">Zielony: ponad 3 dni ważności</string>
@@ -595,7 +595,7 @@
     <string name="manual_ch_locations_step_1">Lodówka: idealna na świeży nabiał, mięso, wędliny i delikatne warzywa.</string>
     <string name="manual_ch_locations_step_2">Zamrażarka: na mrożonki i resztki – z przypisaniem numeru szuflady.</string>
     <string name="manual_ch_locations_step_3">Spiżarnia: na produkty suche, konserwy, napoje i zapasy długoterminowe.</string>
-    <string name="manual_ch_locations_step_4">Stan minimalny: Gdy ilość spadnie poniżej progu, FoodRadar automatycznie doda produkt do listy zakupów.</string>
+    <string name="manual_ch_locations_step_4">Stan minimalny: Gdy ilość spadnie poniżej progu, FridgeSave automatycznie doda produkt do listy zakupów.</string>
     <string name="manual_ch_smart_title">Inteligentne dodatki</string>
     <string name="manual_ch_smart_summary">Radar okazji, plan posiłków (ratowanie żywności i przepisy), trasa zakupów według sklepu oraz statystyki i kopie zapasowe.</string>
     <string name="manual_ch_smart_step_1">Radar okazji: Porównuje ulubione produkty z aktualnymi gazetkami w Twojej okolicy.</string>
@@ -801,7 +801,7 @@
     <string name="help_gestures_and_design_faq_2_answer" formatted="false">Użyj przycisków plus i minus obok każdego suwaka.</string>
     <string name="help_pdf_folder_import_title" formatted="false">Udostępnianie PDF i monitorowanie folderów</string>
     <string name="help_pdf_folder_import_summary" formatted="false">Importuj istniejące paragony cyfrowe i konfiguruj automatyczne kontrole w dozwolonym folderze.</string>
-    <string name="help_pdf_folder_import_step_1" formatted="false">Otwórz paragon cyfrowy w swoim pliku lub aplikacji sprzedawcy i wybierz opcję Udostępnij FoodRadar.</string>
+    <string name="help_pdf_folder_import_step_1" formatted="false">Otwórz paragon cyfrowy w swoim pliku lub aplikacji sprzedawcy i wybierz opcję Udostępnij FridgeSave.</string>
     <string name="help_pdf_folder_import_step_2" formatted="false">Alternatywnie otwórz import pliku z menu plus i wybierz PDF lub obraz.</string>
     <string name="help_pdf_folder_import_step_3" formatted="false">W przypadku kontroli automatycznych wybierz folder i interwał w ustawieniach. Potwierdź dostęp do plików Androida.</string>
     <string name="help_pdf_folder_import_step_4" formatted="false">Sprawdź sprzedawcę, datę zakupu, strony i sumy w podglądzie. Zapisz tylko potwierdzone pozycje.</string>
@@ -844,7 +844,7 @@
     <string name="help_online_offers" formatted="false">Zawiera ulotki dotyczące radarów i sprzedawców</string>
     <string name="help_local_sync" formatted="false">Towarzysz internetowy przez Wi-Fi i potwierdzone połączenia urządzeń</string>
     <string name="help_quick_import_tab" formatted="false">PDF i e-mail</string>
-    <string name="help_quick_pdf_step_1" formatted="false">Otwórz obraz PDF lub paragonu w oryginalnej aplikacji i udostępnij go FoodRadar.</string>
+    <string name="help_quick_pdf_step_1" formatted="false">Otwórz obraz PDF lub paragonu w oryginalnej aplikacji i udostępnij go FridgeSave.</string>
     <string name="help_quick_pdf_step_2" formatted="false">Alternatywnie wybierz plik w menu plus. Przed zapisaniem sprawdź strony, datę i sumy.</string>
     <string name="help_quick_email_hint" formatted="false">W celu automatycznego pobierania skonfiguruj obsługiwaną skrzynkę pocztową. Pobieranie wiadomości e-mail wymaga dostępu do Internetu.</string>
     <string name="help_quick_email_button" formatted="false">Otwórz konfigurację poczty e-mail</string>
@@ -903,12 +903,12 @@
     <string name="fr_left">Na te zakupy pozostało: %1$.2f €</string>
     <string name="fr_over">Przekroczenie budżetu: %1$.2f €</string>
     <string name="fr_approx">ok. %1$.2f €</string>
-    <!-- // FIX: pl · FoodRadar 6cdb32b -->
+    <!-- // FIX: pl · FridgeSave 6cdb32b -->
     <string name="widget_use_today">Zużyj dziś</string>
     <string name="rescue_contrast">Wysoki kontrast</string>
     <string name="rescue_contrast_detail">Wyraziste kolory terminów ważności, wyraźne obramowania i nieprzezroczyste karty</string>
     <string name="rescue_privacy">Prywatność w skrócie</string>
-    <string name="rescue_privacy_body">FoodRadar przechowuje dane logowania IMAP na urządzeniu i używa ich do logowania u dostawcy poczty. Paragony, zapasy i zapamiętane terminy są przetwarzane i przechowywane na urządzeniu. Synchronizacja, udostępnianie i tworzenie kopii zapasowych mogą powodować powstawanie kopii poza aplikacją. Plik JSON zawiera m.in. zapasy i zapamiętane terminy, ale nie zawiera haseł IMAP ani zdjęć paragonów. Zabezpiecz plik w folderze Pobrane.</string>
+    <string name="rescue_privacy_body">FridgeSave przechowuje dane logowania IMAP na urządzeniu i używa ich do logowania u dostawcy poczty. Paragony, zapasy i zapamiętane terminy są przetwarzane i przechowywane na urządzeniu. Synchronizacja, udostępnianie i tworzenie kopii zapasowych mogą powodować powstawanie kopii poza aplikacją. Plik JSON zawiera m.in. zapasy i zapamiętane terminy, ale nie zawiera haseł IMAP ani zdjęć paragonów. Zabezpiecz plik w folderze Pobrane.</string>
     <string name="rescue_export">Eksportuj dane do JSON</string>
     <string name="rescue_delete_terms">Usuń lokalne terminy i poprawki</string>
     <string name="rescue_delete_logs">Wyczyść lokalny dziennik aplikacji</string>
@@ -932,4 +932,7 @@
     <string name="rescue_share">Udostępnij tygodniowe oszczędności jako obraz</string>
     <string name="rescue_euros">Oszczędność: ok. %1$.2f €</string>
     <string name="rescue_co2">Emisje mniejsze o ok. %1$.2f kg CO₂e</string>
+    <string name="product_source_label">Źródło: %1$s</string>
+    <string name="product_ingredients_label">Składniki (INCI)</string>
+    <string name="product_ingredients_empty">Brak listy składników</string>
 </resources>

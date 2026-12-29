@@ -394,7 +394,8 @@ object StatisticsHelper {
         val today = df.format(Date())
 
         return buildString {
-            appendLine("FoodRadar – Statistikbericht ($timeFrameTitle)")
+            // FIX: Markenrechtliches Rebranding der App von FoodRadar auf FridgeSave in Strings, UI, Widgets, Benachrichtigungen, Web-UI und User-Agent durchgeführt.
+            appendLine("FridgeSave – Statistikbericht ($timeFrameTitle)")
             appendLine("Stand: $today")
             appendLine("────────────────────────────")
             appendLine("📦 Aktiver Vorrat: $inventoryCount Artikel (${String.format(Locale.GERMANY, "%.2f €", inventoryValue)})")

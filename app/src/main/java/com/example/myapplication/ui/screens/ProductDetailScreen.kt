@@ -33,6 +33,7 @@ import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
 import com.example.myapplication.R
+import com.example.myapplication.data.OpenFactsSource
 import com.example.myapplication.data.ProductEntity
 import com.example.myapplication.ui.components.AllergenHighlightComponent
 import com.example.myapplication.ui.components.NutriScoreBadge
@@ -155,7 +156,7 @@ fun ProductDetailScreen(
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.weight(1f)
                             )
-                            if (sourceType != "BEAUTY" && !product.nutriScore.isNullOrBlank()) {
+                            if (sourceType != OpenFactsSource.BEAUTY.type && !product.nutriScore.isNullOrBlank()) {
                                 Spacer(modifier = Modifier.width(8.dp))
                                 NutriScoreBadge(score = product.nutriScore)
                             }
@@ -177,7 +178,7 @@ fun ProductDetailScreen(
                 }
 
                 // Bei Kosmetik/Pflege-Artikeln (BEAUTY) Inhaltsstoffe (INCI) statt leerem Nutri-Score anzeigen
-                if (sourceType == "BEAUTY") {
+                if (sourceType == OpenFactsSource.BEAUTY.type) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
