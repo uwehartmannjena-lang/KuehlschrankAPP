@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FIX: Kühlschrank-Ansicht auf eisblaues Glassmorphism-Design umgestellt und Speisekammer mit plastischen 3D-Regalböden sowie kontrastreichen Text-Plaketten neu gestaltet. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="360dp"
+    android:height="240dp"
+    android:viewportWidth="360"
+    android:viewportHeight="240">
+
+    <!-- Helle Creme/Beige-Rückwand der Speisekammer -->
+    <path android:pathData="M0,0 L360,0 L360,240 L0,240 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="180"
+                android:endY="240"
+                android:startX="180"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#FFFDF8F0" android:offset="0.0" />
+                <item android:color="#FFF7EFE2" android:offset="0.65" />
+                <item android:color="#FFF0E4D2" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Linke helle Holz-Innenwand (3D-Perspektive) -->
+    <path android:pathData="M0,0 L16,12 L16,228 L0,240 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="16"
+                android:endY="120"
+                android:startX="0"
+                android:startY="120"
+                android:type="linear">
+                <item android:color="#FFE3C8A8" android:offset="0.0" />
+                <item android:color="#FFF1E0C8" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Rechte helle Holz-Innenwand (3D-Perspektive) -->
+    <path android:pathData="M360,0 L344,12 L344,228 L360,240 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="344"
+                android:endY="120"
+                android:startX="360"
+                android:startY="120"
+                android:type="linear">
+                <item android:color="#FFE3C8A8" android:offset="0.0" />
+                <item android:color="#FFF1E0C8" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Warme, dezente Regal-Oberbeleuchtung -->
+    <path android:pathData="M16,0 L344,0 L344,44 L16,44 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="180"
+                android:endY="44"
+                android:startX="180"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#66FFF8E1" android:offset="0.0" />
+                <item android:color="#00FFF8E1" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Dezente Rückwand-Holzpaneele (vertikale Fugen für räumliche Tiefe) -->
+    <path
+        android:pathData="M90,12 L90,228 M180,12 L180,228 M270,12 L270,228"
+        android:strokeWidth="0.8"
+        android:strokeColor="#14B8956A" />
+
+    <!-- Sanfter Schatten unter oberem Regalbrett (Mitte) -->
+    <path android:pathData="M14,116 L346,116 L346,132 L14,132 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="180"
+                android:endY="132"
+                android:startX="180"
+                android:startY="116"
+                android:type="linear">
+                <item android:color="#228D6E63" android:offset="0.0" />
+                <item android:color="#008D6E63" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Oberes 3D-Regalbrett: perspektivische Oberseite -->
+    <path android:pathData="M16,102 L344,102 L354,111 L6,111 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="180"
+                android:endY="111"
+                android:startX="180"
+                android:startY="102"
+                android:type="linear">
+                <item android:color="#FFF3E1C8" android:offset="0.0" />
+                <item android:color="#FFE6C8A0" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Oberes 3D-Regalbrett: Vorderkante -->
+    <path android:pathData="M6,111 L354,111 L354,118 L6,118 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="180"
+                android:endY="118"
+                android:startX="180"
+                android:startY="111"
+                android:type="linear">
+                <item android:color="#FFDAB386" android:offset="0.0" />
+                <item android:color="#FFC99E6E" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Lichtkante oben auf vorderem Brett -->
+    <path
+        android:pathData="M6,111.5 L354,111.5"
+        android:strokeWidth="1"
+        android:strokeColor="#AAFFFBF4" />
+
+    <!-- Unteres 3D-Regalbrett: perspektivische Oberseite -->
+    <path android:pathData="M16,220 L344,220 L356,230 L4,230 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="180"
+                android:endY="230"
+                android:startX="180"
+                android:startY="220"
+                android:type="linear">
+                <item android:color="#FFF3E1C8" android:offset="0.0" />
+                <item android:color="#FFE6C8A0" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Unteres 3D-Regalbrett: Vorderkante -->
+    <path android:pathData="M4,230 L356,230 L356,238 L4,238 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="180"
+                android:endY="238"
+                android:startX="180"
+                android:startY="230"
+                android:type="linear">
+                <item android:color="#FFDAB386" android:offset="0.0" />
+                <item android:color="#FFC99E6E" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

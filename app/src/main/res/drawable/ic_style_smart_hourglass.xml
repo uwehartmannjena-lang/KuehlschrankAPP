@@ -1,0 +1,60 @@
+<!-- FIX: Einstellungs-Option und dynamische Umschaltung für die 5 verschiedenen App-Design-Stile implementiert. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Eisblauer Glow-Schatten -->
+    <path
+        android:fillColor="#2200E5FF"
+        android:pathData="M24,40 C14,40 12,45 24,47 C36,45 34,40 24,40 Z" />
+    <!-- Obere & Untere Halterung -->
+    <path
+        android:fillColor="#FF1E293B"
+        android:pathData="M14,6 H34 V10 H14 Z M14,38 H34 V42 H14 Z" />
+    <!-- Glaskörper Sanduhr oben -->
+    <path
+        android:pathData="M16,10 L16,18 C16,21.5 19.5,24 24,24 C28.5,24 32,21.5 32,18 L32,10 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="16"
+                android:startY="10"
+                android:endX="32"
+                android:endY="24">
+                <item android:color="#E6E0F2FE" android:offset="0" />
+                <item android:color="#B338BDF8" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Glaskörper Sanduhr unten -->
+    <path
+        android:pathData="M24,24 C19.5,24 16,26.5 16,30 L16,38 H32 L32,30 C32,26.5 28.5,24 24,24 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="16"
+                android:startY="24"
+                android:endX="32"
+                android:endY="38">
+                <item android:color="#B338BDF8" android:offset="0" />
+                <item android:color="#D90284C7" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Goldener Sand oben -->
+    <path
+        android:fillColor="#FFFBBF24"
+        android:pathData="M18,13 H30 L27,20 H21 Z" />
+    <!-- Goldener Sand unten -->
+    <path
+        android:fillColor="#FFF59E0B"
+        android:pathData="M20,33 H28 L30,37 H18 Z" />
+    <!-- Sand-Fallstrom -->
+    <path
+        android:strokeColor="#FFFBBF24"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M24,20 L24,33" />
+</vector>

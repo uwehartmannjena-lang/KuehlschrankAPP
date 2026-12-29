@@ -2,8 +2,10 @@ package com.example.myapplication.data
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import androidx.annotation.Keep
 import java.util.UUID
 
+@Keep
 @Entity(tableName = "meal_plans")
 data class MealPlan(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
@@ -13,6 +15,7 @@ data class MealPlan(
     val mealType: String = "Abendessen" // Frühstück, Mittag, Abend
 )
 
+@Keep
 @Entity(tableName = "consumption_patterns")
 data class ConsumptionPattern(
     @PrimaryKey val itemName: String,

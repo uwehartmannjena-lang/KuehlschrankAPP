@@ -1,18 +1,69 @@
 package com.example.myapplication.ui.help
 
-import androidx.compose.animation.*
+// FIX: Vollständige Mehrsprachigkeit (9 Sprachen) für alle Screens, Filter, Hinzufügen-Button, Einstellungen, Plan, Einkaufsliste, Statistik und Standard-Verpackungseinheiten umgesetzt.
+// Handbuch mit lokalisierten Themen, Kategoriefiltern und durchsuchbaren Schritten und FAQs.
+
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import com.example.myapplication.R
+import com.example.myapplication.ui.getLocalizedHelpCategory
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,16 +106,23 @@ fun HelpScreenContent(
     onStartTour: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("Alle") }
     var expandedTopicId by remember { mutableStateOf<String?>(null) }
-    val filteredTopics = AppHelpManager.searchHelp(searchQuery)
+    var showEmailSetupGuide by remember { mutableStateOf(false) }
+    var zoomedImageRes by remember { mutableStateOf<Int?>(null) }
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val filteredTopics = remember(searchQuery, selectedCategory, context, configuration) {
+        AppHelpManager.searchHelp(searchQuery, selectedCategory) { context.getString(it) }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Hilfe & Handbuch 💡", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.help_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.AutoMirrored.Default.ArrowBack, contentDescription = "Zurück")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.zurueck))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -86,18 +144,46 @@ fun HelpScreenContent(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Thema, Frage oder Begriff suchen...") },
+                placeholder = { Text(stringResource(R.string.help_search_placeholder)) },
                 leadingIcon = { Icon(Icons.Default.Search, null) },
                 trailingIcon = {
                     if (searchQuery.isNotBlank()) {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Default.Clear, "Löschen")
+                            Icon(Icons.Default.Clear, stringResource(R.string.loeschen))
                         }
                     }
                 },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp)
             )
+
+            Spacer(Modifier.height(10.dp))
+
+            // Categories Filter Chips
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                items(AppHelpManager.categories) { cat ->
+                    val isSelected = selectedCategory == cat
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { selectedCategory = cat },
+                        label = {
+                            Text(
+                                getLocalizedHelpCategory(cat),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        shape = RoundedCornerShape(20.dp)
+                    )
+                }
+            }
 
             Spacer(Modifier.height(12.dp))
 
@@ -132,13 +218,13 @@ fun HelpScreenContent(
                     Spacer(Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Interaktive Tour starten",
+                            stringResource(R.string.help_tour_title),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
-                            "Erkunde die wichtigsten Funktionen Schritt für Schritt.",
+                            stringResource(R.string.help_tour_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                         )
@@ -153,12 +239,24 @@ fun HelpScreenContent(
 
             Spacer(Modifier.height(16.dp))
 
-            Text(
-                "Handbuch & Häufige Fragen (FAQ)",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    stringResource(R.string.help_faq_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "${filteredTopics.size} ${stringResource(R.string.help_topics_count)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
 
             Spacer(Modifier.height(8.dp))
 
@@ -178,7 +276,7 @@ fun HelpScreenContent(
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Keine passenden Themen gefunden.",
+                            stringResource(R.string.help_no_results),
                             color = Color.Gray,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -191,6 +289,13 @@ fun HelpScreenContent(
                 ) {
                     items(filteredTopics, key = { it.id }) { topic ->
                         val isExpanded = expandedTopicId == topic.id
+                        val displayTitle = topic.titleRes?.let { stringResource(it) } ?: topic.title
+                        val displaySummary = topic.summaryRes?.let { stringResource(it) } ?: topic.summary
+                        val displaySteps = if (topic.stepResIds.isNotEmpty()) {
+                            topic.stepResIds.map { stringResource(it) }
+                        } else {
+                            topic.detailedSteps
+                        }
 
                         ElevatedCard(
                             modifier = Modifier.fillMaxWidth(),
@@ -210,12 +315,13 @@ fun HelpScreenContent(
                                         modifier = Modifier.size(40.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = topic.icon,
-                                                contentDescription = null,
-                                                tint = topic.accentColor,
-                                                modifier = Modifier.size(22.dp)
-                                            )
+                                            if (topic.anchorIconRes != null) {
+                                                Icon(painter = painterResource(topic.anchorIconRes), contentDescription = null,
+                                                    tint = Color.Unspecified, modifier = Modifier.size(30.dp))
+                                            } else {
+                                                Icon(imageVector = topic.icon, contentDescription = null,
+                                                    tint = topic.accentColor, modifier = Modifier.size(22.dp))
+                                            }
                                         }
                                     }
 
@@ -223,13 +329,13 @@ fun HelpScreenContent(
 
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = topic.category.uppercase(),
+                                            text = getLocalizedHelpCategory(topic.category).uppercase(),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = topic.accentColor,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = topic.title,
+                                            text = displayTitle,
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
@@ -239,7 +345,7 @@ fun HelpScreenContent(
 
                                     Icon(
                                         imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                        contentDescription = if (isExpanded) "Einklappen" else "Ausklappen",
+                                        contentDescription = stringResource(if (isExpanded) R.string.help_collapse else R.string.help_expand),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -247,7 +353,7 @@ fun HelpScreenContent(
                                 Spacer(Modifier.height(6.dp))
 
                                 Text(
-                                    text = topic.summary,
+                                    text = displaySummary,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -260,39 +366,105 @@ fun HelpScreenContent(
                                     Column(modifier = Modifier.padding(top = 16.dp)) {
                                         HorizontalDivider()
 
-                                        Spacer(Modifier.height(12.dp))
+                                        if (topic.guideImageRes != null) {
+                                            Spacer(Modifier.height(12.dp))
+                                            // Vorhandene Hilfe-Grafiken mit Tipp-Zoom anzeigen.
+                                            GuideGraphicCard(
+                                                imageRes = topic.guideImageRes,
+                                                contentDescription = displayTitle,
+                                                onClick = { zoomedImageRes = topic.guideImageRes }
+                                            )
+                                        }
 
-                                        Text(
-                                            "So funktioniert's:",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold
-                                        )
-
-                                        Spacer(Modifier.height(6.dp))
-
-                                        topic.detailedSteps.forEachIndexed { idx, step ->
-                                            Row(
-                                                modifier = Modifier.padding(vertical = 3.dp),
-                                                verticalAlignment = Alignment.Top
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(20.dp)
-                                                        .clip(CircleShape)
-                                                        .background(topic.accentColor.copy(alpha = 0.2f)),
-                                                    contentAlignment = Alignment.Center
+                                        if (topic.legendItems.isNotEmpty()) {
+                                            Spacer(Modifier.height(12.dp))
+                                            Text(
+                                                text = stringResource(R.string.manual_legend_title),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Spacer(Modifier.height(6.dp))
+                                            topic.legendItems.forEach { (dotColor, labelRes) ->
+                                                Row(
+                                                    modifier = Modifier.padding(vertical = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
                                                 ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(12.dp)
+                                                            .clip(CircleShape)
+                                                            .background(dotColor)
+                                                    )
+                                                    Spacer(Modifier.width(10.dp))
                                                     Text(
-                                                        "${idx + 1}",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = topic.accentColor,
-                                                        fontWeight = FontWeight.Bold
+                                                        text = stringResource(labelRes),
+                                                        style = MaterialTheme.typography.bodySmall
                                                     )
                                                 }
+                                            }
+                                        }
+
+                                        if (displaySteps.isNotEmpty()) {
+                                            Spacer(Modifier.height(12.dp))
+
+                                            Text(
+                                                text = stringResource(R.string.manual_how_it_works),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+
+                                            Spacer(Modifier.height(6.dp))
+
+                                            displaySteps.forEachIndexed { idx, step ->
+                                                Row(
+                                                    modifier = Modifier.padding(vertical = 3.dp),
+                                                    verticalAlignment = Alignment.Top
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(20.dp)
+                                                            .clip(CircleShape)
+                                                            .background(topic.accentColor.copy(alpha = 0.2f)),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(
+                                                            "${idx + 1}",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = topic.accentColor,
+                                                            fontWeight = FontWeight.Bold
+                                                        )
+                                                    }
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text(
+                                                        text = step,
+                                                        style = MaterialTheme.typography.bodySmall
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        if (topic.id == "privacy_offline_security") {
+                                            Spacer(Modifier.height(12.dp))
+                                            HelpConnectionOverview()
+                                        }
+
+                                        if (topic.id == "email_receipt_setup" || topic.id == "pdf_folder_import") {
+                                            Spacer(Modifier.height(12.dp))
+                                            // FIX: Bebilderte E-Mail-Einrichtungshilfe direkt aus dem Handbuch-Kapitel öffnen
+                                            Button(
+                                                onClick = { showEmailSetupGuide = true },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = RoundedCornerShape(12.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
                                                 Spacer(Modifier.width(8.dp))
                                                 Text(
-                                                    text = step,
-                                                    style = MaterialTheme.typography.bodySmall
+                                                    text = stringResource(R.string.email_guide_open_illustrated_btn),
+                                                    fontWeight = FontWeight.Bold
                                                 )
                                             }
                                         }
@@ -300,7 +472,7 @@ fun HelpScreenContent(
                                         if (topic.faqs.isNotEmpty()) {
                                             Spacer(Modifier.height(12.dp))
                                             Text(
-                                                "Häufige Fragen (FAQ):",
+                                                stringResource(R.string.help_questions_heading),
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -316,13 +488,13 @@ fun HelpScreenContent(
                                                 ) {
                                                     Column(modifier = Modifier.padding(10.dp)) {
                                                         Text(
-                                                            "❓ ${faq.question}",
+                                                            faq.questionRes?.let { stringResource(it) } ?: faq.question,
                                                             fontWeight = FontWeight.Bold,
                                                             style = MaterialTheme.typography.bodySmall
                                                         )
                                                         Spacer(Modifier.height(2.dp))
                                                         Text(
-                                                            "💡 ${faq.answer}",
+                                                            faq.answerRes?.let { stringResource(it) } ?: faq.answer,
                                                             style = MaterialTheme.typography.bodySmall,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                                         )
@@ -339,6 +511,37 @@ fun HelpScreenContent(
                     item { Spacer(Modifier.height(32.dp)) }
                 }
             }
+        }
+    }
+
+    // FIX: Zoom-Dialog und E-Mail-Einrichtungshilfe nach dem Scaffold rendern, damit sie zuverlässig über dem Handbuch liegen.
+    if (showEmailSetupGuide) {
+        EmailSetupGuideSheet(
+            onDismiss = { showEmailSetupGuide = false }
+        )
+    }
+
+    zoomedImageRes?.let { resId ->
+        GuideImageZoomDialog(
+            imageRes = resId,
+            onDismiss = { zoomedImageRes = null }
+        )
+    }
+}
+
+
+@Composable
+private fun HelpConnectionOverview() {
+    Text(stringResource(R.string.help_connection_overview), fontWeight = FontWeight.Bold,
+        style = MaterialTheme.typography.titleSmall)
+    AppHelpManager.connectionCapabilities.forEach { capability ->
+        HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(capability.labelRes), modifier = Modifier.weight(0.65f),
+                style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(AppHelpManager.connectionLabel(capability.connection)),
+                modifier = Modifier.weight(0.35f), fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
     }
 }

@@ -1,21 +1,21 @@
-# Nutzungsbedingungen (Terms of Service) – FoodRadar
+# Nutzungsbedingungen (Terms of Service) – FridgeSave
 
-**Stand:** Dezember 2026  
+**Stand:** 29.12.2026  
 **Anbieter:**  
-Uwe Hartmann 
+Uwe Hartmann  
 fridgeapp.support@gmail.com
 
 ---
 
 ## 1. Geltungsbereich
-Diese Nutzungsbedingungen gelten für die Nutzung der mobilen Android-Applikation **FoodRadar** (nachfolgend „App“). Mit der Installation und Nutzung der App erklärst du dich mit diesen Bedingungen einverstanden.
+Diese Nutzungsbedingungen gelten für die Nutzung der mobilen Android-Applikation **FridgeSave** (nachfolgend „App“). Mit der Installation und Nutzung der App erklärst du dich mit diesen Bedingungen einverstanden.
 
 ## 2. Leistungsbeschreibung & Testphase
-* FoodRadar ist ein digitaler Haushalts- und Vorratsassistent zur Verwaltung von Lebensmitteln, Einkaufslisten, Mindesthaltbarkeitsdaten (MHD), Kassenbons sowie regionalen Supermarkt-Angeboten.
+* FridgeSave ist ein digitaler Haushalts- und Vorratsassistent zur Verwaltung von Lebensmitteln, Einkaufslisten, Mindesthaltbarkeitsdaten (MHD), Kassenbons sowie regionalen Supermarkt-Angeboten.
 * Während einer geschlossenen oder offenen Testphase (Beta) wird die App kostenlos zur Verfügung gestellt. Es besteht kein Anspruch auf eine ununterbrochene Verfügbarkeit einzelner Funktionen.
 
 ## 3. Haftungsausschluss (Disclaimer)
-* **Unverbindliche Alltagshilfe:** Alle durch die App bereitgestellten Informationen – insbesondere automatisch erkannte Kassenbon-Artikel, Mengen, Preise, Nährwerte, Produktbilder sowie berechnete Mindesthaltbarkeitsdaten – dienen ausschließlich als unverbindliche Orientierungshilfe.
+* **Unverbindliche Alltagshilfe:** Alle durch die App bereitgestellten Informationen – insbesondere automatisch erkannte Kassenbon-Artikel, Mengen, Preise, Nährwerte, Inhaltsstoffe, Produktbilder sowie berechnete Mindesthaltbarkeitsdaten – dienen ausschließlich als unverbindliche Orientierungshilfe.
 * **Eigenverantwortung beim Verzehr:** Es wird keine Gewähr für die Vollständigkeit, Richtigkeit oder Aktualität der erkannten Daten übernommen. Du bist verpflichtet, Lebensmittel vor dem Verzehr stets selbstständig auf Genießbarkeit und Haltbarkeit zu prüfen.
 * **Angebote & Rückrufhinweise:** Angezeigte Supermarkt-Angebote, Preise und Produktrückruf-Hinweise stammen aus externen Quellen und sind ohne Gewähr. Maßgeblich sind die Angaben im jeweiligen Markt bzw. der offiziellen Behörden (z. B. lebensmittelwarnung.de).
 

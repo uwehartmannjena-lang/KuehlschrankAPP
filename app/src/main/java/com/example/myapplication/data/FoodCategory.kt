@@ -54,12 +54,18 @@ object CategoryDetector {
             nameLower.contains("mozzarella") || nameLower.contains("pudding") -> FoodCategory.MILCHPRODUKTE
 
             // Brot & Backwaren
+            // FIX: Generische Backwaren (Krüstchen, Weckli, Semmel, Brezel, Croissant etc.) ergänzt, damit Kategorie-Check beim Bild-Abgleich greift.
             nameLower.contains("churro") || nameLower.contains("bites") || 
             nameLower.contains("rustipani") || nameLower.contains("cookies") ||
             nameLower.contains("spekulatius") || nameLower.contains("keks") ||
             nameLower.contains("gebäck") || nameLower.contains("kuchen") ||
             nameLower.contains("weissb") || nameLower.contains("brot") ||
-            nameLower.contains("brötchen") || nameLower.contains("baguette") -> FoodCategory.BROT_BACKWAREN
+            nameLower.contains("brötchen") || nameLower.contains("broetchen") ||
+            nameLower.contains("krüstchen") || nameLower.contains("kruestchen") ||
+            nameLower.contains("weckli") || nameLower.contains("semmel") ||
+            nameLower.contains("schrippe") || nameLower.contains("brezel") ||
+            nameLower.contains("croissant") || nameLower.contains("laugen") ||
+            nameLower.contains("baguette") -> FoodCategory.BROT_BACKWAREN
 
             // Obst & Gemüse
             nameLower.contains("obst") || nameLower.contains("gemüse") || 
@@ -81,15 +87,15 @@ object CategoryDetector {
 
             // Konserven & Vorrat
             nameLower.contains("reis") || nameLower.contains("nudeln") || 
-            nameLower.contains("spaghetti") || nameLower.contains("mehl") ||
-            nameLower.contains("zucker") || nameLower.contains("konserve") ||
-            nameLower.contains("erdnüsse") || nameLower.contains("fixe") ||
-            nameLower.contains("tom") -> FoodCategory.VORRAT_KONSERVEN
+            nameLower.contains("spaghetti") || nameLower.contains("pasta") ||
+            nameLower.contains("mehl") || nameLower.contains("zucker") ||
+            nameLower.contains("konserve") || nameLower.contains("erdnüsse") ||
+            nameLower.contains("fixe") || nameLower.contains("tom") -> FoodCategory.VORRAT_KONSERVEN
 
             // Drogerie & Hygiene
             nameLower.contains("spüler") || nameLower.contains("wasch") || 
             nameLower.contains("seife") || nameLower.contains("shampoo") ||
-            nameLower.contains("pasta") || nameLower.contains("deo") ||
+            nameLower.contains("zahnpasta") || nameLower.contains("deo") ||
             nameLower.contains("pflege") || nameLower.contains("dusch") ||
             nameLower.contains("wc") || nameLower.contains("papier") ||
             nameLower.contains("creme") || nameLower.contains("lotion") ||

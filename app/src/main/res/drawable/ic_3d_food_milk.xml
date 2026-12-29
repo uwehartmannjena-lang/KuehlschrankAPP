@@ -1,0 +1,67 @@
+<!-- FIX: Produktbilder auf freigestellte 3D-Darstellungen mit plastischem Schattenwurf umgestellt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- 3D Schattenwurf -->
+    <path
+        android:fillColor="#26000000"
+        android:pathData="M24,42 C16,42 12,46 24,47 C36,46 32,42 24,42 Z" />
+    <!-- Flaschenkörper (Isometrisch / 3D Glasflasche) -->
+    <path
+        android:pathData="M18,18 L30,18 L32,23 L32,41 C32,42 30,43 24,43 C18,43 16,42 16,41 L16,23 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="16"
+                android:startY="18"
+                android:endX="32"
+                android:endY="43">
+                <item android:color="#FFF8FAFC" android:offset="0" />
+                <item android:color="#FFE2E8F0" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Milch-Inhalt (Halb gefüllt, Weiß-Cremig mit 3D-Tiefe) -->
+    <path
+        android:pathData="M16.5,25 L31.5,25 L31.5,40.5 C31.5,41.5 29,42.2 24,42.2 C19,42.2 16.5,41.5 16.5,40.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="16.5"
+                android:startY="25"
+                android:endX="31.5"
+                android:endY="42">
+                <item android:color="#FFFFFFFF" android:offset="0" />
+                <item android:color="#FFF1F5F9" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Flaschenhals -->
+    <path
+        android:fillColor="#FFE2E8F0"
+        android:pathData="M20,11 H28 V18 H20 Z" />
+    <!-- Flaschendeckel (Cyan 3D Cap) -->
+    <path
+        android:pathData="M19,8 H29 V12 H19 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="19"
+                android:startY="8"
+                android:endX="29"
+                android:endY="12">
+                <item android:color="#FF38BDF8" android:offset="0" />
+                <item android:color="#FF0284C7" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- 3D Glanzkante / Lichtreflexion -->
+    <path
+        android:strokeColor="#80FFFFFF"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M18.5,22 L18.5,39" />
+</vector>

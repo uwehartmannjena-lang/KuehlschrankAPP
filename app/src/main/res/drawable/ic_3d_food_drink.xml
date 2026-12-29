@@ -1,0 +1,51 @@
+<!-- FIX: Produktbilder auf freigestellte 3D-Darstellungen mit plastischem Schattenwurf umgestellt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- 3D Schattenwurf -->
+    <path
+        android:fillColor="#26000000"
+        android:pathData="M24,42 C16,42 12,46 24,47 C36,46 32,42 24,42 Z" />
+    <!-- Flaschenkörper Getränk -->
+    <path
+        android:pathData="M19,16 L29,16 L31,22 L31,40 C31,42 28,43 24,43 C20,43 17,42 17,40 L17,22 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="17"
+                android:startY="16"
+                android:endX="31"
+                android:endY="43">
+                <item android:color="#FF06B6D4" android:offset="0" />
+                <item android:color="#FF0284C7" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Flaschenhals & Verschluss -->
+    <path
+        android:fillColor="#FF0369A1"
+        android:pathData="M21,10 H27 V16 H21 Z" />
+    <path
+        android:pathData="M20,7 H28 V10 H20 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="20"
+                android:startY="7"
+                android:endX="28"
+                android:endY="10">
+                <item android:color="#FFF59E0B" android:offset="0" />
+                <item android:color="#FFD97706" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Lichtreflexion -->
+    <path
+        android:strokeColor="#80FFFFFF"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M19,23 L19,38" />
+</vector>

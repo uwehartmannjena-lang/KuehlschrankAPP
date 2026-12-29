@@ -1,0 +1,36 @@
+<!-- FIX: Produktbilder auf freigestellte 3D-Darstellungen mit plastischem Schattenwurf umgestellt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- 3D Schattenwurf -->
+    <path
+        android:fillColor="#26000000"
+        android:pathData="M24,42 C14,42 10,46 24,47 C38,46 34,42 24,42 Z" />
+    <!-- 3D Papiertüte / Lebensmittelpackung -->
+    <path
+        android:pathData="M14,18 L34,18 L32,41 C32,42 29,43 24,43 C19,43 16,42 16,41 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="14"
+                android:startY="18"
+                android:endX="34"
+                android:endY="43">
+                <item android:color="#FFFDE047" android:offset="0" />
+                <item android:color="#FFEAB308" android:offset="0.5" />
+                <item android:color="#FFCA8A04" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Tüten-Falten & Logo -->
+    <path
+        android:fillColor="#FFEAB308"
+        android:pathData="M14,18 L24,22 L34,18 L24,14 Z" />
+    <!-- Herz- oder Frische-Symbol auf der Packung -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M24,26 C22,23 18,24 18,27 C18,31 24,35 24,35 C24,35 30,31 30,27 C30,24 26,23 24,26 Z" />
+</vector>

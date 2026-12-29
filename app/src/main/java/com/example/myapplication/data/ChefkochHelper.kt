@@ -1,14 +1,18 @@
 package com.example.myapplication.data
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.net.URLEncoder
 
 object ChefkochHelper {
 
+    val currentChefkochUrl = MutableStateFlow<String?>(null)
+
     fun cleanIngredientForChefkoch(raw: String): String {
         var text = raw.replace(",", " ")
+
+        // Stoppwörter & Handelsbezeichnungen entfernen ("Bio", "V F", "VF", "Frische", "Marke", etc.)
+        text = text.replace(Regex("""(?i)\b(bio|v\s*f|vf|frische|frisch|marke)\b"""), " ")
 
         // Gewichtsangaben und Einheiten entfernen (z. B. "1 Kg", "500g", "2,5 kg", "1,5 l", "10 Stk", "1 Becher")
         text = text.replace(Regex("""(?i)\b\d+([.,]\d+)?\s*(kg|g|ml|l|stück|stk|st|becher|dose|glas|flasche|bund|netz|schale|tafel|rolle|tüte|packung|er)\b"""), " ")
@@ -32,28 +36,21 @@ object ChefkochHelper {
             .map { cleanIngredientForChefkoch(it) }
             .filter { it.isNotBlank() }
             .distinct()
-            .take(3) // Max 3 Hauptzutaten für optimale Trefferquote bei Chefkoch
+            .take(2) // 2 Hauptzutaten für Trefferquote {zutat1}+{zutat2}
 
         if (cleanedList.isEmpty()) return "https://www.chefkoch.de/rezepte/"
 
-        val query = cleanedList.joinToString(" ")
-        val encodedQuery = URLEncoder.encode(query, "UTF-8").replace("+", "%20")
-        return "https://www.chefkoch.de/rs/s0/$encodedQuery/Rezepte.html"
+        val query = cleanedList.joinToString("+") { URLEncoder.encode(it, "UTF-8").replace("%20", "+") }
+        return "https://www.chefkoch.de/rs/s0/$query/Rezepte.html"
     }
 
     fun openChefkoch(context: Context, ingredients: List<String>) {
         val url = buildChefkochSearchUrl(ingredients)
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        context.startActivity(intent)
+        currentChefkochUrl.value = url
     }
 
     fun openChefkochUrl(context: Context, recipeUrl: String) {
         val url = if (recipeUrl.startsWith("http")) recipeUrl else buildChefkochSearchUrl(listOf(recipeUrl))
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        context.startActivity(intent)
+        currentChefkochUrl.value = url
     }
 }

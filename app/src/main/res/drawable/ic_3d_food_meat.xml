@@ -1,0 +1,36 @@
+<!-- FIX: Produktbilder auf freigestellte 3D-Darstellungen mit plastischem Schattenwurf umgestellt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- 3D Schattenwurf -->
+    <path
+        android:fillColor="#26000000"
+        android:pathData="M24,42 C13,42 10,46 24,47 C38,46 35,42 24,42 Z" />
+    <!-- 3D Steak / Fleisch Körper -->
+    <path
+        android:pathData="M15,18 C20,13 32,15 35,21 C38,27 36,36 30,39 C24,42 16,40 13,35 C10,29 11,22 15,18 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="22"
+                android:centerY="26"
+                android:gradientRadius="18">
+                <item android:color="#FFE11D48" android:offset="0" />
+                <item android:color="#FFBE123C" android:offset="0.6" />
+                <item android:color="#FF881337" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Fleisch-Marmorierung / Knochen -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M22,25m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" />
+    <path
+        android:strokeColor="#4DFFFFFF"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M24,20 C27,23 29,29 27,33 M18,22 C17,28 19,34 22,36" />
+</vector>

@@ -1,0 +1,50 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+  <!-- Bar 1 (Blue) -->
+  <path
+      android:pathData="M4,18 h5 v10 h-5 z"
+      android:fillColor="#2196F3" />
+  <path
+      android:pathData="M4,18 l2,-3 h5 l-2,3 z"
+      android:fillColor="#64B5F6" />
+  <path
+      android:pathData="M9,18 l2,-3 v10 l-2,3 z"
+      android:fillColor="#1976D2" />
+
+  <!-- Bar 2 (Yellow / Amber) -->
+  <path
+      android:pathData="M13,11 h5 v17 h-5 z"
+      android:fillColor="#FFC107" />
+  <path
+      android:pathData="M13,11 l2,-3 h5 l-2,3 z"
+      android:fillColor="#FFD54F" />
+  <path
+      android:pathData="M18,11 l2,-3 v17 l-2,3 z"
+      android:fillColor="#FFA000" />
+
+  <!-- Bar 3 (Red / Coral) -->
+  <path
+      android:pathData="M22,5 h5 v23 h-5 z"
+      android:fillColor="#F44336" />
+  <path
+      android:pathData="M22,5 l2,-3 h5 l-2,3 z"
+      android:fillColor="#E57373" />
+  <path
+      android:pathData="M27,5 l2,-3 v23 l-2,3 z"
+      android:fillColor="#D32F2F" />
+
+  <!-- 3D Trend Arrow/Line (Green / Emerald) -->
+  <path
+      android:pathData="M4,15 l8,-6 l8,4 l8,-10"
+      android:strokeColor="#4CAF50"
+      android:strokeWidth="2.5"
+      android:strokeLineJoin="round"
+      android:strokeLineCap="round" />
+  <path android:pathData="M4,15 m-2,0 a2,2 0 1,1 4,0 a2,2 0 1,1 -4,0" android:fillColor="#388E3C" />
+  <path android:pathData="M12,9 m-2,0 a2,2 0 1,1 4,0 a2,2 0 1,1 -4,0" android:fillColor="#388E3C" />
+  <path android:pathData="M20,13 m-2,0 a2,2 0 1,1 4,0 a2,2 0 1,1 -4,0" android:fillColor="#388E3C" />
+  <path android:pathData="M28,3 m-2,0 a2,2 0 1,1 4,0 a2,2 0 1,1 -4,0" android:fillColor="#388E3C" />
+</vector>

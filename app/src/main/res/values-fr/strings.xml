@@ -1,0 +1,936 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FIX: Alle UI-Texte in SettingsScreen.kt vollständig auf stringResource in 9 Sprachen umgestellt. -->
+    <string name="app_name">FoodRadar</string>
+    <string name="app_subtitle">Suivi des Stocks et Fraîcheur</string>
+    <string name="vorrat">Stock</string>
+    <string name="einkauf">Achats</string>
+    <string name="einkaufsliste">Liste de courses</string>
+    <string name="plan">Planning</string>
+    <string name="statistik">Statistiques</string>
+    <string name="einstellungen">Paramètres</string>
+    <string name="sprache_titel">Langue / Language</string>
+    <string name="sprache_untertitel">Modifier la langue de l\'application</string>
+    <string name="system_default">Par défaut du système</string>
+    <string name="lang_de">🇩🇪 Deutsch</string>
+    <string name="lang_en">🇬🇧 English</string>
+    <string name="lang_es">🇪🇸 Español</string>
+    <string name="lang_pt">🇵🇹 Português</string>
+    <string name="lang_fr">🇫🇷 Français</string>
+    <string name="lang_it">🇮🇹 Italiano</string>
+    <string name="lang_nl">🇳🇱 Nederlands</string>
+    <string name="lang_pl">🇵🇱 Polski</string>
+    <string name="lang_tr">🇹🇷 Türkçe</string>
+    <string name="hinzufuegen">Ajouter</string>
+    <string name="bearbeiten">Modifier</string>
+    <string name="speichern">Enregistrer</string>
+    <string name="abbrechen">Annuler</string>
+    <string name="loeschen">Supprimer</string>
+    <string name="name_label">Nom du produit</string>
+    <string name="menge_label">Quantité</string>
+    <string name="haltbarkeit_label">Conservation (jours)</string>
+    <string name="kategorie_label">Catégorie</string>
+    <string name="lagerort_label">Emplacement</string>
+    <string name="preis_label">Prix (€)</string>
+    <string name="bio_label">Qualité Bio</string>
+    <string name="kuehlschrank">Réfrigérateur</string>
+    <string name="gefrierfach">Congélateur</string>
+    <string name="vorratskammer">Garde-manger</string>
+    <string name="suche_placeholder">Rechercher (ex: Fromage, Légumes)</string>
+    <string name="kaese">Fromage</string>
+    <string name="gemuese">Légumes</string>
+    <string name="oel">Huile</string>
+    <string name="apfel">Pomme</string>
+    <string name="saft">Jus</string>
+    <string name="shortcut_scan_short">Scanner le ticket</string>
+    <string name="shortcut_scan_long">Scanner et importer le ticket</string>
+    <string name="shortcut_shopping_short">Liste de courses</string>
+    <string name="shortcut_shopping_long">Ouvrir la liste de courses</string>
+    <string name="mhd_warnung_titel">Alerte de péremption</string>
+    <string name="mhd_abgelaufen">Périmé</string>
+    <string name="mhd_bald_abgelaufen">Périme bientôt</string>
+    <string name="mhd_tage_uebrig">dans %1$d jours</string>
+    <string name="zurueck">Retour</string>
+    <string name="hilfe">Aide</string>
+    <string name="fav_icon_titel">Icône de favori</string>
+    <string name="fav_icon_untertitel">Choisir une icône pour les produits favoris</string>
+    <string name="design_studio_titel">Studio Apparence &amp; Interface</string>
+    <string name="design_studio_sub">Personnalisez les couleurs, cartes, polices et fonds en direct</string>
+    <string name="verbraucht">Consommé</string>
+    <string name="muell">Jeté</string>
+    <string name="gespart">Économisé</string>
+    <string name="filter_alle">Tous</string>
+    <string name="filter_3_tage">&lt; 3 Jours</string>
+    <string name="filter_7_tage">&lt; 7 Jours</string>
+    <string name="leere_liste">Aucun produit disponible</string>
+
+    <!-- UNITS -->
+    <string name="unit_stk">pcs</string>
+    <string name="unit_packung">Paquet</string>
+    <string name="unit_kiste">Caisse</string>
+    <string name="unit_sack">Sac</string>
+    <string name="unit_flasche">Bouteille</string>
+    <string name="unit_g">g</string>
+    <string name="unit_kg">kg</string>
+    <string name="unit_ml">ml</string>
+    <string name="unit_l">L</string>
+
+    <!-- CATEGORIES -->
+    <string name="cat_alle">Toutes les catégories</string>
+    <string name="cat_milch">Produits Laitiers</string>
+    <string name="cat_fleisch">Viande &amp; Charcuterie</string>
+    <string name="cat_obst">Fruits &amp; Légumes</string>
+    <string name="cat_getraenke">Boissons</string>
+    <string name="cat_backwaren">Boulangerie</string>
+    <string name="cat_tiefkuehlschrank">Surgelés</string>
+    <string name="cat_konserven">Conserves &amp; Sauces</string>
+    <string name="cat_snack">Snacks &amp; Confiseries</string>
+    <string name="cat_sonstiges">Autres</string>
+
+    <!-- STORAGE LOCATIONS -->
+    <string name="loc_alle">Tous les emplacements</string>
+
+    <!-- PLAN SCREEN -->
+    <string name="plan_woche">Semaine</string>
+    <string name="plan_heute">Aujourd\'hui</string>
+    <string name="plan_rezepte">Recettes</string>
+    <string name="plan_reste">Restes &amp; Antigaspi</string>
+    <string name="plan_saison">Calendrier De Saison</string>
+    <string name="plan_gekocht">Cuisiné !</string>
+    <string name="plan_rezept">Recette</string>
+    <string name="plan_morgen">Demain</string>
+    <string name="meal_breakfast">Petit-déjeuner</string>
+    <string name="meal_lunch">Déjeuner</string>
+    <string name="meal_dinner">Dîner</string>
+    <string name="meal_snack">Collation</string>
+    <string name="plan_meal_dialog_title">Planifier le Repas</string>
+
+    <!-- STATISTIK SCREEN -->
+    <string name="stat_uebersicht">Aperçu &amp; Valeurs</string>
+    <string name="stat_gesamt_wert">Valeur Totale du Stock</string>
+    <string name="stat_nachhaltigkeit">Score de Durabilité</string>
+    <string name="stat_artikel_gesamt">Total Articles</string>
+    <string name="stat_quote">Consommation &amp; Ratio</string>
+
+    <!-- EINKAUFSLISTE SCREEN -->
+    <string name="shop_teilen">Partager la Liste</string>
+    <string name="shop_kopieren">Copier dans le Presse-papier</string>
+    <string name="shop_einraeumen">Ranger dans le Stock</string>
+    <string name="shop_bereinigen">Supprimer Cochés</string>
+    <string name="shop_leere_hinweis">La liste de courses est vide</string>
+
+    <!-- BUTTONS & FILTERS -->
+    <string name="btn_hinzufuegen">+ Ajouter Article</string>
+    <string name="btn_scan">Scanner Ticket</string>
+    <string name="btn_barcode">Scanner Code</string>
+    <string name="btn_sortierung">Trier</string>
+    <string name="btn_filter">Filtrer</string>
+    <string name="sort_name">Nom</string>
+    <string name="sort_mhd">Date de Péremption</string>
+    <string name="sort_preis">Prix</string>
+    <string name="sort_kategorie">Catégorie</string>
+
+    <!-- SETTINGS SCREEN STRINGS -->
+    <string name="set_appearance_studio_title">Studio Apparence &amp; Interface</string>
+    <string name="set_appearance_studio_sub">Personnalisez les couleurs, cartes, polices et fonds en direct</string>
+    <string name="set_bg_lighting_sec">1. Fond &amp; Éclairage</string>
+    <string name="set_custom_bg_btn">Choisir une image de fond depuis la galerie</string>
+    <string name="set_bg_blur_title">Flou d\'Arrière-Plan (Blur)</string>
+    <string name="set_bg_dim_title">Assombrissement du Fond</string>
+    <string name="set_auto_warm_title">Lumière Chaude Automatique (Soir)</string>
+    <string name="set_auto_warm_sub">Lumière plus chaude le soir pour préserver les yeux</string>
+    <string name="set_colors_accents_sec">2. Couleurs &amp; Accents</string>
+    <string name="set_select_accent_color">Choisir la couleur d\'accentuation :</string>
+    <string name="set_customize_loc_colors">Personnaliser les couleurs par emplacement :</string>
+    <string name="set_cards_glass_sec">3. Cartes, Verre &amp; Icônes</string>
+    <string name="set_card_opacity_title">Opacité des Cartes (Transparence)</string>
+    <string name="set_corner_radius_title">Rayon des Coins</string>
+    <string name="set_logo_variant_title">Variante d\'Icône et Logo 3D :</string>
+    <string name="set_font_size_sec">4. Police, Taille &amp; Lisibilité</string>
+    <string name="set_font_scale_title">Échelle de Police</string>
+    <string name="set_high_contrast_title">Police à Haut Contraste</string>
+    <string name="set_high_contrast_sub">Texte en gras pour une lisibilité maximale</string>
+    <string name="set_product_img_mode">Mode Image Produit :</string>
+    <string name="set_mhd_display_fmt">Format d\'Affichage de Péremption :</string>
+    <string name="set_nav_motion_sec">5. Navigation &amp; Mouvement</string>
+    <string name="set_list_anim_title">Animations de Liste</string>
+    <string name="set_list_anim_sub">Effets fluides de mouvement et de transition</string>
+    <string name="set_haptic_title">Retour Haptique</string>
+    <string name="set_haptic_sub">Vibration douce lors de l\'appui sur un bouton</string>
+    <string name="set_save_share_design">Sauvegarder &amp; Partager le Design</string>
+    <string name="set_copy_design">Copier le Design</string>
+    <string name="set_paste_design">Coller le Design</string>
+    <string name="set_restore_default">Rétablir par Défaut</string>
+    <string name="set_pantry_shelf_life_card">Stock &amp; Conservation</string>
+    <string name="set_pantry_shelf_life_sub">Alertes de péremption et délais de consommation</string>
+    <string name="set_mhd_warning_title">Alerte de Péremption</string>
+    <string name="set_household_size_title">Taille du Foyer</string>
+    <string name="set_shelf_life_after_opening">Conservation après Ouverture</string>
+    <string name="set_automation_ai_card">Automatisation &amp; Assistant IA</string>
+    <string name="set_automation_ai_sub">Reconnaissance intelligente des tickets et gestion des listes</string>
+    <string name="set_auto_cat_title">Catégorisation Automatique</string>
+    <string name="set_auto_cat_sub">Déterminer automatiquement les catégories lors du scan</string>
+    <string name="set_offline_ai_title">Forcer l\'IA Hors-Ligne</string>
+    <string name="set_offline_ai_sub">Exécuter l\'IA localement sur l\'appareil (pas de requête cloud)</string>
+    <string name="set_auto_clean_shop_title">Auto-nettoyer la liste de courses</string>
+    <string name="set_auto_clean_shop_sub">Supprimer les articles cochés dès qu\'ils sont rangés</string>
+    <string name="set_offer_popup_freq">Fréquence des Alertes Promos :</string>
+    <string name="set_units_card_title">Unités d\'Emballage</string>
+    <string name="set_units_card_sub">Unités de quantité par défaut et personnalisées</string>
+    <string name="set_units_card_desc">Les unités par défaut sont intégrées. Vous pouvez ajouter des unités personnalisées ici.</string>
+    <string name="set_new_unit_label">Nouvelle unité (ex: Sac)</string>
+    <string name="set_new_unit_btn">Nouveau</string>
+    <string name="set_custom_units_title">Unités Personnalisées :</string>
+    <string name="set_budget_card_title">Budget &amp; Dépenses</string>
+    <string name="set_budget_card_sub">Plafond mensuel et contrôle des coûts</string>
+    <string name="set_budget_limit_label">Alerte Budget Mensuel (€)</string>
+    <string name="set_data_mgmt_card_title">Gestion des Données &amp; Mémoire</string>
+    <string name="set_data_mgmt_card_sub">Corrections de tickets et stockage local</string>
+    <string name="set_export_json_backup">Créer une sauvegarde locale complète (JSON)</string>
+    <string name="set_show_learned_terms">Afficher les termes appris</string>
+    <string name="set_reset_learned_knowledge">Réinitialiser les connaissances de l\'IA</string>
+    <string name="set_sync_card_title">Synchronisation du Stock</string>
+    <string name="set_sync_card_sub">Synchro automatique uniquement après appairage confirmé</string>
+    <string name="set_pair_device_btn">Appairer l\'appareil en toute sécurité</string>
+    <string name="set_learned_dialog_title">Termes Appris</string>
+    <string name="set_learned_dialog_empty">Aucun terme appris pour l\'instant. Les corrections de scan s\'affichent ici.</string>
+    <string name="set_edit_term_title">Modifier le Terme</string>
+    <string name="set_corrected_product_name">Nom de Produit Corrigé</string>
+    <string name="set_reset_knowledge_title">Réinitialiser les connaissances ?</string>
+    <string name="set_reset_knowledge_msg">Voulez-vous vraiment supprimer toutes les corrections apprises ? Cette action est irréversible.</string>
+    <string name="set_reset_btn">Réinitialiser</string>
+    <string name="set_close_btn">Fermer</string>
+    <string name="set_email_import_title">Lier l\'Importation Digitale (Email)</string>
+    <string name="set_email_import_sub">Récupération automatique des tickets digitaux (REWE, PENNY, METRO, Netto)</string>
+    <string name="set_email_label">Adresse E-Mail</string>
+    <string name="set_app_password_label">Mot de Passe d\'Application</string>
+    <string name="set_imap_server_label">Serveur IMAP</string>
+    <string name="set_fetch_now_btn">Récupérer Maintenant</string>
+    <string name="set_fetching">Récupération...</string>
+    <string name="set_ble_scale_title">Balance de Cuisine Bluetooth &amp; Capteur (BLE)</string>
+    <string name="set_ble_scale_sub">Mesure dynamique du poids et du niveau de remplissage</string>
+    <string name="set_no_scale_connected">Aucune balance connectée</string>
+    <string name="set_search_pair_scale">Chercher &amp; Appairer les Balances</string>
+    <string name="set_disconnect_scale">Déconnecter</string>
+    <string name="set_ble_dialog_title">Balances Bluetooth Disponibles</string>
+    <string name="set_ble_searching">Recherche de balances BLE...</string>
+    <string name="set_ble_no_devices">Aucun appareil trouvé. Vérifiez que la balance est allumée et le Bluetooth actif.</string>
+    <string name="set_legal_card_title">Mentions Légales &amp; À propos</string>
+    <string name="set_legal_card_sub">Confidentialité, avis &amp; clause de non-responsabilité</string>
+    <string name="set_privacy_policy">Politique de Confidentialité</string>
+    <string name="set_disclaimer_title">Clause de Non-Responsabilité</string>
+    <string name="set_terms_of_service">Conditions d\'Utilisation</string>
+    <string name="set_disclaimer_understood">Compris</string>
+    <string name="set_beta_feedback_title">Feedback Bêta-Testeur &amp; Diagnostic</string>
+    <string name="set_beta_feedback_sub">Partager rapidement un rapport d\'erreur avec les journaux</string>
+    <string name="set_share_report_btn">Partager le Rapport &amp; Journaux</string>
+    <string name="set_copy_report_btn">Copier le Rapport de Diagnostic</string>
+    <string name="set_popup_always">À chaque démarrage</string>
+    <string name="set_popup_daily">Une fois par jour</string>
+    <string name="set_popup_weekly">Une fois par semaine</string>
+    <string name="set_popup_never">Jamais</string>
+
+    <!-- 3D DESIGN STYLES -->
+    <string name="style_title_fridge_3d">Réfrigérateur 3D Lumineux</string>
+    <string name="style_desc_fridge_3d">Réfrigérateur en verre dépoli avec lueur bleu glacé</string>
+    <string name="style_title_fresh_focus">Focus Fraîcheur</string>
+    <string name="style_desc_fresh_focus">Indicateur dynamique de fraîcheur avec focus radar</string>
+    <string name="style_title_smart_hourglass">Sablier Intelligent</string>
+    <string name="style_desc_smart_hourglass">Sablier futuriste pour une conservation optimale</string>
+    <string name="style_title_food_tag">Étiquette Alimentaire</string>
+    <string name="style_desc_food_tag">Étiquette alimentaire intelligente NFC/code-barres</string>
+    <string name="style_title_infinity_loop">Boucle Infinie</string>
+    <string name="style_desc_infinity_loop">Cycle durable contre le gaspillage alimentaire</string>
+
+    <!-- OFFERS SCREEN -->
+    <string name="offers_title">Radar des Offres et Prospectus</string>
+    <string name="offers_sub_zip">CP : %1$s • Offres hebdomadaires actuelles uniquement</string>
+    <string name="offers_sub_no_zip">Offres hebdomadaires actuelles uniquement</string>
+    <string name="offers_empty_title">Aucune offre actuelle trouvée</string>
+    <string name="offers_empty_desc">Marquez des produits en favoris (⭐) dans le frigo pour être notifié des offres.</string>
+    <string name="offers_btn_brochure">Prospectus</string>
+    <string name="offers_btn_add_list">+ Liste</string>
+    <string name="offers_valid_until">Valable jusqu\'au %1$s</string>
+    <string name="offers_valid_this_week">Valable cette semaine</string>
+
+    <!-- FAB BOTTOM SHEET -->
+    <string name="fab_sheet_title">Ajouter et Importer</string>
+    <string name="fab_section_single">Ajouter un article</string>
+    <string name="fab_tile_barcode_title">Scanner Code-barres / QR</string>
+    <string name="fab_tile_barcode_desc">Ajoutez rapidement des produits via code EAN</string>
+    <string name="fab_tile_manual_title">Saisie Manuelle</string>
+    <string name="fab_tile_manual_desc">Définissez nom, quantité et conservation manuellement</string>
+    <string name="fab_section_receipt">Importer un Ticket de Caisse</string>
+    <string name="fab_tile_photo_title">Prendre une Photo</string>
+    <string name="fab_tile_photo_desc">Photographiez le ticket et analysez-le avec l\'IA</string>
+    <string name="fab_tile_file_title">Fichier / Galerie</string>
+    <string name="fab_tile_file_desc">Sélectionnez une photo ou un reçu PDF</string>
+    <string name="fab_tile_email_title">Boîte E-mail</string>
+    <string name="fab_tile_email_desc">Récupérez automatiquement les tickets numériques</string>
+    <string name="fab_section_offers">Offres et Économies</string>
+    <string name="fab_tile_offers_title">Radar des Offres et Prospectus</string>
+    <string name="fab_tile_offers_desc">Parcourez les offres hebdomadaires des supermarchés</string>
+
+    <!-- HELP SCREEN -->
+    <string name="help_title">Aide et Manuel 💡</string>
+    <string name="help_search_placeholder">Rechercher un sujet, une question...</string>
+    <string name="help_tour_title">Lancer la Visite Interactive</string>
+    <string name="help_tour_desc">Découvrez les fonctionnalités clés pas à pas.</string>
+    <string name="help_faq_title">Manuel et Foire Aux Questions (FAQ)</string>
+    <string name="help_topics_count">sujets</string>
+    <string name="help_no_results">Aucun sujet correspondant trouvé.</string>
+    <string name="help_cat_scan">Numérisation et OCR</string>
+    <string name="help_cat_pantry">Réserve et Fraîcheur</string>
+    <string name="help_cat_recipes">Économies et Recettes</string>
+    <string name="help_cat_stats">Statistiques et Maison</string>
+    <string name="help_cat_settings">Paramètres et Sécurité</string>
+
+    <!-- SHOPPING LIST & EXTRA UI -->
+    <string name="shop_supermarket_tour">Parcours Supermarché</string>
+    <string name="shop_checkout_title">Passage en Caisse</string>
+    <string name="shop_estimated_value">Valeur Estimée</string>
+    <string name="shop_no_prices">Aucun prix renseigné</string>
+    <string name="shop_items_in_cart_fmt">%1$d sur %2$d articles (%3$d%%) dans le panier</string>
+    <string name="shop_items_without_price_fmt">%1$d articles sans prix</string>
+    <string name="shop_smart_stock">Rupture possible (Smart Stock)</string>
+    <string name="shop_add_placeholder">Ajouter un article (ex. Lait, 2x Beurre)</string>
+    <string name="shop_refill_section">Réapprovisionner (Épuisé &amp; Bas) :</string>
+
+    <!-- PLAN EXTRA -->
+    <string name="plan_mhd_saver_menu">Menu Anti-Gaspillage DLC</string>
+    <string name="plan_mhd_saver_desc">Ces %1$d articles doivent être consommés d\'urgence :</string>
+    <string name="plan_show_chefkoch_recipes">Afficher les Recettes</string>
+    <string name="plan_what_to_cook">Qu\'est-ce qu\'on cuisine ?</string>
+    <string name="plan_meal_cooked">Cuisiné &amp; Déduit</string>
+
+    <!-- STATS EXTRA -->
+    <string name="stat_title">Statistiques &amp; Analyse</string>
+    <string name="stat_this_month">Ce Mois-ci</string>
+    <string name="stat_30_days">30 Jours</string>
+    <string name="stat_this_year">Cette Année</string>
+    <string name="stat_pantry_value">Valeur de la Réserve</string>
+    <string name="stat_utilization">Utilisation</string>
+    <string name="stat_waste_loss">Perte par Gaspillage</string>
+    <string name="stat_co2_loss">Perte CO₂</string>
+    <string name="stat_items">articles</string>
+    <string name="stat_consumed">consommés</string>
+    <string name="stat_thrown_away">jetés</string>
+    <string name="stat_co2_footprint">Empreinte CO₂e</string>
+    <string name="stat_sustainability_title">Durabilité &amp; Impact CO₂</string>
+    <string name="stat_consumed_label">Aliments consommés :</string>
+    <string name="stat_co2_loss_label">CO₂ du gaspillage :</string>
+
+    <!-- SETTINGS EXTRA & BADGES -->
+    <string name="set_compact">Compact</string>
+    <string name="set_standard">Standard</string>
+    <string name="set_comfort">Confortable Grand</string>
+    <string name="set_img_large">Grande Image</string>
+    <string name="set_img_small">Petite Miniature</string>
+    <string name="set_mhd_days_left">Jours restants</string>
+    <string name="set_mhd_exact_date">Date exacte</string>
+    <string name="set_nav_3d_pill">Pilule 3D Flottante</string>
+    <string name="set_nav_classic_bar">Barre Classique</string>
+    <string name="set_from_days_fmt">dès %1$d jours</string>
+    <string name="set_one_day">1 Jour</string>
+    <string name="set_days_fmt">%1$d Jours</string>
+    <string name="set_one_person">1 Personne</string>
+    <string name="set_persons_fmt">%1$d Personnes</string>
+
+    <!-- VIEW SWITCHER -->
+    <string name="view_list">Vue liste</string>
+    <string name="view_grid">Vue grille</string>
+    <string name="view_gallery">Vue galerie</string>
+    <string name="view_carousel">Carrousel</string>
+    <string name="view_kanban">Tableau (Kanban)</string>
+    <string name="view_tree">Vue arborescente</string>
+    <string name="view_calendar">Calendrier</string>
+    <string name="view_shelf">Vue étagère</string>
+    <string name="view_nutrition">Valeurs nutritionnelles</string>
+
+    <!-- ONBOARDING &amp; TOUR -->
+    <string name="onboarding_title_welcome">Bienvenue sur FoodRadar</string>
+    <string name="onboarding_title_scan">Numérisation Ticket &amp; Code-barres</string>
+    <string name="onboarding_title_offers">Radar d\'Offres &amp; Liste de Suivi</string>
+    <string name="onboarding_btn_skip">Passer</string>
+    <string name="onboarding_btn_back">Retour</string>
+    <string name="onboarding_btn_next">Suivant</string>
+
+    <!-- PLAN ADDITIONAL -->
+    <string name="plan_todays_meals">Repas d\'Aujourd\'hui</string>
+    <string name="plan_no_meals_today">Aucun repas prévu pour aujourd\'hui.</string>
+
+    <!-- STATS ADDITIONAL -->
+    <string name="stat_favorite_loss">Produits Favoris &amp; Perte</string>
+    <string name="stat_loss_trend">Tendance des Pertes vs Période Précédente</string>
+    <string name="stat_zero_waste_praise">Excellent ! Rien n\'a été jeté durant cette période.</string>
+    <string name="stat_tip_title">Conseil Économie &amp; Fraîcheur</string>
+
+    <!-- ALL OTHER UI STRINGS -->
+    <string name="shop_clean_up">Nettoyer les cochés</string>
+    <string name="shop_store_all_checked">Ranger tous les cochés</string>
+    <string name="shop_copy_clipboard">Copier dans le presse-papier</string>
+    <string name="shop_clean_up_short">Nettoyer</string>
+    <string name="shop_bought_dialog_title">Acheté – Ranger dans la réserve ?</string>
+    <string name="shop_select_location">Choisir le lieu de stockage :</string>
+    <string name="shop_store_in_pantry">Ranger dans la réserve</string>
+    <string name="shop_just_check">Seulement cocher</string>
+    <string name="shop_edit_item_title">Modifier l\'article : %1$s</string>
+    <string name="shop_note_label">Note (ex. \'bio uniquement\')</string>
+    <string name="shop_estimated_price_label">Prix estimé</string>
+    <string name="shop_urgency_label">Urgence :</string>
+    <string name="shop_urgency_high">Urgent</string>
+    <string name="shop_urgency_normal">Normal</string>
+    <string name="shop_urgency_stock">Réserve</string>
+    <string name="shop_quick_input_title">Saisie Rapide (Plusieurs Articles)</string>
+    <string name="shop_quick_input_placeholder">ex. Lait, Beurre, 6 Œufs, 2x Jus, 500g Viande</string>
+    <string name="shop_add_all">Tout ajouter</string>
+    <string name="plan_auto_shopping_note">Ajouté automatiquement à la liste de courses</string>
+    <string name="plan_btn_plan">Planifier</string>
+    <string name="fridge_fresh_count">Frais : %1$d</string>
+    <string name="fridge_due_soon_count">Bientôt périmé : %1$d</string>
+    <string name="fridge_expired_count">Périmé : %1$d</string>
+    <string name="fridge_sort_expiry_first">DLC en premier</string>
+    <string name="fridge_recall_title">Rappel de Produit</string>
+    <string name="fridge_open">Ouvrir</string>
+    <string name="prospekt_search_article">Rechercher l\'article</string>
+    <string name="prospekt_add_to_list">+ Liste</string>
+    <string name="scan_brochure">Scanner le prospectus</string>
+    <string name="offer_image_label">Image de l\'offre</string>
+    <string name="offer_validity_label">Valable : %1$s</string>
+    <string name="open_in_browser">Ouvrir dans le navigateur</string>
+    <string name="set_inventory_design_sec">Cartes d\'inventaire &amp; design</string>
+    <string name="preset_glass_tacho">Glassmorphism &amp; Tachymètre</string>
+    <string name="card_style_label">Style de carte</string>
+    <string name="expiry_indicator_label">Indicateur de péremption</string>
+    <string name="grouping_mode_label">Regroupement</string>
+    <string name="stack_identical_items">Empiler les articles identiques</string>
+    <string name="show_card_quick_actions">Actions rapides sur cartes</string>
+    <string name="import_progress_prep">Préparation de la photo…</string>
+    <string name="import_progress_ocr">Reconnaissance du texte (OCR)…</string>
+    <string name="import_progress_mapping">Association des articles et prix…</string>
+    <string name="import_progress_loading_images">Chargement des images et données produits…</string>
+    <string name="spar_radar_title">Radar d\'Économies</string>
+    <string name="spar_radar_subtitle">Évolution des prix &amp; marchés les moins chers</string>
+    <string name="spar_radar_price_trends">Évolution des Prix</string>
+    <string name="spar_radar_cheapest_market">Marché le plus Moins Cher</string>
+    <string name="spar_radar_price_increase">Hausses de Prix</string>
+    <string name="spar_radar_price_decrease">Baisse de Prix</string>
+    <string name="spar_radar_empty">Après au moins 2 reçus, vous verrez des comparatifs de prix ici</string>
+    <string name="spar_radar_desc">Aperçu du Radar d\'Économies</string>
+    <string name="rescue_plan_title">Plan de Sauvetage 3 Jours</string>
+    <string name="rescue_plan_subtitle">Cuisine anti-gaspillage pour produits proches de la péremption</string>
+    <string name="rescue_plan_empty">Aucun produit proche de la péremption – tout est frais !</string>
+    <string name="rescue_plan_day">Jour %1$d : %2$s</string>
+    <string name="rescue_plan_search_recipe">Chercher Recette</string>
+    <string name="rescue_plan_add_missing">Acheter Manquants</string>
+    <string name="rescue_plan_desc">Aperçu du Plan de Sauvetage</string>
+    <string name="widget_title">FoodRadar – À consommer aujourd\'hui</string>
+    <string name="widget_empty">Aucun stock urgent</string>
+    <string name="widget_scan_btn">Scanner Reçu</string>
+    <string name="widget_desc">Affiche vos articles urgents</string>
+    <string name="freeze_action">Congeler</string>
+    <string name="freeze_drawer_title">Sélectionner le tiroir</string>
+    <string name="freeze_drawer_num">Tiroir %1$d</string>
+    <string name="freeze_drawer_unassigned">Non assigné</string>
+    <string name="freeze_success_msg">%1$s congelé dans le tiroir %2$d</string>
+    <string name="freeze_undo">ANNULER</string>
+    <string name="freeze_desc">Congeler l\'article</string>
+    <string name="backup_section_title">Sauvegarde et changement de mobile</string>
+    <string name="backup_auto_toggle">Sauvegarde automatique hebdomadaire</string>
+    <string name="backup_last_time">Dernière sauvegarde : %1$s</string>
+    <string name="backup_never">Jamais</string>
+    <string name="backup_export_btn">Exporter la sauvegarde</string>
+    <string name="backup_restore_btn">Restaurer la sauvegarde</string>
+    <string name="backup_success">Sauvegarde créée avec succès !</string>
+    <string name="backup_restore_success">Sauvegarde restaurée avec succès !</string>
+    <string name="backup_error">Erreur lors de la sauvegarde</string>
+    <string name="backup_restore_error">Erreur lors de la restauration de la sauvegarde</string>
+    <string name="backup_desc">Options de sauvegarde</string>
+    <string name="scan_log_title">Journal de Numérisation</string>
+    <string name="scan_log_all">Tous</string>
+    <string name="scan_log_errors">Erreurs &amp; Avertissements</string>
+    <string name="scan_log_parser">Analyseur</string>
+    <string name="scan_log_copy">Copier</string>
+    <string name="scan_log_share">Partager</string>
+    <string name="scan_log_clear">Effacer</string>
+    <string name="scan_log_copied">Journal copié dans le presse-papiers</string>
+    <string name="scan_log_desc">Ouvrir le journal</string>
+    <string name="scan_log_send_dev">Envoyer au Développeur</string>
+    <string name="scan_log_privacy_hint">Les données de paiement et d\'adresse sensibles sont masquées automatiquement. Vous vérifiez l\'e-mail avant l\'envoi.</string>
+    <string name="set_img_hidden">Masqué</string>
+    <string name="set_mhd_progress_bar">Barre de progression</string>
+    <string name="set_nav_icons_only">Icônes seulement</string>
+    <string name="mhd_expired_ago">Expiré il y a %1$d jours</string>
+    <string name="mhd_expired_today">"Expire aujourd'hui"</string>
+    <string name="mhd_tomorrow">1 jour restant</string>
+    <string name="mhd_days_left">%1$d jours restants</string>
+    <string name="mhd_unlimited">Illimité</string>
+    <string name="status_opened">OUVERT</string>
+    <string name="status_check">VÉRIFIER</string>
+    <string name="shop_zettel_title">Votre liste de courses</string>
+    <string name="shop_all_done">Tout est acheté !</string>
+    <string name="shop_items_left_fmt">%1$d articles restants.</string>
+    <string name="shop_in_cart_fmt_count">Dans le panier (%1$d)</string>
+    <string name="shop_cleanup_btn">Nettoyer</string>
+    <string name="profile_hell_frisch">Clair &amp; Frais</string>
+    <string name="profile_dunkel_modern">Sombre Moderne</string>
+    <string name="profile_oled_kontrast">Contraste OLED</string>
+    <string name="profile_kompakt_hell">Clair Compact</string>
+    <string name="widget_info_expired">Expiré (%1$d j)</string>
+    <string name="widget_info_today">"Expire aujourd'hui !"</string>
+    <string name="widget_info_tomorrow">1 jour restant</string>
+    <string name="widget_info_days">%1$d jours restants</string>
+    <string name="settings_help_title">Aide des Paramètres &amp; Aperçu</string>
+    <string name="settings_help_welcome">Bienvenue dans les paramètres de FoodRadar 🍏</string>
+    <string name="settings_help_bullet_1">• Design &amp; Affichage : Personnalisez les thèmes de couleurs, arrière-plans, styles de cartes 3D.</string>
+    <string name="settings_help_bullet_2">• Réserve, péremption &amp; unités : Gérez la taille du foyer, les seuils et les unités personnalisées.</string>
+    <string name="settings_help_bullet_3">• Scan, IA &amp; automatisation : Configurez le scanner de codes-barres, l\'IA hors ligne.</string>
+    <string name="settings_help_bullet_4">• Sauvegarde, synchro &amp; e-mail : Exportez des sauvegardes, connectez le web companion.</string>
+    <string name="settings_help_bullet_5">• Balance, mentions légales &amp; avis : Contrôlez les balances Bluetooth, les journaux.</string>
+    <string name="settings_help_dismiss">Compris</string>
+    <string name="quick_menu_title">Menu rapide</string>
+    <string name="quick_menu_consume">Consommé</string>
+    <string name="quick_menu_extend">+7 jours péremption</string>
+    <string name="quick_menu_shop">Ajouter à la liste</string>
+    <string name="quick_menu_freeze">Congeler</string>
+    <string name="rescue_banner_title">"À sauver aujourd'hui !"</string>
+    <string name="rescue_banner_subtitle">"Consommer les articles proches de la péremption : %1$s"</string>
+    <string name="shop_last_price_fmt">"Dernier : %1$s · %2$s"</string>
+    <string name="setting_startup_animation">Animation de démarrage</string>
+    <string name="setting_preview_animation">"Lire l'aperçu"</string>
+    <string name="anim_style_none">Désactivé</string>
+    <string name="anim_style_radar">Balayage radar</string>
+    <string name="anim_style_fridge">Porte de frigo</string>
+    <string name="anim_style_receipt">Scanner de reçus</string>
+    <string name="anim_style_gauge">Jauge de fraîcheur</string>
+    <string name="anim_style_isometric">Orbite de frigo</string>
+    <string name="anim_style_sonar">Sonar de code-barres</string>
+    <string name="anim_style_sprout">Radar de feuille</string>
+    <string name="anim_style_glass">Carte en verre</string>
+    <string name="anim_style_clock">Horloge Apple</string>
+    <string name="anim_style_streams">Flux de données</string>
+    <string name="nav_vorrat">Stock</string>
+    <string name="nav_einkauf">Courses</string>
+    <string name="nav_plan">Plan</string>
+    <string name="nav_statistik">Statistiques</string>
+    <string name="stat_pdf_export_desc">Exporter le rapport PDF</string>
+    <string name="stat_share_text_desc">Partager le rapport en texte</string>
+    <string name="delete_item">Supprimer l\'article</string>
+    <string name="set_theme_mode_title">Mode clair / sombre</string>
+    <string name="set_design_profiles">Profils de design prédéfinis</string>
+    <string name="password_visibility_toggle">Afficher / masquer le mot de passe</string>
+    <string name="email_guide_open_btn">Guide et aide mot de passe d\'application</string>
+    <string name="email_guide_open_illustrated_btn">Ouvrir le guide illustré</string>
+    <string name="email_guide_sheet_title">Aide à la configuration e-mail</string>
+    <string name="email_guide_close">Fermer</string>
+    <string name="email_guide_tap_to_zoom">Appuyer pour zoomer</string>
+    <string name="email_guide_link_error">Impossible d\'ouvrir le lien. Vérifiez qu\'un navigateur est installé.</string>
+    <string name="email_guide_tab_gmail">Gmail</string>
+    <string name="email_guide_tab_tonline">T-Online</string>
+    <string name="email_guide_tab_gmx_webde">GMX / WEB.DE</string>
+    <string name="email_guide_tab_other">Autres</string>
+    <string name="email_guide_tab_forwarding">Transfert</string>
+    <string name="email_guide_gmail_step_1">Activez la validation en deux étapes (2FA) sur votre compte Google.</string>
+    <string name="email_guide_gmail_step_2">Ouvrez myaccount.google.com/apppasswords dans votre navigateur.</string>
+    <string name="email_guide_gmail_step_3">Saisissez « FoodRadar » comme nom d\'application et créez un mot de passe d\'application.</string>
+    <string name="email_guide_gmail_step_4">Collez le code à 16 caractères dans FoodRadar.</string>
+    <string name="email_guide_gmail_note">Remarque : Le code ne s\'affiche qu\'une seule fois. Les espaces sont supprimés automatiquement. Après un changement de mot de passe Google, créez un nouveau mot de passe d\'application.</string>
+    <string name="email_guide_btn_google">Ouvrir la page Google</string>
+    <string name="email_guide_tonline_step_1">Connectez-vous au Telekom E-Mail Center → engrenage → Afficher tous les paramètres.</string>
+    <string name="email_guide_tonline_step_2">Ouvrez Mots de passe → définissez un « Mot de passe pour les programmes de messagerie ».</string>
+    <string name="email_guide_tonline_step_3">Sinon dans le Telekom Kundencenter : Gérer le profil → Données de connexion → Autres mots de passe.</string>
+    <string name="email_guide_tonline_step_4">Saisissez ce mot de passe dans FoodRadar avec secureimap.t-online.de (port 993).</string>
+    <string name="email_guide_tonline_note">Remarque : Ce mot de passe doit être différent de votre mot de passe de connexion Telekom habituel.</string>
+    <string name="email_guide_btn_telekom">Ouvrir l\'aide Telekom</string>
+    <string name="email_guide_gmx_step_1">Connectez-vous à GMX ou WEB.DE dans le navigateur puis ouvrez Paramètres.</string>
+    <string name="email_guide_gmx_step_2">Allez dans Recevoir des e-mails → POP3/IMAP.</string>
+    <string name="email_guide_gmx_step_3">Activez « Autoriser l\'accès POP3 et IMAP » et enregistrez.</string>
+    <string name="email_guide_gmx_step_4">Saisissez vos identifiants dans FoodRadar (imap.gmx.net ou imap.web.de, port 993).</string>
+    <string name="email_guide_gmx_note">Remarque : L\'accès se désactive automatiquement après une inactivité prolongée. Avec la 2FA activée sur GMX, créez un mot de passe d\'application séparé dans Gérer le compte → Connexion et sécurité → Mots de passe d\'application.</string>
+    <string name="email_guide_btn_gmx">Aide GMX</string>
+    <string name="email_guide_btn_webde">Aide WEB.DE</string>
+    <string name="email_guide_other_icloud_title">iCloud</string>
+    <string name="email_guide_other_icloud_desc">Ouvrez account.apple.com → Connexion et sécurité → Mots de passe pour application et créez-en un pour FoodRadar.</string>
+    <string name="email_guide_other_yahoo_title">Yahoo</string>
+    <string name="email_guide_other_yahoo_desc">Ouvrez Infos du compte → Sécurité du compte → Générer et gérer les mots de passe d\'application.</string>
+    <string name="email_guide_other_ionos_title">IONOS / 1&amp;1</string>
+    <string name="email_guide_other_ionos_desc">Utilisez le mot de passe habituel de votre boîte mail avec imap.ionos.de (port 993).</string>
+    <string name="email_guide_other_outlook_title">Outlook / Hotmail / Live</string>
+    <string name="email_guide_other_outlook_desc">Remarque : Nécessite OAuth2 / Modern Authentication. Le mot de passe standard n\'est plus pris en charge pour IMAP sur les comptes personnels.</string>
+    <string name="email_guide_btn_apple">Ouvrir le compte Apple</string>
+    <string name="email_guide_forwarding_tip">Astuce : Si vous transférez automatiquement vos e-mails de T-Online, GMX, WEB.DE ou Outlook vers Gmail, saisissez simplement votre adresse Gmail et votre mot de passe d\'application Google dans FoodRadar.</string>
+    <string name="email_guide_forwarding_pop3_warning">Attention : Selon Google, la récupération POP3 (« Consulter les messages d\'autres comptes ») dans Gmail Web prendra fin en janvier 2027 – configurez plutôt un transfert automatique direct dans la boîte source.</string>
+    <string name="manual_legend_title">Légende des couleurs :</string>
+    <string name="manual_how_it_works">Comment ça marche :</string>
+    <string name="manual_quick_help_cd">Ouvrir l\'aide scan et aperçu</string>
+    <string name="manual_quick_help_title">Aide rapide : Scan &amp; Aperçu</string>
+    <string name="manual_quick_help_tab_scan">Scanner un ticket</string>
+    <string name="manual_quick_help_tab_preview">Aperçu &amp; Apprentissage</string>
+    <string name="manual_ch_receipt_scan_title">Scanner un ticket &amp; partager un e-ticket</string>
+    <string name="manual_ch_receipt_scan_summary">Conseils pour bien photographier les tickets papier ou partager un e-ticket en PDF.</string>
+    <string name="manual_ch_receipt_scan_step_1">Posez le ticket bien à plat sous une lumière claire et uniforme sans ombres marquées.</string>
+    <string name="manual_ch_receipt_scan_step_2">Photographiez bien à la verticale pour garder toutes les lignes nettes.</string>
+    <string name="manual_ch_receipt_scan_step_3">Divisez les tickets très longs en 2 à 3 photos qui se chevauchent.</string>
+    <string name="manual_ch_receipt_scan_step_4">Partagez vos e-tickets (ex. REWE, Netto, Lidl Plus) directement en PDF vers FoodRadar.</string>
+    <string name="manual_ch_receipt_preview_title">Vérifier l\'aperçu &amp; Apprendre</string>
+    <string name="manual_ch_receipt_preview_summary">Vérifiez le total, corrigez via les suggestions, décochez non-alimentaire/consignes et mémorisez vos corrections.</string>
+    <string name="manual_ch_receipt_preview_step_1">Utilisez le contrôle du total en haut pour comparer les prix détectés avec le montant du ticket.</string>
+    <string name="manual_ch_receipt_preview_step_2">Touchez les lignes peu claires et choisissez le bon produit dans la liste de suggestions.</string>
+    <string name="manual_ch_receipt_preview_step_3">Décochez les articles non alimentaires ou consignes à ne pas ajouter au stock.</string>
+    <string name="manual_ch_receipt_preview_step_4">FoodRadar mémorise automatiquement vos corrections manuelles pour les prochains tickets.</string>
+    <string name="manual_ch_mhd_title">Comprendre le feu de péremption</string>
+    <string name="manual_ch_mhd_summary">Repérez en un coup d\'œil les produits frais, bientôt périmés ou à vérifier.</string>
+    <string name="manual_ch_mhd_green">Vert : plus de 3 jours restants</string>
+    <string name="manual_ch_mhd_yellow">Jaune : 0 à 3 jours restants – à consommer bientôt</string>
+    <string name="manual_ch_mhd_red">Rouge : dépassé – vérifier avant consommation (aspect, odeur, goût)</string>
+    <string name="manual_ch_mhd_gray">Gris : enregistré sans date de péremption</string>
+    <string name="manual_ch_barcode_mhd_title">Scanner code-barres &amp; DLC directement</string>
+    <string name="manual_ch_barcode_mhd_summary">Enregistrez le code EAN et la date de péremption directement depuis l\'emballage en 4 étapes.</string>
+    <string name="manual_ch_barcode_mhd_step_1">Scannez le code-barres EAN pour charger automatiquement nom, image et valeurs nutritionnelles.</string>
+    <string name="manual_ch_barcode_mhd_step_2">Utilisez le scan de date dédié pour lire la DLC imprimée sur l\'emballage.</string>
+    <string name="manual_ch_barcode_mhd_step_3">Vérifiez l\'estimation automatique et ajustez la date si besoin.</string>
+    <string name="manual_ch_barcode_mhd_step_4">Validez la catégorie et l\'emplacement proposés dans votre stock.</string>
+    <string name="manual_ch_locations_title">Emplacements &amp; Stock minimum</string>
+    <string name="manual_ch_locations_summary">Organisez réfrigérateur, congélateur et garde-manger avec réapprovisionnement automatique.</string>
+    <string name="manual_ch_locations_step_1">Réfrigérateur : idéal pour produits laitiers, viandes, charcuterie et légumes frais.</string>
+    <string name="manual_ch_locations_step_2">Congélateur : pour surgelés et restes, avec numéro de tiroir.</string>
+    <string name="manual_ch_locations_step_3">Garde-manger : pour produits secs, conserves, boissons et denrées longues.</string>
+    <string name="manual_ch_locations_step_4">Stock minimum : en dessous du seuil, FoodRadar ajoute automatiquement l\'article à la liste de courses.</string>
+    <string name="manual_ch_smart_title">Extras intelligents</string>
+    <string name="manual_ch_smart_summary">Radar promos, planning repas (anti-gaspi &amp; recettes), parcours de courses par magasin, statistiques et sauvegarde.</string>
+    <string name="manual_ch_smart_step_1">Radar promos : compare vos favoris aux catalogues actuels de votre région.</string>
+    <string name="manual_ch_smart_step_2">Planning repas : propose des recettes anti-gaspi à partir de votre stock actuel.</string>
+    <string name="manual_ch_smart_step_3">Parcours de courses : trie votre liste par magasin pour gagner du temps.</string>
+    <string name="manual_ch_smart_step_4">Statistiques &amp; Sauvegarde : suivez consommation, économies et sauvegardes JSON sécurisées.</string>
+    <string name="filter_sheet_title">Filtres et affichage</string>
+    <string name="filter_group_location">Emplacement</string>
+    <string name="filter_group_expiry">Conservation</string>
+    <string name="filter_group_category">Catégorie</string>
+    <string name="filter_group_display">Affichage</string>
+    <string name="filter_show_nutrition">Afficher les valeurs nutritionnelles</string>
+    <string name="filter_only_favorites">Favoris uniquement</string>
+    <string name="filter_reset_btn">Réinitialiser</string>
+    <string name="filter_apply_count_btn">Appliquer (%1$d articles)</string>
+    <string name="filter_btn_label">Filtrer</string>
+    <string name="filter_sort_prefix">Trier</string>
+    <string name="filter_reset_all_btn">Tout réinitialiser</string>
+    <string name="cleanup_open_btn">Nettoyer le stock et vérifier les doublons</string>
+    <string name="cleanup_dialog_title">Nettoyer le stock</string>
+    <string name="cleanup_opt_same_location">Même emplacement uniquement</string>
+    <string name="cleanup_opt_separate_expiry">Séparer les dates de péremption différentes</string>
+    <string name="cleanup_opt_remember_typos">Mémoriser durablement les corrections</string>
+    <string name="cleanup_nothing_found">Aucune faute ni doublon trouvé – votre stock est propre !</string>
+    <string name="cleanup_sec_typos">Orthographe et fautes (%1$d)</string>
+    <string name="cleanup_fuzzy_hint">Suggestion de similarité (à vérifier)</string>
+    <string name="cleanup_sec_duplicates">Fusionner les doublons (%1$d)</string>
+    <string name="cleanup_apply_btn">Appliquer la sélection (%1$d)</string>
+    <string name="cleanup_result_summary">%1$d noms corrigés, %2$d doublons fusionnés</string>
+    <string name="set_filter_mode_label">Vue des filtres</string>
+    <string name="set_filter_mode_bottom_sheet">Panneau inférieur</string>
+    <string name="set_filter_mode_accordion">Dépliable</string>
+    <string name="set_show_urgency_cards_title">Afficher les cartes d\'urgence</string>
+    <string name="set_show_urgency_cards_sub">Affiche Expirés, &lt; 3 jours et Tous en accès rapide au-dessus de la liste</string>
+    <string name="set_auto_collapse_filter_title">Masquer les filtres au défilement</string>
+    <string name="set_auto_collapse_filter_sub">Masque automatiquement la barre de filtres et les cartes en défilant</string>
+    <string name="urgency_card_expired">Expiré</string>
+    <string name="urgency_card_soon">&lt; 3 jours</string>
+    <string name="urgency_card_all">Tous</string>
+    <string name="filter_no_matches_hint">Aucun article ne correspond aux filtres sélectionnés.</string>
+    <string name="filter_show_count_btn">Afficher %1$d articles</string>
+    <string name="set_cat_appearance_title">Apparence et design</string>
+    <string name="set_cat_inventory_title">Stock et filtres</string>
+    <string name="set_cat_email_title">E-mail et import de tickets</string>
+    <string name="set_cat_notifications_title">Conservation et notifications</string>
+    <string name="set_cat_data_title">Données et maintenance</string>
+    <string name="set_cat_help_title">Aide et infos</string>
+    <string name="set_hub_appearance_sub_hint">Thème, couleurs, cartes et animation de démarrage</string>
+    <string name="set_legal_title">Mentions légales et confidentialité</string>
+    <string name="set_legal_sub">Confidentialité, avertissement et licences open-source</string>
+    <string name="set_search_placeholder">Rechercher un paramètre…</string>
+    <string name="set_search_no_results">Aucun paramètre correspondant trouvé.</string>
+    <string name="set_basis_section_title">Essentiels (Accès rapide)</string>
+    <string name="set_basis_email_label">Import des tickets par e-mail</string>
+    <string name="set_basis_mhd_label">Jours d\'alerte DLC</string>
+    <string name="set_advanced_studio_badge">Avancé (Studio Design)</string>
+    <string name="set_email_status_active">%1$s actif</string>
+    <string name="set_email_status_unconfigured">Non configuré</string>
+    <string name="set_reset_section_btn">Par défaut</string>
+    <string name="set_reset_section_dialog_title">Réinitialiser cette section ?</string>
+    <string name="set_reset_section_dialog_msg">Seuls les paramètres de cette section seront réinitialisés. Vos identifiants e-mail, votre stock et vos corrections restent intacts.</string>
+    <string name="set_reset_section_done">Valeurs par défaut restaurées pour cette section.</string>
+    <string name="set_help_open_manual_btn">Ouvrir le manuel intégré</string>
+    <string name="set_help_start_tour_btn">Démarrer la visite</string>
+    <string name="set_sub_theme_anim_title">Thème, animation de démarrage et profils</string>
+    <string name="set_sub_bg_colors_title">Arrière-plan, ambiance et couleurs</string>
+    <string name="set_sub_cards_icons_title">Cartes, icônes et symboles favoris</string>
+    <string name="set_sub_font_nav_title">Police, lisibilité et navigation</string>
+    <string name="set_sub_design_backup_title">Exporter / importer le design</string>
+    <string name="set_sub_filter_mode_title">Vue des filtres et défilement</string>
+    <string name="set_sub_inv_cards_title">Cartes de stock et groupement</string>
+    <string name="set_sub_units_budget_title">Unités et budget mensuel</string>
+    <string name="set_sub_cleanup_backup_title">Nettoyage, sauvegarde et apprentissage</string>
+    <string name="set_sub_language_sync_title">Langue et synchronisation</string>
+    <string name="set_sub_ble_scale_title">Balance Bluetooth (BLE)</string>
+
+    <!-- Bebilderte Hilfe und Einführung -->
+    <string name="help_receipt_scan_faq_1_question" formatted="false">Comment trouver les nouveaux reçus ?</string>
+    <string name="help_receipt_scan_faq_1_answer" formatted="false">Choisissez un dossier et un intervalle d\'analyse dans les paramètres. Android peut retarder la vérification des antécédents.</string>
+    <string name="help_receipt_scan_faq_2_question" formatted="false">Comment sont gérés les dépôts et les remises ?</string>
+    <string name="help_receipt_scan_faq_2_answer" formatted="false">Vérifiez la comparaison totale dans l\'aperçu. Les dépôts, retours et remises sont comptabilisés séparément des articles en stock.</string>
+    <string name="help_receipt_scan_faq_3_question" formatted="false">Que sont les corrections apprises ?</string>
+    <string name="help_receipt_scan_faq_3_answer" formatted="false">Les corrections de nom confirmées sont enregistrées localement et réutilisées pour les reçus futurs.</string>
+    <string name="help_barcode_scan_faq_1_question" formatted="false">Que dois-je faire avec un code-barres inconnu ?</string>
+    <string name="help_barcode_scan_faq_1_answer" formatted="false">Saisissez le nom et vérifiez la quantité et la date de péremption. Enregistrez la correspondance confirmée pour les analyses futures.</string>
+    <string name="help_barcode_scan_faq_2_question" formatted="false">Les informations nutritionnelles sont-elles incluses ?</string>
+    <string name="help_barcode_scan_faq_2_answer" formatted="false">Les données produit disponibles peuvent être ajoutées. Vérifiez-le par rapport à l’emballage.</string>
+    <string name="help_barcode_scan_faq_3_question" formatted="false">La numérisation fonctionne-t-elle hors ligne ?</string>
+    <string name="help_barcode_scan_faq_3_answer" formatted="false">Les codes connus peuvent être comparés au catalogue local. Les nouvelles correspondances et images en ligne nécessitent un accès à Internet.</string>
+    <string name="help_article7_correction_title" formatted="false">Corriger les articles et mémoriser les corrections</string>
+    <string name="help_article7_correction_summary" formatted="false">Corrigez les résultats individuels, tels que le poste 7, et vérifiez le total du reçu avant de sauvegarder.</string>
+    <string name="help_article7_correction_step_1" formatted="false">Appuyez sur l\'article concerné dans l\'aperçu, par exemple l\'article 7. Vérifiez la section agrandie du reçu.</string>
+    <string name="help_article7_correction_step_2" formatted="false">Ouvrez l\'éditeur. Corrigez le nom, la quantité et le prix par rapport à l\'original ou choisissez une suggestion de catalogue correspondante.</string>
+    <string name="help_article7_correction_step_3" formatted="false">Vérifiez le total incluant les dépôts, les retours et les rabais. Sélectionnez uniquement les éléments que vous souhaitez importer.</string>
+    <string name="help_article7_correction_step_4" formatted="false">Confirmez les corrections et enregistrez l\'achat. Passez en revue les correspondances apprises dans les paramètres ou réinitialisez-les après confirmation.</string>
+    <string name="help_article7_correction_faq_1_question" formatted="false">L\'élément 7 est-il une fonction spéciale ?</string>
+    <string name="help_article7_correction_faq_1_answer" formatted="false">No. L\'élément 7 est un exemple de résultat individuel. Le même flux de travail s\'applique à chaque élément d\'aperçu.</string>
+    <string name="help_article7_correction_faq_2_question" formatted="false">Comment réinitialiser un apprentissage incorrect ?</string>
+    <string name="help_article7_correction_faq_2_answer" formatted="false">Ouvrez les paramètres et choisissez de réinitialiser les connaissances acquises. Vérifiez la confirmation car les correspondances apprises seront supprimées.</string>
+    <string name="help_mhd_freshness_step_1" formatted="false">Vérifiez la date de péremption sur l\'emballage. Une estimation automatique de la durée de conservation ne remplace pas la date réelle.</string>
+    <string name="help_mhd_freshness_step_2" formatted="false">Utilisez les filtres de feux de circulation et de date pour rechercher les éléments à vérifier. Le simple fait de respecter une date de péremption ne suffit pas à établir une détérioration.</string>
+    <string name="help_mhd_freshness_step_3" formatted="false">Marquez les paquets ouverts et vérifiez leurs conditions de stockage.</string>
+    <string name="help_mhd_freshness_step_4" formatted="false">Ajustez la période d\'avertissement et la durée de conservation après ouverture dans les paramètres. Les notifications nécessitent l\'autorisation Android.</string>
+    <string name="help_mhd_freshness_faq_1_question" formatted="false">Un article est-il automatiquement gâté après sa date de péremption ?</string>
+    <string name="help_mhd_freshness_faq_1_answer" formatted="false">Une date de péremption est une indication. Vérifiez l\'emballage, les conditions de stockage et les conseils spécifiques au produit.</string>
+    <string name="help_mhd_freshness_faq_2_question" formatted="false">Comment modifier la durée de conservation après ouverture ?</string>
+    <string name="help_mhd_freshness_faq_2_answer" formatted="false">Ouvrez les paramètres d\'inventaire et de durée de conservation et ajustez la durée de conservation après ouverture.</string>
+    <string name="help_inventory_management_faq_1_question" formatted="false">Quel est le stock minimum ?</string>
+    <string name="help_inventory_management_faq_1_answer" formatted="false">Définit la quantité restante à partir de laquelle le réapprovisionnement doit être proposé. Examinez les suggestions avant de faire vos achats.</string>
+    <string name="help_inventory_management_faq_2_question" formatted="false">Comment modifier plusieurs éléments ?</string>
+    <string name="help_inventory_management_faq_2_answer" formatted="false">Appuyez et maintenez une fiche d\'article pour ouvrir la sélection multiple.</string>
+    <string name="help_email_receipt_setup_title" formatted="false">Configurer les tickets par e-mail</string>
+    <string name="help_email_receipt_setup_summary" formatted="false">Utilisez le guide illustré du fournisseur pour l\'accès à IMAP et l\'importation automatique de reçus.</string>
+    <string name="help_email_receipt_setup_step_1" formatted="false">Ouvrez l\'importation de reçus numériques dans les paramètres et entrez votre adresse e-mail.</string>
+    <string name="help_email_receipt_setup_step_2" formatted="false">Vérifiez le serveur et les informations d\'identification. Activez IMAP et utilisez un mot de passe d\'application si votre fournisseur en exige un.</string>
+    <string name="help_email_receipt_setup_step_3" formatted="false">Ouvrez le guide illustré. Un onglet fournisseur est suggéré à partir de votre domaine de messagerie.</string>
+    <string name="help_email_receipt_setup_step_4" formatted="false">Démarrez une récupération et examinez les reçus détectés dans l\'aperçu. La récupération des e-mails nécessite un accès à Internet.</string>
+    <string name="help_email_receipt_setup_faq_1_question" formatted="false">Pourquoi mon mot de passe normal est-il insuffisant ?</string>
+    <string name="help_email_receipt_setup_faq_1_answer" formatted="false">Certains fournisseurs exigent un mot de passe d\'application ou un mot de passe distinct pour les clients de messagerie. Suivez le guide du fournisseur.</string>
+    <string name="help_email_receipt_setup_faq_2_question" formatted="false">Qu\'en est-il d\'Outlook, Hotmail et Live ?</string>
+    <string name="help_email_receipt_setup_faq_2_answer" formatted="false">Les comptes personnels Microsoft nécessitent une connexion moderne avec OAuth2. Suivez les instructions actuelles du fournisseur ou utilisez le transfert configuré.</string>
+    <string name="help_email_receipt_setup_faq_3_question" formatted="false">Pourquoi configurer le renvoi ?</string>
+    <string name="help_email_receipt_setup_faq_3_answer" formatted="false">Il peut collecter des reçus dans une boîte aux lettres prise en charge. Vérifiez les modifications apportées à la prise en charge de POP3 et IMAP auprès de votre fournisseur.</string>
+    <string name="help_offers_radar_title" formatted="false">Radar des offres et catalogues</string>
+    <string name="help_offers_radar_summary" formatted="false">Comparez les favoris avec les offres disponibles des détaillants et ouvrez le dépliant correspondant.</string>
+    <string name="help_offers_radar_step_1" formatted="false">Ajoutez des articles à la liste de surveillance à l\'aide du cœur et choisissez un détaillant préféré.</string>
+    <string name="help_offers_radar_step_2" formatted="false">Vérifiez les paramètres de la région et du détaillant dans le radar des offres.</string>
+    <string name="help_offers_radar_step_3" formatted="false">Ouvrez une fiche d\'offre pour afficher le dépliant du détaillant ou la page de l\'offre.</string>
+    <string name="help_offers_radar_step_4" formatted="false">Ajoutez les offres adaptées à la liste d\'achats et vérifiez leur validité et leur prix auprès du détaillant.</string>
+    <string name="help_offers_radar_faq_1_question" formatted="false">Comment puis-je changer de région ?</string>
+    <string name="help_offers_radar_faq_1_answer" formatted="false">Ouvrez le sélecteur de localisation dans le radar des offres et modifiez votre code postal ou votre ville.</string>
+    <string name="help_offers_radar_faq_2_question" formatted="false">Un favori doit-il être en inventaire ?</string>
+    <string name="help_offers_radar_faq_2_answer" formatted="false">La liste de surveillance peut inclure des éléments que vous n\'avez pas actuellement. Les offres nécessitent une source de données disponible et un accès Internet.</string>
+    <string name="help_shopping_list_title" formatted="false">Liste de courses et budget</string>
+    <string name="help_shopping_list_summary" formatted="false">Recueillez les besoins de réapprovisionnement, les quantités et les notes de prix avant votre prochaine boutique.</string>
+    <string name="help_shopping_list_step_1" formatted="false">Ouvrez Shopping et ajoutez les articles dont vous avez besoin.</string>
+    <string name="help_shopping_list_step_2" formatted="false">Vérifiez les quantités, les détaillants et les prix estimés.</string>
+    <string name="help_shopping_list_step_3" formatted="false">Utilisez le stock minimum et l\'inventaire pour examiner les suggestions de réapprovisionnement.</string>
+    <string name="help_shopping_list_step_4" formatted="false">Cochez les articles achetés et examinez le budget.</string>
+    <string name="help_shopping_list_faq_1_question" formatted="false">Les prix sont-ils fermes ?</string>
+    <string name="help_shopping_list_faq_1_answer" formatted="false">Les notes de prix et les estimations facilitent la planification. Le prix de détail réel s\'applique.</string>
+    <string name="help_shopping_list_faq_2_question" formatted="false">Les suggestions sont-elles achetées automatiquement ?</string>
+    <string name="help_shopping_list_faq_2_answer" formatted="false">Vous décidez quelles suggestions ajouter à la liste et acheter.</string>
+    <string name="help_meal_planner_title" formatted="false">Utiliser les réserves et trouver des recettes</string>
+    <string name="help_meal_planner_summary" formatted="false">Planifiez vos repas en fonction des ingrédients dont vous disposez et utilisez Chefkoch pour plus d\'idées de recettes.</string>
+    <string name="help_meal_planner_step_1" formatted="false">Ouvrez le planificateur et examinez les ingrédients à utiliser en premier dans la section d\'utilisation.</string>
+    <string name="help_meal_planner_step_2" formatted="false">Choisissez les articles ou ingrédients d\'inventaire appropriés pour une recherche de recette.</string>
+    <string name="help_meal_planner_step_3" formatted="false">Ouvrez Chefkoch via la recherche de recettes. Le site Web et les nouvelles suggestions de recettes nécessitent un accès à Internet.</string>
+    <string name="help_meal_planner_step_4" formatted="false">Ajoutez des repas adaptés à votre plan et vérifiez les portions, les notes et les ingrédients manquants.</string>
+    <string name="help_meal_planner_faq_1_question" formatted="false">Quelles sont les priorités du planificateur d\'utilisation ?</string>
+    <string name="help_meal_planner_faq_1_answer" formatted="false">Il vous aide à choisir des articles proches de leur date. Vérifiez vous-même les dates estimées et l’état de la nourriture.</string>
+    <string name="help_meal_planner_faq_2_question" formatted="false">Qu\'est-ce qui fonctionne sans accès à Internet ?</string>
+    <string name="help_meal_planner_faq_2_answer" formatted="false">Les plans et notes existants restent disponibles localement. Les nouvelles recettes en ligne nécessitent une connexion.</string>
+    <string name="help_statistics_sustainability_title" formatted="false">Statistiques et durabilité</string>
+    <string name="help_statistics_sustainability_summary" formatted="false">Comparez les articles utilisés et jetés et les dépenses enregistrées.</string>
+    <string name="help_statistics_sustainability_step_1" formatted="false">Ouvrez les statistiques dans la navigation inférieure.</string>
+    <string name="help_statistics_sustainability_step_2" formatted="false">Choisissez une période.</string>
+    <string name="help_statistics_sustainability_step_3" formatted="false">Examinez les résumés d\'utilisation, de gaspillage et de dépenses par rapport à vos données enregistrées.</string>
+    <string name="help_statistics_sustainability_step_4" formatted="false">Utilisez le rapport de partage lorsque vous souhaitez partager le résumé.</string>
+    <string name="help_statistics_sustainability_faq_1_question" formatted="false">Comment puis-je enregistrer les articles utilisés et jetés ?</string>
+    <string name="help_statistics_sustainability_faq_1_answer" formatted="false">Utilisez les actions de carte appropriées ou les gestes de balayage configurés.</string>
+    <string name="help_statistics_sustainability_faq_2_question" formatted="false">Pourquoi les statistiques peuvent-elles être inexactes ?</string>
+    <string name="help_statistics_sustainability_faq_2_answer" formatted="false">Les quantités, les prix et les actions enregistrées doivent être corrects. Modifiez les valeurs incorrectes dans l\'élément concerné.
+Balance de cuisine</string>
+    <string name="help_bluetooth_scale_title" formatted="false">Balances de cuisine Bluetooth</string>
+    <string name="help_bluetooth_scale_summary" formatted="false">Lire les poids des appareils Bluetooth pris en charge.</string>
+    <string name="help_bluetooth_scale_step_1" formatted="false">Allumez une balance compatible et activez Bluetooth sur votre téléphone.</string>
+    <string name="help_bluetooth_scale_step_2" formatted="false">Ouvrez la fonction d\'échelle dans l\'éditeur d\'éléments ou dans le menu Plus.</string>
+    <string name="help_bluetooth_scale_step_3" formatted="false">Accordez les autorisations Android demandées et connectez la balance.</string>
+    <string name="help_bluetooth_scale_step_4" formatted="false">Vérifiez l\'unité et la valeur mesurée avant d\'enregistrer l\'élément.</string>
+    <string name="help_bluetooth_scale_faq_1_question" formatted="false">Quelles balances fonctionnent ?</string>
+    <string name="help_bluetooth_scale_faq_1_answer" formatted="false">La balance doit utiliser un profil Bluetooth pris en charge par l\'application. Vérifiez le résultat avant de sauvegarder.</string>
+    <string name="help_bluetooth_scale_faq_2_question" formatted="false">Pourquoi les autorisations sur les appareils sont-elles demandées ?</string>
+    <string name="help_bluetooth_scale_faq_2_answer" formatted="false">Selon sa version, Android nécessite des autorisations d\'accès à un appareil à proximité ou d\'analyse Bluetooth.</string>
+    <string name="help_units_management_title" formatted="false">Unités de conditionnement</string>
+    <string name="help_units_management_summary" formatted="false">Ajoutez des unités suggérées pour vos articles.</string>
+    <string name="help_units_management_step_1" formatted="false">Ouvrir les paramètres et la section des unités d\'emballage.</string>
+    <string name="help_units_management_step_2" formatted="false">Vérifiez les unités existantes et entrez une nouvelle étiquette.</string>
+    <string name="help_units_management_step_3" formatted="false">Confirmez la nouvelle unité et sélectionnez-la dans l\'éditeur de rubriques.</string>
+    <string name="help_units_management_step_4" formatted="false">Supprimez les suggestions personnalisées dont vous n\'avez plus besoin à l\'aide de l\'icône de suppression.</string>
+    <string name="help_units_management_faq_1_question" formatted="false">Comment supprimer une unité personnalisée ?</string>
+    <string name="help_units_management_faq_1_answer" formatted="false">Utilisez l\'icône de suppression sur la puce de l\'unité dans les paramètres.</string>
+    <string name="help_units_management_faq_2_question" formatted="false">Qu\'arrive-t-il aux éléments existants ?</string>
+    <string name="help_units_management_faq_2_answer" formatted="false">Une unité supprimée disparaît des suggestions. Les articles existants conservent leur valeur enregistrée.</string>
+    <string name="help_privacy_offline_security_title" formatted="false">Mode hors ligne, confidentialité et sauvegardes</string>
+    <string name="help_privacy_offline_security_summary" formatted="false">Distinguez les données locales Room, les fonctionnalités Internet et les connexions des appareils.</string>
+    <string name="help_privacy_offline_security_step_1" formatted="false">L\'inventaire, les modifications et les correspondances apprises sont stockés localement dans Room. Utilisez l’aperçu ci-dessous pour vérifier les exigences de connexion.</string>
+    <string name="help_privacy_offline_security_step_2" formatted="false">Vérifiez le commutateur IA hors ligne dans les paramètres. D\'autres fonctionnalités en ligne telles que IMAP, les images et les recettes nécessitent toujours une connexion.</string>
+    <string name="help_privacy_offline_security_step_3" formatted="false">Exportez une sauvegarde JSON et conservez-la dans un emplacement sécurisé de votre choix.</string>
+    <string name="help_privacy_offline_security_step_4" formatted="false">Pour restaurer des données, ouvrez l\'importation de sauvegarde, choisissez la sauvegarde et examinez les données résultantes.</string>
+    <string name="help_privacy_offline_security_faq_1_question" formatted="false">Quand les services externes sont-ils utilisés ?</string>
+    <string name="help_privacy_offline_security_faq_1_answer" formatted="false">Par exemple, pour les recherches de produits, les images, la récupération d\'e-mails, les offres et les recettes en ligne. Passez en revue les fonctionnalités et autorisations activées.</string>
+    <string name="help_privacy_offline_security_faq_2_question" formatted="false">Comment puis-je passer à un nouvel appareil ?</string>
+    <string name="help_privacy_offline_security_faq_2_answer" formatted="false">Exportez une sauvegarde et importez-la sur le nouvel appareil. Vérifiez ensuite l\'inventaire et les paramètres.</string>
+    <string name="help_gestures_and_design_title" formatted="false">Gestes et apparence</string>
+    <string name="help_gestures_and_design_summary" formatted="false">Personnalisez les cartes, les icônes et les commandes préférées.</string>
+    <string name="help_gestures_and_design_step_1" formatted="false">Vérifiez les affectations des gestes de balayage dans les paramètres.</string>
+    <string name="help_gestures_and_design_step_2" formatted="false">Utiliser les actions de carte configurées pour les éléments utilisés, rejetés, favoris et ouverts.</string>
+    <string name="help_gestures_and_design_step_3" formatted="false">Ajustez l\'espacement et les coins des cartes avec les curseurs et les boutons plus/moins fournis.</string>
+    <string name="help_gestures_and_design_step_4" formatted="false">Choisissez une icône préférée et vérifiez le changement sur vos fiches d\'articles.</string>
+    <string name="help_gestures_and_design_faq_1_question" formatted="false">À quoi sert le mode compact ?</string>
+    <string name="help_gestures_and_design_faq_1_answer" formatted="false">Il réduit l\'espacement des cartes afin que davantage d\'éléments soient visibles à la fois.</string>
+    <string name="help_gestures_and_design_faq_2_question" formatted="false">Comment ajuster les valeurs avec précision ?</string>
+    <string name="help_gestures_and_design_faq_2_answer" formatted="false">Utilisez les boutons plus et moins à côté de chaque curseur.</string>
+    <string name="help_pdf_folder_import_title" formatted="false">Partager des PDF et surveiller un dossier</string>
+    <string name="help_pdf_folder_import_summary" formatted="false">Importez les reçus numériques existants et configurez les chèques automatiques dans un dossier autorisé.</string>
+    <string name="help_pdf_folder_import_step_1" formatted="false">Ouvrez un reçu numérique dans votre fichier ou dans votre application de détaillant et choisissez Partager avec FoodRadar.</string>
+    <string name="help_pdf_folder_import_step_2" formatted="false">Vous pouvez également ouvrir l\'importation de fichiers à partir du menu Plus et choisir un PDF ou une image.</string>
+    <string name="help_pdf_folder_import_step_3" formatted="false">Pour les vérifications automatiques, choisissez un dossier et un intervalle dans les paramètres. Confirmez l\'accès aux fichiers Android.</string>
+    <string name="help_pdf_folder_import_step_4" formatted="false">Vérifiez le détaillant, la date d\'achat, les pages et les totaux dans l\'aperçu. Enregistrez uniquement les éléments confirmés.</string>
+    <string name="help_pdf_folder_import_faq_1_question" formatted="false">Pourquoi un reçu n\'apparaît-il pas immédiatement ?</string>
+    <string name="help_pdf_folder_import_faq_1_answer" formatted="false">Android peut retarder le travail en arrière-plan. Vérifiez l\'accès au dossier et l\'intervalle, ou importez le fichier manuellement.</string>
+    <string name="help_pdf_folder_import_faq_2_question" formatted="false">Un PDF a-t-il besoin d\'un accès Internet ?</string>
+    <string name="help_pdf_folder_import_faq_2_answer" formatted="false">Un fichier stocké localement peut être lu localement. Le stockage dans le cloud, les modèles de reconnaissance manquants et les données produit supplémentaires peuvent nécessiter une connexion.</string>
+    <string name="help_wifi_family_sync_title" formatted="false">Wi-Fi, Web-Companion et synchronisation familiale</string>
+    <string name="help_wifi_family_sync_summary" formatted="false">Utilisez l\'accès au navigateur sur le réseau local ou connectez des appareils domestiques autorisés.</string>
+    <string name="help_wifi_family_sync_step_1" formatted="false">Ouvrez le compagnon Web dans les paramètres et démarrez le serveur local.</string>
+    <string name="help_wifi_family_sync_step_2" formatted="false">Connectez le téléphone et le navigateur au même réseau local. Ouvrez l\'adresse affichée et entrez le code PIN actuel.</string>
+    <string name="help_wifi_family_sync_step_3" formatted="false">Pour la synchronisation domestique, choisissez la fonction familiale ou Quick Share disponible et confirmez la connexion de l\'appareil.</string>
+    <string name="help_wifi_family_sync_step_4" formatted="false">Examinez les données transférées et arrêtez le serveur local lorsque vous n\'avez plus besoin d\'accéder au navigateur.</string>
+    <string name="help_wifi_family_sync_faq_1_question" formatted="false">Le compagnon Web a-t-il besoin d\'un accès Internet ?</string>
+    <string name="help_wifi_family_sync_faq_1_answer" formatted="false">L\'accès local nécessite un réseau partagé. Les réseaux invités ou l’isolation des appareils peuvent bloquer les connexions.</string>
+    <string name="help_wifi_family_sync_faq_2_question" formatted="false">De quelles autorisations le couplage d\'appareils a-t-il besoin ?</string>
+    <string name="help_wifi_family_sync_faq_2_answer" formatted="false">Selon la version d\'Android, Bluetooth, les autorisations d\'appareil à proximité et Wi-Fi peuvent être requises. Confirmez uniquement les connexions prévues.</string>
+    <string name="help_expand" formatted="false">Agrandir</string>
+    <string name="help_collapse" formatted="false">Réduire</string>
+    <string name="help_questions_heading" formatted="false">Questions fréquemment posées</string>
+    <string name="onboarding_btn_finish" formatted="false">Terminer le guide</string>
+    <string name="onboarding_title_fridge" formatted="false">Suivre l\'inventaire et les dates</string>
+    <string name="onboarding_title_gestures" formatted="false">Actions rapides sur les éléments</string>
+    <string name="onboarding_desc_welcome" formatted="false">Inventaire, reçus et plans d\'achats en un seul endroit. Cette visite montre les principaux points d\'entrée.</string>
+    <string name="onboarding_desc_scan" formatted="false">Utilisez le bouton plus pour ouvrir l\'importation d\'un appareil photo, d\'un code-barres ou d\'un fichier. Vérifiez l\'aperçu avant de l\'enregistrer.</string>
+    <string name="onboarding_desc_offers" formatted="false">Ouvrez la liste de surveillance à l\'aide du cœur. Les offres et brochures disponibles nécessitent un accès Internet.</string>
+    <string name="onboarding_desc_fridge" formatted="false">Choisissez un emplacement de stockage et utilisez des filtres de date. Vérifiez les dates estimées par rapport à l’emballage.</string>
+    <string name="onboarding_desc_gestures" formatted="false">Appuyez et maintenez une fiche d\'article pour une sélection multiple. Examinez les actions de balayage dans les paramètres.</string>
+    <string name="help_connection_overview" formatted="false">De quelle connexion chaque fonctionnalité a-t-elle besoin ?</string>
+    <string name="help_connection_offline" formatted="false">Hors ligne</string>
+    <string name="help_connection_online" formatted="false">Internet</string>
+    <string name="help_connection_local" formatted="false">Connexion locale</string>
+    <string name="help_offline_inventory" formatted="false">Inventaire et édition dans Room</string>
+    <string name="help_offline_catalog" formatted="false">Catalogue de produits enregistré et correspondances apprises</string>
+    <string name="help_offline_ocr" formatted="false">Reconnaissance de texte locale avec modèles déjà disponibles</string>
+    <string name="help_offline_plan" formatted="false">Plans existants et sauvegardes locales JSON</string>
+    <string name="help_online_mail" formatted="false">IMAP récupération et fichiers cloud</string>
+    <string name="help_online_products" formatted="false">Nouveaux matchs OpenFoodFacts, images et téléchargements de modèles</string>
+    <string name="help_online_recipes" formatted="false">Chefkoch et nouvelles idées de recettes en ligne</string>
+    <string name="help_online_offers" formatted="false">Propose des radars et des dépliants pour les détaillants</string>
+    <string name="help_local_sync" formatted="false">Compagnon Web via Wi-Fi et connexions d\'appareils confirmées</string>
+    <string name="help_quick_import_tab" formatted="false">PDF et e-mail</string>
+    <string name="help_quick_pdf_step_1" formatted="false">Ouvrez le PDF ou l\'image du reçu dans son application d\'origine et partagez-le avec FoodRadar.</string>
+    <string name="help_quick_pdf_step_2" formatted="false">Vous pouvez également choisir un fichier dans le menu plus. Vérifiez les pages, la date et les totaux avant de sauvegarder.</string>
+    <string name="help_quick_email_hint" formatted="false">Pour la récupération automatique, configurez une boîte aux lettres prise en charge. La récupération des e-mails nécessite un accès à Internet.</string>
+    <string name="help_quick_email_button" formatted="false">Ouvrir la configuration de la messagerie</string>
+    <string name="help_quick_pdf_button" formatted="false">Afficher les instructions d\'importation de PDF</string>
+    <string name="fr_opened">Ouvert le %1$s</string>
+    <string name="fr_opened_days">Ouvert le %1$s (jours restants : %2$d)</string>
+    <string name="fr_empty">Le frigo est vide !</string>
+    <string name="fr_cooked">« %1$s » préparé ! Stock mis à jour.</string>
+    <string name="fr_added">« %1$s » ajouté aux courses</string>
+    <string name="fr_roulette">Roulette des restes</string>
+    <string name="fr_random">Votre mélange du jour au hasard :</string>
+    <string name="fr_search">Rechercher sur Chefkoch</string>
+    <string name="fr_pan">Poêlée de restes avec %1$s</string>
+    <string name="fr_planned">Repas planifié !</string>
+    <string name="fr_today">Prévoir pour aujourd’hui</string>
+    <string name="fr_scheduled">« %1$s » ajouté au menu !</string>
+    <string name="fr_unknown">Article inconnu</string>
+    <string name="fr_fresh">Aucun produit ne périme bientôt.</string>
+    <string name="fr_week">Menu de la semaine</string>
+    <string name="fr_none">Aucun repas prévu.</string>
+    <string name="fr_leftovers">Cuisiner les restes avec Chefkoch</string>
+    <string name="fr_choose">Choisissez vos ingrédients en stock pour trouver des recettes sur Chefkoch.de :</string>
+    <string name="fr_season">Saison</string>
+    <string name="fr_local">Produits frais locaux</string>
+    <string name="fr_select">Sélectionnez les produits disponibles :</string>
+    <string name="fr_used">Quels produits avez-vous utilisés pour « %1$s » ?</string>
+    <string name="fr_deduct">Déduire et terminer</string>
+    <string name="fr_missing">Ajouter un ingrédient manquant</string>
+    <string name="fr_add_missing">Ajoutez aux courses un ingrédient manquant pour « %1$s » :</string>
+    <string name="fr_ingredient">Ingrédient (ex. crème, ail)</string>
+    <string name="fr_shopping">Ajouter aux courses</string>
+    <string name="fr_dish">Plat / recette</string>
+    <string name="fr_example">ex. spaghettis bolognaise</string>
+    <string name="fr_day">Choisir le jour :</string>
+    <string name="fr_type">Type de repas :</string>
+    <string name="fr_optional">Ingrédients manquants (facultatif)</string>
+    <string name="fr_examples">ex. crème, ail, tomates</string>
+    <string name="fr_hint">Ajoutez des articles ci-dessus ou préparez vos prochaines courses.</string>
+    <string name="fr_less">Moins</string>
+    <string name="fr_more">Plus</string>
+    <string name="fr_prompt">Que voulez-vous acheter ?</string>
+    <string name="fr_voice">Saisie vocale</string>
+    <string name="fr_quick">Saisie rapide</string>
+    <string name="fr_opts">Options</string>
+    <string name="fr_refill">Ajoutez des articles ci-dessus ou choisissez des suggestions de réapprovisionnement.</string>
+    <string name="fr_checked">%1$s simplement coché</string>
+    <string name="fr_station">Rayon %1$d sur %2$d</string>
+    <string name="fr_remove">Retirer des favoris</string>
+    <string name="fr_fav">Ajouter aux favoris</string>
+    <string name="fr_bought">Acheté</string>
+    <string name="fr_store">Ajouter « %1$s » (%2$d %3$s) au stock avec la date de durabilité par défaut ?</string>
+    <string name="fr_life">Durée de conservation par défaut :</string>
+    <string name="fr_days">+ %1$d jours (%2$s)</string>
+    <string name="fr_multi">Séparez les articles par des virgules ou des sauts de ligne :</string>
+    <string name="fr_cart">Panier : %1$.2f € • Reste : %2$.2f €</string>
+    <string name="fr_left">Disponible pour ces courses : %1$.2f €</string>
+    <string name="fr_over">Dépassement du budget : %1$.2f €</string>
+    <string name="fr_approx">env. %1$.2f €</string>
+    <!-- // FIX: fr · FoodRadar 6cdb32b -->
+    <string name="widget_use_today">À consommer aujourd’hui</string>
+    <string name="rescue_contrast">Contraste élevé</string>
+    <string name="rescue_contrast_detail">Dates limites plus visibles, contours nets et cartes opaques</string>
+    <string name="rescue_privacy">Confidentialité en bref</string>
+    <string name="rescue_privacy_body">FoodRadar conserve vos identifiants IMAP sur cet appareil et les utilise pour se connecter à votre messagerie. Les tickets, les stocks et les termes appris sont traités et enregistrés sur l’appareil. La synchronisation, le partage ou les sauvegardes peuvent créer des copies hors de l’appli. Le fichier JSON contient notamment les stocks et les termes appris, mais ni mots de passe IMAP ni images des tickets. Protégez ce fichier dans Téléchargements.</string>
+    <string name="rescue_export">Exporter les données en JSON</string>
+    <string name="rescue_delete_terms">Effacer les termes appris et les corrections locales</string>
+    <string name="rescue_delete_logs">Effacer le journal local de l’appli</string>
+    <string name="rescue_confirm">Supprimer définitivement ces seules données sur cet appareil ? Les stocks, les tickets et les sauvegardes seront conservés.</string>
+    <string name="rescue_deleted">Données d’apprentissage locales effacées</string>
+    <string name="rescue_failed">Échec de l’opération. Réessayez.</string>
+    <string name="rescue_logs">Partager le journal d’erreurs anonymisé</string>
+    <string name="rescue_no_logs">Aucun avertissement ni erreur.</string>
+    <string name="rescue_soon">Presque épuisé</string>
+    <string name="rescue_wizard">Lancer le plan anti-gaspi de la semaine</string>
+    <string name="rescue_empty">Aucun aliment correspondant.</string>
+    <string name="rescue_step">Plan anti-gaspi · %1$d sur 3</string>
+    <string name="rescue_select">Les aliments à consommer aujourd’hui ou dans les cinq prochains jours sont présélectionnés. Vérifiez leur état avant de les manger.</string>
+    <string name="rescue_combine">Choisissez une idée avec vos provisions.</string>
+    <string name="rescue_pan">Poêlée de restes · coupez et faites revenir</string>
+    <string name="rescue_soup">Velouté · laissez bien cuire puis mixez</string>
+    <string name="rescue_bowl">Bol du matin · coupez en dés et incorporez</string>
+    <string name="rescue_extras">Que manque-t-il sur votre liste de courses ?</string>
+    <string name="rescue_ready">Vous avez tous les ingrédients ou ils sont déjà sur la liste.</string>
+    <string name="rescue_next">Suivant</string>
+    <string name="rescue_share">Partager le bilan de la semaine en image</string>
+    <string name="rescue_euros">Environ %1$.2f € économisés</string>
+    <string name="rescue_co2">Environ %1$.2f kg de CO₂e évités</string>
+</resources>

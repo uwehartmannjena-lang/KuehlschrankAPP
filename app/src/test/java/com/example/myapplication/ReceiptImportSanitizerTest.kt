@@ -30,7 +30,8 @@ class ReceiptImportSanitizerTest {
         assertEquals(1, result.size)
         assertEquals("Milch", result.single().name)
         assertEquals(3, result.single().quantity)
-        assertEquals(1.09, result.single().price, 0.001)
+        // Product.price enthält den gesamten Zeilenpreis. Beide Zeilen bleiben im Bonwert enthalten.
+        assertEquals(2.18, result.single().price, 0.001)
     }
 
     @Test
