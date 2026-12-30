@@ -2168,8 +2168,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     // Feature 7: Teilmengen-Verbrauch (Teilmengen-Abbuchung)
     fun consumePartialQuantity(item: FridgeItem, consumedAmount: Double) {
-        if (!consumedAmount.isFinite() || consumedAmount <= 0.0 || consumedAmount > item.quantity) {
-            AppLogger.log("Verbrauch abgebrochen – ungültige oder zu große Verbrauchsmenge")
+        // Solange Mengen im Datenmodell Ganzzahlen sind, keine nicht-ganzzahligen Mengen erlauben
+        if (!consumedAmount.isFinite() || consumedAmount <= 0.0 || consumedAmount > item.quantity || (consumedAmount % 1.0 != 0.0)) {
+            AppLogger.log("Verbrauch abgebrochen – nicht-ganzzahlige oder ungültige Verbrauchsmenge ($consumedAmount) für Integer-Bestand")
             return
         }
         viewModelScope.launch {

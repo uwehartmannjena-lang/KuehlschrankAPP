@@ -1292,7 +1292,8 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                     if (!foundImageUrl.isNullOrBlank()) {
                         withContext(Dispatchers.Main) {
                             val currentList = _scannedProducts.value.toMutableList()
-                            val idx = currentList.indexOfFirst { it.id == product.id || (it.name == product.name && it.imageUrl.isNullOrBlank()) }
+                            // FIX: Ausschließlich über die eindeutige Produkt-ID zuordnen – kein unsicherer Namens-Fallback.
+                            val idx = currentList.indexOfFirst { it.id == product.id }
                             if (idx != -1 && currentList[idx].imageUrl.isNullOrBlank()) {
                                 currentList[idx] = currentList[idx].copy(imageUrl = foundImageUrl)
                                 _scannedProducts.value = currentList.toList()

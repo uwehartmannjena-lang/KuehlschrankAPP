@@ -351,16 +351,16 @@ object MarketDictionaryHelper {
                         if (entry == null) {
                             entry = dao.findExactMatchGeneral(cleaned)
                         }
-                        if (entry == null && longestWord != null) {
-                            val likeResults = dao.searchMarketProductsLike(longestWord)
-                            val candidate = likeResults.find { it.market == market } ?: likeResults.firstOrNull()
+                        if (entry == null && cleaned.isNotBlank()) {
+                            val ftsResults = dao.searchMarketProductsFts("$cleaned*")
+                            val candidate = ftsResults.find { it.market == market } ?: ftsResults.firstOrNull()
                             if (candidate != null && isMatchStrict(cleaned, candidate.receiptPattern, candidate.cleanName)) {
                                 entry = candidate
                             }
                         }
-                        if (entry == null && cleaned.isNotBlank()) {
-                            val ftsResults = dao.searchMarketProductsFts(cleaned)
-                            val candidate = ftsResults.find { it.market == market } ?: ftsResults.firstOrNull()
+                        if (entry == null && longestWord != null) {
+                            val likeResults = dao.searchMarketProductsLike(longestWord)
+                            val candidate = likeResults.find { it.market == market } ?: likeResults.firstOrNull()
                             if (candidate != null && isMatchStrict(cleaned, candidate.receiptPattern, candidate.cleanName)) {
                                 entry = candidate
                             }

@@ -1016,11 +1016,9 @@ object KassenzettelParser {
                 val isSameBoxArtifact = matchingPrevious.pageIndex == prod.pageIndex &&
                     matchingPrevious.boundingBox != null && matchingPrevious.boundingBox == prod.boundingBox
 
-                // 3) Exakter mathematischer Ausgleich des Bon-Überbetrags (Entfernung gleicht Bon-Summe exakt aus)
-                val isExactExcessMatch = abs(remainingExcess - prod.price) <= 0.03 ||
-                    abs((currentSum - prod.price) - extractedReceiptTotal) <= 0.03
-
-                val isProvenDuplicate = isCrossPageOverlap || isSameBoxArtifact || isExactExcessMatch
+                // Ein reiner Summenausgleich (isExactExcessMatch) wird nicht mehr als alleiniger Beweis gewertet,
+                // um berechtigte Mehrfachkäufe gleicher Artikel (z.B. 2x Milch à 2.00) bei OCR-Fehlpreisen zu schützen.
+                val isProvenDuplicate = isCrossPageOverlap || isSameBoxArtifact
 
                 if (isProvenDuplicate && prod.price <= remainingExcess + 0.10) {
                     remainingExcess -= prod.price

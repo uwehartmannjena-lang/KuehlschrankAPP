@@ -787,7 +787,8 @@ class KassenzettelParserTest {
         )
         val reconciled = KassenzettelParser.reconcileDuplicatesAgainstTotal(
             products = products,
-            extractedReceiptTotal = 61.19
+            extractedReceiptTotal = 61.19,
+            confirmedOverlaps = listOf(KassenzettelParser.PageOverlap(0, 1, 1, setOf("suppengemüse")))
         )
         assertEquals(4, reconciled.size)
         assertEquals(61.19, reconciled.sumOf { it.price }, 0.01)
