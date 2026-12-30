@@ -9,6 +9,13 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
+/**
+ * Hinweis zu exportSchema = false:
+ * MarketProductDatabase liest als vorinstallierter Produktkatalog aus der schreibgeschützten Asset-Datei
+ * "database/market_products.db" (createFromAsset) und verwendet dynamische Asset-Callbacks (legacyAssetCallback)
+ * sowie getrennte Room-Migrationen (1_2 bis 7_8). exportSchema bleibt hier bewusst auf false, um unnötige
+ * Schema-Generierungswarnungen bei Asset-Katalogen zu vermeiden und die Kompatibilität mit ausgelieferten DBs zu garantieren.
+ */
 @Database(
     entities = [MarketProductEntry::class, MarketProductFts::class, ProductEntity::class],
     version = 8,

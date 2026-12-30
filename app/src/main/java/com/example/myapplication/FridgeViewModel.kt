@@ -510,7 +510,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     // FIX: Eine Neuauswertung kann mit ihren Summen und ihrer Herkunft zurückgenommen werden.
     val reanalysisSource = mutableStateOf("Lokal mit Parser")
+    val receiptAnalysisMode = mutableStateOf(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER)
     val canUndoReanalysis = mutableStateOf(false)
+    val canUndoAiReanalysis: androidx.compose.runtime.State<Boolean> get() = canUndoReanalysis
     private var undoReanalysisAction: (() -> Unit)? = null
 
     fun undoLastReanalysis() {
@@ -518,6 +520,11 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         undoReanalysisAction?.invoke()
         undoReanalysisAction = null
         canUndoReanalysis.value = false
+        receiptAnalysisMode.value = com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER
+    }
+
+    fun undoLastAiReanalysis() {
+        undoLastReanalysis()
     }
 
     fun dismissAiReanalysisNotice() {
@@ -2161,10 +2168,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     // Feature 7: Teilmengen-Verbrauch (Teilmengen-Abbuchung)
     fun consumePartialQuantity(item: FridgeItem, consumedAmount: Double) {
-        if (!consumedAmount.isFinite() || consumedAmount <= 0.0 ||
-            consumedAmount > item.quantity || consumedAmount % 1.0 != 0.0
-        ) {
-            AppLogger.log("Verbrauch abgebrochen – nur ganze verfügbare Einheiten möglich")
+        if (!consumedAmount.isFinite() || consumedAmount <= 0.0 || consumedAmount > item.quantity) {
+            AppLogger.log("Verbrauch abgebrochen – ungültige oder zu große Verbrauchsmenge")
             return
         }
         viewModelScope.launch {
@@ -2174,15 +2179,15 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
             dao.insertConsumedItem(ConsumedItem(
                 name = item.name,
-                quantity = consumedAmount.toInt().coerceAtLeast(1),
+                quantity = maxOf(1, consumedAmount.toInt()),
                 unit = item.unit,
                 category = item.category,
                 kcal = (item.kcal * (consumedAmount / currentQty.coerceAtLeast(1.0))).toInt()
             ))
 
             val remaining = currentQty - consumedAmount
-            if (remaining > 0.05) {
-                val newQty = remaining.toInt().coerceAtLeast(1)
+            val newQty = remaining.toInt()
+            if (newQty >= 1) {
                 dao.updateItem(item.copy(quantity = newQty))
                 if (needsPartialRestock(item.minStock, newQty)) {
                     addToShoppingList(ShoppingItem(name = item.name, quantity = (item.minStock - newQty + 1).coerceAtLeast(1), unit = item.unit, category = item.category, urgency = "STOCK", note = "Mindestbestand unterschritten"))

@@ -794,6 +794,44 @@ class KassenzettelParserTest {
     }
 
     @Test
+    fun `test reconcileDuplicatesAgainstTotal preserves legitimate repeat purchases on OCR excess`() {
+        val products = listOf(
+            Product(name = "Bio Milch", price = 1.09, quantity = 1, pageIndex = 0),
+            Product(name = "Bio Milch", price = 1.09, quantity = 1, pageIndex = 1),
+            Product(name = "Brot", price = 2.49, quantity = 1, pageIndex = 0)
+        )
+        val reconciled = KassenzettelParser.reconcileDuplicatesAgainstTotal(
+            products = products,
+            extractedReceiptTotal = 3.50
+        )
+        assertEquals(3, reconciled.size)
+    }
+
+    @Test
+    fun `test reconcileDuplicatesAgainstTotal removes confirmed cross page overlap duplicate`() {
+        val products = listOf(
+            Product(name = "Bio Butter", price = 2.29, quantity = 1, pageIndex = 0),
+            Product(name = "Bio Butter", price = 2.29, quantity = 1, pageIndex = 1),
+            Product(name = "Käse", price = 3.49, quantity = 1, pageIndex = 1)
+        )
+        val overlaps = listOf(
+            KassenzettelParser.PageOverlap(
+                fromPageIndex = 0,
+                toPageIndex = 1,
+                matchedAnchors = 2,
+                overlapLineNorms = setOf("bio butter")
+            )
+        )
+        val reconciled = KassenzettelParser.reconcileDuplicatesAgainstTotal(
+            products = products,
+            extractedReceiptTotal = 5.78,
+            confirmedOverlaps = overlaps
+        )
+        assertEquals(2, reconciled.size)
+        assertEquals(5.78, reconciled.sumOf { it.price }, 0.01)
+    }
+
+    @Test
     fun `test strict bakery image matching rejects unrelated OFF product for Dinkel Kruestchen`() {
         assertFalse(ProductImageResolver.isStrictOffImageMatch("Dinkel Krüstchen", "Pinke Waffel Krüstchen", "Snacks"))
         assertFalse(ProductImageResolver.isStrictOffImageMatch("Dinkel Krüstchen", "Erdbeer Krüstchen Kekse", "Süßwaren"))

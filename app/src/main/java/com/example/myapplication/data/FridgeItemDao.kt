@@ -15,9 +15,37 @@ interface FridgeItemDao {
     suspend fun consumeFromWidget(id: String, version: Long) {
         val item = getItemById(id) ?: return
         if (item.isDeleted || item.quantity <= 0 || item.expiryDate == null || item.lastModified != version) return
-        insertConsumedItem(ConsumedItem(name = item.name, quantity = item.quantity, unit = item.unit,
-            category = item.category, kcal = item.kcal))
+
+        insertConsumedItem(ConsumedItem(
+            name = item.name,
+            quantity = item.quantity,
+            unit = item.unit,
+            category = item.category,
+            kcal = item.kcal
+        ))
+
+        try {
+            insertLog(HouseholdLog(
+                householdId = item.householdId.ifBlank { "default" },
+                userId = "widget",
+                userName = "Widget-Schnellaktion",
+                action = "Verbraucht",
+                itemName = "${item.name} (${item.quantity} ${item.unit})"
+            ))
+        } catch (_: Exception) {}
+
         deleteItem(item)
+
+        if (item.minStock > 0) {
+            addStock(ShoppingItem(
+                name = item.name,
+                quantity = item.minStock.coerceAtLeast(1),
+                unit = item.unit,
+                category = item.category,
+                urgency = "STOCK",
+                note = "Mindestbestand unterschritten (Widget-Verbrauch)"
+            ))
+        }
     }
 
     // FIX: Vergleich und Mengenänderung in derselben Room-Transaktion.
@@ -231,16 +259,16 @@ interface FridgeItemDao {
     @Query("SELECT * FROM purchase_history ORDER BY timestamp DESC")
     suspend fun getAllPurchaseHistorySync(): List<PurchaseHistoryEntry>
 
-    @Query("SELECT * FROM purchase_history WHERE LOWER(productName) = LOWER(:productName) ORDER BY timestamp DESC")
+    @Query("SELECT * FROM purchase_history WHERE productName = :productName COLLATE NOCASE ORDER BY timestamp DESC")
     fun getPurchaseHistoryForProduct(productName: String): Flow<List<PurchaseHistoryEntry>>
 
-    @Query("SELECT * FROM purchase_history WHERE LOWER(TRIM(productName)) = LOWER(TRIM(:productName)) AND price > 0 ORDER BY timestamp DESC LIMIT 1")
+    @Query("SELECT * FROM purchase_history WHERE TRIM(productName) = TRIM(:productName) COLLATE NOCASE AND price > 0 ORDER BY timestamp DESC LIMIT 1")
     suspend fun getLatestPurchaseHistoryForProduct(productName: String): PurchaseHistoryEntry?
 
-    @Query("SELECT * FROM price_history WHERE LOWER(itemName) LIKE '%' || LOWER(:name) || '%' ORDER BY date DESC")
+    @Query("SELECT * FROM price_history WHERE itemName LIKE '%' || :name || '%' ORDER BY date DESC")
     suspend fun getHistoryByName(name: String): List<PriceRecord>
 
-    @Query("SELECT * FROM price_history WHERE LOWER(itemName) LIKE '%' || LOWER(:name) || '%' ORDER BY date DESC")
+    @Query("SELECT * FROM price_history WHERE itemName LIKE '%' || :name || '%' ORDER BY date DESC")
     fun getPriceHistory(name: String): Flow<List<PriceRecord>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -424,7 +452,7 @@ private fun nextLocalTimestamp(previous: Long, proposed: Long): Long {
 }
 
 internal fun sameStockLine(a: ShoppingItem, b: ShoppingItem): Boolean {
-    fun key(value: String?) = value.orEmpty().trim().lowercase().replace(Regex("""\s+"""), " ")
+    fun key(value: String?) = value.orEmpty().trim().lowercase(java.util.Locale.ROOT).replace(Regex("""\s+"""), " ")
     return !a.isChecked && !b.isChecked && a.urgency == "STOCK" && b.urgency == "STOCK" &&
         key(a.name) == key(b.name) && key(a.unit) == key(b.unit) &&
         key(a.category) == key(b.category) && key(a.store) == key(b.store)

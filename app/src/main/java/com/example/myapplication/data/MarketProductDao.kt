@@ -17,8 +17,8 @@ interface MarketProductDao {
 
     @Query("""
         SELECT * FROM market_dictionary 
-        WHERE LOWER(receiptPattern) LIKE LOWER(:prefix) || '%' 
-           OR LOWER(cleanName) LIKE LOWER(:prefix) || '%' 
+        WHERE receiptPattern LIKE :prefix || '%' 
+           OR cleanName LIKE :prefix || '%' 
         ORDER BY purchase_count DESC, id
     """)
     fun getMarketProductsByPrefix(prefix: String): PagingSource<Int, MarketProductEntry>
@@ -42,10 +42,10 @@ interface MarketProductDao {
     """)
     suspend fun searchMarketProductsFtsOptionalMarket(query: String, marketId: String?): List<MarketProductEntry>
 
-    @Query("SELECT * FROM market_dictionary WHERE LOWER(receiptPattern) LIKE '%' || LOWER(:query) || '%' OR LOWER(cleanName) LIKE '%' || LOWER(:query) || '%' ORDER BY purchase_count DESC LIMIT 100")
+    @Query("SELECT * FROM market_dictionary WHERE receiptPattern LIKE '%' || :query || '%' OR cleanName LIKE '%' || :query || '%' ORDER BY purchase_count DESC LIMIT 100")
     suspend fun searchMarketProductsLike(query: String): List<MarketProductEntry>
 
-    @Query("SELECT * FROM market_dictionary WHERE LOWER(receiptPattern) LIKE '%' || LOWER(:query) || '%' OR LOWER(cleanName) LIKE '%' || LOWER(:query) || '%' ORDER BY purchase_count DESC LIMIT 5")
+    @Query("SELECT * FROM market_dictionary WHERE receiptPattern LIKE '%' || :query || '%' OR cleanName LIKE '%' || :query || '%' ORDER BY purchase_count DESC LIMIT 5")
     suspend fun searchTop5MarketProductsLike(query: String): List<MarketProductEntry>
 
     // FIX: Alle Marktartikel in stabilen Seiten, ohne festen Ergebnisschnitt.
@@ -65,9 +65,9 @@ interface MarketProductDao {
     @Query("SELECT rowid AS position, * FROM market_dictionary WHERE market = :market AND rowid >= :start ORDER BY rowid LIMIT 129")
     suspend fun dictionaryWindow(market: String, start: Long): List<DictionaryRow>
 
-    @Query("SELECT * FROM market_dictionary WHERE LOWER(receiptPattern) = LOWER(:pattern) AND market = :market ORDER BY purchase_count DESC, id LIMIT 1")
+    @Query("SELECT * FROM market_dictionary WHERE (receiptPattern = :pattern COLLATE NOCASE OR cleanName = :pattern COLLATE NOCASE) AND market = :market ORDER BY purchase_count DESC, id LIMIT 1")
     suspend fun findExactMatchByMarket(pattern: String, market: String): MarketProductEntry?
 
-    @Query("SELECT * FROM market_dictionary WHERE LOWER(receiptPattern) = LOWER(:pattern) LIMIT 1")
+    @Query("SELECT * FROM market_dictionary WHERE receiptPattern = :pattern COLLATE NOCASE OR cleanName = :pattern COLLATE NOCASE LIMIT 1")
     suspend fun findExactMatchGeneral(pattern: String): MarketProductEntry?
 }

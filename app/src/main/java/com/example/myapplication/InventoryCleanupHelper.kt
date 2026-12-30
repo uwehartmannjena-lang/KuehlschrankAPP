@@ -262,14 +262,16 @@ object InventoryCleanupHelper {
                         .associate { stripEdgeNoise(it.receiptRawText).lowercase(Locale.GERMAN) to it.correctedName }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    android.util.Log.e("InventoryCleanupHelper", "Fehler beim Laden gelernter Korrekturen", e)
                     emptyMap()
                 }
                 val mDao = try {
                     MarketProductDatabase.getInstance(context).marketProductDao()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    android.util.Log.e("InventoryCleanupHelper", "Fehler beim Zugriff auf MarketProductDatabase", e)
                     null
                 }
                 Triple(loadedItems, loadedLearned, mDao)
@@ -357,16 +359,17 @@ object InventoryCleanupHelper {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
+            android.util.Log.e("InventoryCleanupHelper", "Fehler beim Vorrats-Scan", e)
             AppLogger.log(AppLogger.Level.ERROR, AppLogger.Category.DB, "Fehler beim Vorrats-Scan: ${e.message}")
             throw e
         }
     }
 
     /**
-     * Nur Felder ausblenden, die ausdrücklich im Merge behandelt werden.
+     * Nur Felder ausblenden, die ausdrücklich im Merge verlustfrei zusammengeführt werden.
      * Alle übrigen gespeicherten Eigenschaften müssen übereinstimmen:
-     * z. B. Haushalt, EAN, Marke, Beleg/Import-Hash, NFC, geöffneter Zustand,
-     * Gefrierfach, Nährwerte und Rückrufstatus. Sonst bleiben die Einträge getrennt.
+     * z. B. Haushalt (householdId), EAN (barcode), Marke, Beleg/Import-Hash, NFC, geöffneter Zustand,
+     * Gefrierfach und Rückrufstatus. Sonst bleiben die Einträge getrennt.
      */
     private fun protectedMergeIdentity(item: FridgeItem): FridgeItem = item.copy(
         id = "",
@@ -375,7 +378,18 @@ object InventoryCleanupHelper {
         lastModified = 0L,
         notes = "",
         minStock = 0,
-        isFavorite = false
+        isFavorite = false,
+        price = 0.0,
+        lastPrice = 0.0,
+        purchaseDate = 0L,
+        imageUrl = null,
+        category = "",
+        isOrganic = false,
+        kcal = 0,
+        nutriScore = "",
+        allergens = "",
+        householdId = item.householdId.trim(),
+        barcode = item.barcode?.trim()?.ifEmpty { null }
     )
 
     private fun mergeQuantity(items: List<FridgeItem>): Int? {

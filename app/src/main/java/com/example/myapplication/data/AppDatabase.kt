@@ -246,7 +246,9 @@ abstract class AppDatabase : RoomDatabase() {
                         if ("eanCode" !in correctionColumns) {
                             try { db.execSQL("ALTER TABLE UserLearnedCorrections ADD COLUMN eanCode TEXT") } catch (e: Exception) { Log.e("AppDatabase", "legacy add eanCode", e) }
                         }
-                    } catch (_: Exception) {}
+                    } catch (e: Exception) {
+                        Log.e("AppDatabase", "legacy UserLearnedCorrections columns check failed", e)
+                    }
 
                     db.execSQL("CREATE INDEX IF NOT EXISTS `idx_clean_name` ON `market_dictionary` (`cleanName`)")
                     db.execSQL("""

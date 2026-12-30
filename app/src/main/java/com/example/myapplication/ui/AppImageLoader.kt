@@ -28,7 +28,7 @@ object AppImageLoader {
                         .maxSizeBytes(50L * 1024L * 1024L)
                         .build()
                 }
-                .crossfade(true)
+                .crossfade(150)
                 .apply {
                     if (BuildConfig.DEBUG) {
                         logger(DebugLogger())

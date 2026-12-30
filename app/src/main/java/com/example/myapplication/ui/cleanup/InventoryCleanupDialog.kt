@@ -111,7 +111,8 @@ fun InventoryCleanupDialog(
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            android.util.Log.e("InventoryCleanupDialog", "Fehler beim Vorrats-Scan", e)
             scanError = "Der Vorrat konnte nicht vollständig geprüft werden."
         } finally {
             isScanning = false

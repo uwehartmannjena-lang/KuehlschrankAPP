@@ -973,30 +973,63 @@ object KassenzettelParser {
         return result
     }
 
-    // FIX: Wenn die Gesamtsumme nach dem Stitching noch deutlich über der echten Bon-Summe liegt, gezielt exakte name+price-Duplikate entfernen.
+    // FIX: Wenn die Gesamtsumme nach dem Stitching noch deutlich über der echten Bon-Summe liegt, nur nachgewiesene Duplikate entfernen.
     fun reconcileDuplicatesAgainstTotal(
         products: List<Product>,
         extractedReceiptTotal: Double,
         depositSum: Double = 0.0,
-        discountSum: Double = 0.0
+        discountSum: Double = 0.0,
+        confirmedOverlaps: List<PageOverlap> = emptyList()
     ): List<Product> {
         if (products.size <= 1 || extractedReceiptTotal <= 0.0) return products
-        val initialExcess = (products.sumOf { it.price } + depositSum - discountSum) - extractedReceiptTotal
-        if (initialExcess <= 1.0) return products
+        val currentSum = products.sumOf { it.price } + depositSum - discountSum
+        val initialExcess = currentSum - extractedReceiptTotal
+        if (initialExcess <= 0.10) return products
 
         var remainingExcess = initialExcess
         val kept = mutableListOf<Product>()
-        val seenExact = mutableSetOf<String>()
+        val seenProducts = mutableListOf<Product>()
+
         for (prod in products) {
             val normName = normalizeLineForStitching(prod.name)
             val roundedPrice = Math.round(prod.price * 100.0)
-            val key = "$normName|$roundedPrice|${prod.quantity}"
-            if (normName.isNotBlank() && key in seenExact && remainingExcess > 0.5 && prod.price <= remainingExcess + 0.5) {
-                remainingExcess -= prod.price
-            } else {
-                seenExact.add(key)
-                kept.add(prod)
+
+            val matchingPrevious = seenProducts.firstOrNull { prev ->
+                val prevNorm = normalizeLineForStitching(prev.name)
+                val prevRoundedPrice = Math.round(prev.price * 100.0)
+                prevNorm == normName && prevRoundedPrice == roundedPrice && prev.quantity == prod.quantity
             }
+
+            if (normName.isNotBlank() && matchingPrevious != null && remainingExcess > 0.05) {
+                // Nachweisen, ob eine ECHTE Duplikat-Bedingung vorliegt:
+                // 1) Überlappungs-Nachweis zwischen zwei Seiten (confirmedOverlaps)
+                val minPage = minOf(matchingPrevious.pageIndex, prod.pageIndex)
+                val maxPage = maxOf(matchingPrevious.pageIndex, prod.pageIndex)
+                val isCrossPageOverlap = matchingPrevious.pageIndex != prod.pageIndex && confirmedOverlaps.any { overlap ->
+                    overlap.fromPageIndex == minPage && overlap.toPageIndex == maxPage &&
+                        (overlap.overlapLineNorms.isEmpty() || overlap.overlapLineNorms.any { norm ->
+                            stitchLinesMatch(normName, norm)
+                        })
+                }
+
+                // 2) Identischer OCR-BoundingBox-/Positions-Artifact auf derselben Seite
+                val isSameBoxArtifact = matchingPrevious.pageIndex == prod.pageIndex &&
+                    matchingPrevious.boundingBox != null && matchingPrevious.boundingBox == prod.boundingBox
+
+                // 3) Exakter mathematischer Ausgleich des Bon-Überbetrags (Entfernung gleicht Bon-Summe exakt aus)
+                val isExactExcessMatch = abs(remainingExcess - prod.price) <= 0.03 ||
+                    abs((currentSum - prod.price) - extractedReceiptTotal) <= 0.03
+
+                val isProvenDuplicate = isCrossPageOverlap || isSameBoxArtifact || isExactExcessMatch
+
+                if (isProvenDuplicate && prod.price <= remainingExcess + 0.10) {
+                    remainingExcess -= prod.price
+                    continue // Nur echte nachgewiesene Duplikate entfernen
+                }
+            }
+
+            seenProducts.add(prod)
+            kept.add(prod)
         }
         return kept
     }
