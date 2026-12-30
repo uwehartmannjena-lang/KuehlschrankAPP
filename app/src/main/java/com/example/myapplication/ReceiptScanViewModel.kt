@@ -79,7 +79,8 @@ data class AiReanalysisSnapshotProducts(
     val receiptTotal: Double,
     val depositSum: Double,
     val discountSum: Double,
-    val analysisMode: com.example.myapplication.data.ReceiptAnalysisMode
+    val analysisMode: com.example.myapplication.data.ReceiptAnalysisMode,
+    val reanalysisSource: String = "Lokal mit Parser"
 )
 
 // FIX: Voice-to-Fridge, OFF-Auto-Kategorisierung und Kamera-MHD-Scan integriert.
@@ -118,41 +119,37 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
     val isAiReanalyzing = MutableStateFlow(false)
     val aiReanalysisNotice = MutableStateFlow<String?>(null)
     val receiptAnalysisMode = MutableStateFlow<com.example.myapplication.data.ReceiptAnalysisMode>(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER)
+    val reanalysisSource = MutableStateFlow("Lokal mit Parser")
     val canUndoAiReanalysis = MutableStateFlow(false)
+    val canUndoReanalysis: MutableStateFlow<Boolean> get() = canUndoAiReanalysis
     private val _aiReanalysisSnapshot = MutableStateFlow<AiReanalysisSnapshotProducts?>(null)
 
     private val cachedPageOcrLines = mutableListOf<List<String>>()
     private val cachedPageLinePositions = mutableListOf<List<KassenzettelParser.OcrLinePosition>>()
     private var lastConfirmedOverlaps: List<KassenzettelParser.PageOverlap> = emptyList()
 
-    // FIX: Eine Neuauswertung kann mit ihren Summen und ihrer Herkunft zurückgenommen werden.
-    val reanalysisSource = MutableStateFlow("Lokal mit Parser")
-    val canUndoReanalysis = MutableStateFlow(false)
-    private var undoReanalysisAction: (() -> Unit)? = null
-
-    fun undoLastReanalysis() {
-        if (isAiReanalyzing.value) return
-        undoReanalysisAction?.invoke()
-        undoReanalysisAction = null
-        canUndoReanalysis.value = false
-    }
-
-    fun dismissAiReanalysisNotice() {
-        aiReanalysisNotice.value = null
-    }
-
     fun undoLastAiReanalysis() {
+        if (isAiReanalyzing.value) return
         val snapshot = _aiReanalysisSnapshot.value ?: return
-        _scannedProducts.value = snapshot.products
+        _scannedProducts.value = snapshot.products.map { it.copy() }
         detectedPurchaseDate.value = snapshot.purchaseDate
         isPurchaseDateDetected.value = snapshot.dateDetected
         detectedReceiptTotal.value = snapshot.receiptTotal
         detectedDepositSum.value = snapshot.depositSum
         detectedDiscountSum.value = snapshot.discountSum
         receiptAnalysisMode.value = snapshot.analysisMode
+        reanalysisSource.value = snapshot.reanalysisSource
         _aiReanalysisSnapshot.value = null
         canUndoAiReanalysis.value = false
         aiReanalysisNotice.value = "KI-Korrektur rückgängig gemacht."
+    }
+
+    fun undoLastReanalysis() {
+        undoLastAiReanalysis()
+    }
+
+    fun dismissAiReanalysisNotice() {
+        aiReanalysisNotice.value = null
     }
 
     // FIX: Alle Scan-Zwischenstände zu Beginn jedes neuen Scans sauber zurücksetzen (kein Übertrag alter Zähler/Summen/Hinweise).
@@ -167,8 +164,8 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         isPurchaseDateDetected.value = false
         removedOverlapCount.value = 0
         stitchedReceiptText.value = ""
-        undoReanalysisAction = null
-        canUndoReanalysis.value = false
+        _aiReanalysisSnapshot.value = null
+        canUndoAiReanalysis.value = false
         reanalysisSource.value = "Lokal mit Parser"
         uncertainPageTransitions.value = emptyList()
         isRetakingPage.value = false
@@ -612,18 +609,17 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         val beforeNotice = aiReanalysisNotice.value
         val beforeItems = _scannedProducts.value.map { it.copy() }
 
-        undoReanalysisAction = undo@{
-            if (stitchedReceiptText.value != beforeText) return@undo
-            _scannedProducts.value = beforeItems
-            detectedPurchaseDate.value = beforeDate
-            isPurchaseDateDetected.value = beforeDateFound
-            detectedReceiptTotal.value = beforeTotal
-            detectedDepositSum.value = beforeDeposit
-            detectedDiscountSum.value = beforeDiscount
-            reanalysisSource.value = beforeSource
-            aiReanalysisNotice.value = beforeNotice
-        }
-        canUndoReanalysis.value = true
+        _aiReanalysisSnapshot.value = AiReanalysisSnapshotProducts(
+            products = beforeItems,
+            purchaseDate = beforeDate,
+            dateDetected = beforeDateFound,
+            receiptTotal = beforeTotal,
+            depositSum = beforeDeposit,
+            discountSum = beforeDiscount,
+            analysisMode = receiptAnalysisMode.value,
+            reanalysisSource = beforeSource
+        )
+        canUndoAiReanalysis.value = true
         isAiReanalyzing.value = true
         viewModelScope.launch(Dispatchers.IO) {
             withContext(Dispatchers.Main) {
@@ -997,7 +993,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
 
     // FIX: State-Machine repariert, um Duplikate zu verhindern, und Title-Case-Sanitization für besseres OCR-Matching eingebaut.
     fun setScannedProducts(products: List<Product>) {
-        undoReanalysisAction = null
+        _aiReanalysisSnapshot.value = null
         canUndoReanalysis.value = false
 
         val autoCat = autoCategorization.value
@@ -1299,19 +1295,25 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
             try {
                 val dbMatch = MarketDictionaryHelper.findBestMatch(searchName, getApplication())
                 val cleanQuery = dbMatch?.clean_name?.takeIf { it.isNotBlank() } ?: searchName
-                val foundImageUrl = ProductImageResolver.resolveProductImageUrl(cleanQuery, product.barcode)
+                val foundImageUrl = ProductImageResolver.resolveProductImageUrl(cleanQuery, product.barcode, getApplication())
 
                 if (!foundImageUrl.isNullOrBlank()) {
+                    val permanentUri = com.example.myapplication.data.LocalImageStorage.saveImagePermanently(
+                        getApplication(),
+                        foundImageUrl,
+                        product.barcode,
+                        product.name
+                    )
                     withContext(Dispatchers.Main) {
                         val currentList = _scannedProducts.value.toMutableList()
-                        val idx = currentList.indexOfFirst { it.id == product.id || (it.name == product.name && it.imageUrl.isNullOrBlank()) }
+                        val idx = currentList.indexOfFirst { it.id == product.id }
                         if (idx != -1) {
-                            currentList[idx] = currentList[idx].copy(imageUrl = foundImageUrl)
+                            currentList[idx] = currentList[idx].copy(imageUrl = permanentUri)
                             _scannedProducts.value = currentList.toList()
                         }
                     }
                     val raw = product.rawText ?: product.name
-                    MarketDictionaryHelper.addLearnedCorrectionWithImage(raw, product.name, foundImageUrl)
+                    MarketDictionaryHelper.addLearnedCorrectionWithImage(raw, product.name, permanentUri)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()

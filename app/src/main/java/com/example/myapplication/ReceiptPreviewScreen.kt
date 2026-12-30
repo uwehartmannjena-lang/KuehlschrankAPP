@@ -1395,17 +1395,6 @@ fun ReceiptTotalComparisonBanner(
         },
         dismissButton = { TextButton(onClick = { confirmCloud = false }) { Text("Abbrechen") } }
     )
-    // FIX: Herkunft bleibt sichtbar, auch ohne Summendifferenz oder Hinweisbanner.
-    Column {
-        Text("Bon-Auswertung: $analysisSource", style = MaterialTheme.typography.labelMedium)
-        if (onCloudReanalysis != null) TextButton(enabled = !isAiReanalyzing, onClick = { confirmCloud = true }) {
-            Text("Ausdrücklich in der Cloud auswerten…")
-        }
-        if (canUndo) TextButton(enabled = !isAiReanalyzing, onClick = onUndo) {
-            Text("Letzte KI-Bonkorrektur rückgängig")
-        }
-    }
-
     val showAiReanalyzeButton = onReanalyzeWithAi != null &&
         summary.hasReceiptTotal &&
         kotlin.math.abs(summary.itemsSum - summary.detectedReceiptTotal) > 1.0
@@ -1442,6 +1431,13 @@ fun ReceiptTotalComparisonBanner(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val displaySourceLabel = remember(analysisSource, analysisMode) {
+                    if (analysisSource.isNotBlank() && analysisSource != "Lokal mit Parser") {
+                        "Bon-Auswertung: $analysisSource"
+                    } else {
+                        "Bon-Auswertung: ${analysisMode.label}"
+                    }
+                }
                 Surface(
                     shape = RoundedCornerShape(6.dp),
                     color = when (analysisMode) {
@@ -1451,7 +1447,7 @@ fun ReceiptTotalComparisonBanner(
                     }
                 ) {
                     Text(
-                        text = analysisMode.label,
+                        text = displaySourceLabel,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = when (analysisMode) {
@@ -1463,9 +1459,12 @@ fun ReceiptTotalComparisonBanner(
                     )
                 }
 
-                if (canUndoAiReanalysis && onUndoAiReanalysis != null) {
+                val hasUndoAction = canUndoAiReanalysis || canUndo
+                val undoCallback = onUndoAiReanalysis ?: onUndo
+                if (hasUndoAction) {
                     OutlinedButton(
-                        onClick = onUndoAiReanalysis,
+                        onClick = { undoCallback() },
+                        enabled = !isAiReanalyzing,
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
                         modifier = Modifier.height(28.dp)

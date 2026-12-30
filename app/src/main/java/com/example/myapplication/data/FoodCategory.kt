@@ -28,7 +28,7 @@ enum class FoodCategory(
 
 object CategoryDetector {
     fun detectCategory(productName: String): FoodCategory {
-        val nameLower = productName.lowercase()
+        val nameLower = productName.lowercase(java.util.Locale.ROOT)
 
         return when {
             // Haustier (Muss ganz oben stehen, da Katzenfutter oft 'Lachs', 'Fleisch' oder 'Huhn' enthält!)

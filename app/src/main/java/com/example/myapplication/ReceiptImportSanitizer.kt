@@ -262,6 +262,7 @@ object ReceiptImportSanitizer {
                     map.putAll(parsed)
                 }
             } catch (e: Exception) {
+                Log.w("ReceiptImportSanitizer", "Laden der Abkürzungen (abbreviations.json) fehlgeschlagen", e)
                 AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.SANITIZER, e.javaClass.simpleName)
             }
         }
@@ -1068,6 +1069,7 @@ object ReceiptImportSanitizer {
                 }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
+                Log.w("ReceiptImportSanitizer", "smartGuessFromDb Suchwort '$word' fehlgeschlagen", e)
                 AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.SANITIZER, e.javaClass.simpleName)
             }
         }

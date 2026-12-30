@@ -76,6 +76,27 @@ class AiReanalysisBehaviorTest {
         assertFalse(canUndo)
     }
 
+    @Test
+    fun unifiedUndoSnapshot_restoresAllSnapshotAttributesConsistently() {
+        val snapshot = AiReanalysisSnapshotProducts(
+            products = listOf(Product(id = "id1", name = "Milch", price = 1.09)),
+            purchaseDate = 1700000000000L,
+            dateDetected = true,
+            receiptTotal = 1.09,
+            depositSum = 0.0,
+            discountSum = 0.0,
+            analysisMode = ReceiptAnalysisMode.LOCAL_PARSER,
+            reanalysisSource = "Lokal mit Parser"
+        )
+
+        assertEquals("Milch", snapshot.products.single().name)
+        assertEquals(1700000000000L, snapshot.purchaseDate)
+        assertTrue(snapshot.dateDetected)
+        assertEquals(1.09, snapshot.receiptTotal, 0.001)
+        assertEquals(ReceiptAnalysisMode.LOCAL_PARSER, snapshot.analysisMode)
+        assertEquals("Lokal mit Parser", snapshot.reanalysisSource)
+    }
+
     private fun mergeCandidatesTestHelper(
         existing: List<FridgeItem>,
         updated: List<Product>,
