@@ -66,6 +66,8 @@ class GeminiRepository(
         lastUsedLocalGeminiNano = false
         val client = try {
             Generation.getClient()
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
         } catch (t: Throwable) {
             AppLogger.log(
                 AppLogger.Level.WARN,
@@ -109,6 +111,8 @@ class GeminiRepository(
                     ""
                 }
             }
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
         } catch (t: Throwable) {
             AppLogger.log(
                 AppLogger.Level.WARN,
@@ -371,8 +375,10 @@ class GeminiRepository(
                     purchaseDate = parsedDate
                 )
             }
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
         } catch (e: Exception) {
-            Log.e("GeminiRepository", "Fehler bei lokaler Beleg-Text-Analyse", e)
+            Log.w("GeminiRepository", "Beleg-Text-Analyse: ${e.javaClass.simpleName}")
             emptyList()
         }
     }
