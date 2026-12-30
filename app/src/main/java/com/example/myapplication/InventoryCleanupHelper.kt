@@ -8,6 +8,7 @@ import com.example.myapplication.data.AppDatabase
 import com.example.myapplication.data.FridgeItem
 import com.example.myapplication.data.MarketProductDatabase
 import com.example.myapplication.data.UserLearnedCorrection
+import com.example.myapplication.data.ProductLearningHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -41,7 +42,7 @@ data class DuplicateMergeGroup(
     val storageLocation: String,
     val unit: String,
     val itemIds: List<String>,
-    val mergedQuantity: Int,
+    val mergedQuantity: Double,
     val earliestExpiryDate: Long?,
     val bestPrice: Double,
     val mergedItem: FridgeItem,
@@ -374,7 +375,7 @@ object InventoryCleanupHelper {
     private fun protectedMergeIdentity(item: FridgeItem): FridgeItem = item.copy(
         id = "",
         name = "",
-        quantity = 0,
+        quantity = 0.0,
         lastModified = 0L,
         notes = "",
         minStock = 0,
@@ -392,10 +393,10 @@ object InventoryCleanupHelper {
         barcode = item.barcode?.trim()?.ifEmpty { null }
     )
 
-    private fun mergeQuantity(items: List<FridgeItem>): Int? {
-        if (items.any { it.quantity < 0 }) return null
-        val total = items.sumOf { it.quantity.toLong() }
-        return total.takeIf { it in 1L..Int.MAX_VALUE.toLong() }?.toInt()
+    private fun mergeQuantity(items: List<FridgeItem>): Double? {
+        if (items.any { it.quantity < 0.0 }) return null
+        val total = items.sumOf { it.quantity }
+        return kotlin.math.round(total * 100.0) / 100.0
     }
 
     fun buildDuplicateGroups(
@@ -526,13 +527,15 @@ object InventoryCleanupHelper {
 
                         if (persistLearnedCorrections) {
                             try {
-                                dao.insertUserLearnedCorrection(
-                                    UserLearnedCorrection(
-                                        receiptRawText = suggestion.originalName,
-                                        correctedName = suggestion.suggestedName,
-                                        imageUrl = updated.imageUrl,
-                                        eanCode = updated.barcode
-                                    )
+                                ProductLearningHelper.learnProductCorrection(
+                                    dao = dao,
+                                    rawName = suggestion.originalName,
+                                    correctedName = suggestion.suggestedName,
+                                    category = updated.category,
+                                    storageLocation = updated.storageLocation,
+                                    unit = updated.unit,
+                                    barcode = updated.barcode,
+                                    imageUrl = updated.imageUrl
                                 )
                             } catch (cancelled: CancellationException) {
                                 throw cancelled

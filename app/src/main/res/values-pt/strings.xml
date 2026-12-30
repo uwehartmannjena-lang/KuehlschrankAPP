@@ -949,4 +949,9 @@ Internet</string>
     <string name="settings_battery_notice_title">Sincronização em segundo plano e bateria</string>
     <string name="settings_battery_notice_desc">Em dispositivos Samsung e Android, as tarefas em segundo plano funcionam melhor se a otimização de bateria estiver definida para "Bateria -> Sem restrições".</string>
     <string name="settings_battery_notice_button">Abrir definições de bateria da app</string>
+    <string name="consume_dialog_title">Quanto foi consumido?</string>
+    <string name="consume_dialog_available">Disponível: %1$s %2$s</string>
+    <string name="consume_dialog_confirm">Consumir (%1$s)</string>
+    <string name="consume_quick_half">Metade</string>
+    <string name="consume_quick_all">Tudo</string>
 </resources>

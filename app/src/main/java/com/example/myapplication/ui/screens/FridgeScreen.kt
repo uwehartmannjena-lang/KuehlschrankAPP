@@ -232,6 +232,7 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
     var showShelfView by remember { mutableStateOf(false) }
     var selectedRecallItem by remember { mutableStateOf<FridgeItem?>(null) }
     var editingItem by remember { mutableStateOf<FridgeItem?>(null) }
+    var itemToConsume by remember { mutableStateOf<FridgeItem?>(null) }
     var selectedStorageFilter by remember { mutableStateOf(FridgeStorageFilter.ALL) }
     val filteredDisplayedItems = remember(displayedItems, selectedStorageFilter) {
         displayedItems
@@ -557,7 +558,7 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                             isFetchingImages = viewModel.isFetchingImages.value,
                             onDelete = { viewModel.removeItem(item) },
                             onEdit = { viewModel.toggleSelection(item.id) },
-                            onConsume = { viewModel.markAsConsumed(item) },
+                            onConsume = { itemToConsume = item },
                             onWaste = { viewModel.markAsWasted(item) },
                             onToggleFav = { viewModel.toggleFavorite(item) },
                             onLongClick = { viewModel.toggleSelection(item.id) },
@@ -619,7 +620,7 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                                 isFetchingImages = viewModel.isFetchingImages.value,
                                 onDelete = { viewModel.removeItem(item) },
                                 onEdit = { viewModel.toggleSelection(item.id) },
-                                onConsume = { viewModel.markAsConsumed(item) },
+                                onConsume = { itemToConsume = item },
                                 onWaste = { viewModel.markAsWasted(item) },
                                 onToggleFav = { viewModel.toggleFavorite(item) },
                                 onLongClick = { viewModel.toggleSelection(item.id) },
@@ -766,19 +767,7 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                                 }
                             },
                             onEdit = { editingItem = item },
-                            onConsume = {
-                                viewModel.consumeItem(item)
-                                scope.launch {
-                                    val result = snackbarHostState.showSnackbar(
-                                        message = "${item.name} verbraucht",
-                                        actionLabel = "RÜCKGÄNGIG",
-                                        duration = SnackbarDuration.Short
-                                    )
-                                    if (result == SnackbarResult.ActionPerformed) {
-                                        viewModel.addItem(item)
-                                    }
-                                }
-                            },
+                            onConsume = { itemToConsume = item },
                             onWaste = { viewModel.wasteItem(item) },
                             onToggleFav = { viewModel.toggleFavorite(item) },
                             onLongClick = { viewModel.toggleSelection(item.id) },
@@ -821,6 +810,40 @@ fun FridgeScreen(viewModel: FridgeViewModel) {
                 onConfirm = { updated ->
                     viewModel.updateItem(updated)
                     editingItem = null
+                }
+            )
+        }
+
+        if (itemToConsume != null) {
+            val target = itemToConsume!!
+            com.example.myapplication.ui.dialogs.ConsumeQuantityDialog(
+                item = target,
+                onDismiss = { itemToConsume = null },
+                onConfirm = { amount ->
+                    itemToConsume = null
+                    viewModel.consumePartialQuantity(target, amount)
+                    scope.launch {
+                        val messageText = if (amount >= target.quantity) {
+                            "${target.name} verbraucht. Auf die Einkaufsliste?"
+                        } else {
+                            "${com.example.myapplication.data.CurrencyFormatter.formatQuantity(amount)} ${target.unit} ${target.name} verbraucht"
+                        }
+                        val result = snackbarHostState.showSnackbar(
+                            message = messageText,
+                            actionLabel = "ZUR LISTE",
+                            duration = SnackbarDuration.Short
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            viewModel.addToShoppingList(
+                                ShoppingItem(
+                                    name = target.name,
+                                    quantity = 1,
+                                    unit = target.unit,
+                                    category = target.category
+                                )
+                            )
+                        }
+                    }
                 }
             )
         }
@@ -878,7 +901,7 @@ fun FridgeScreenPreview() {
         val sampleItems = listOf(
             FridgeItem(
                 name = "2 XXL Hähnchenschnitzel",
-                quantity = 1,
+                quantity = 1.0,
                 unit = "Stk.",
                 category = "Fleisch",
                 price = 3.99,
@@ -887,7 +910,7 @@ fun FridgeScreenPreview() {
             ),
             FridgeItem(
                 name = "Bio-Vollmilch 1,5%",
-                quantity = 2,
+                quantity = 2.0,
                 unit = "Flaschen",
                 category = "Milchprodukte",
                 price = 1.49,
@@ -896,7 +919,7 @@ fun FridgeScreenPreview() {
             ),
             FridgeItem(
                 name = "Avocados (Hass)",
-                quantity = 3,
+                quantity = 3.0,
                 unit = "Stk.",
                 category = "Obst & Gemüse",
                 price = 2.49,
@@ -905,7 +928,7 @@ fun FridgeScreenPreview() {
             ),
             FridgeItem(
                 name = "Gouda Käse am Stück",
-                quantity = 1,
+                quantity = 1.0,
                 unit = "Pkg.",
                 category = "Käse",
                 price = 2.29,

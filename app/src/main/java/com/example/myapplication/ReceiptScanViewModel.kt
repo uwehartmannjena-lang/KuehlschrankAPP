@@ -31,6 +31,8 @@ import com.example.myapplication.data.Product
 import com.example.myapplication.data.ReceiptTextReanalysisPolicy
 import com.example.myapplication.data.SyncManager
 import com.example.myapplication.data.UserLearnedCorrection
+import com.example.myapplication.data.ProductLearningHelper
+import com.example.myapplication.data.PackSizeParser
 import com.google.android.gms.tasks.Tasks
 import com.google.gson.Gson
 import com.google.gson.JsonParser
@@ -433,7 +435,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                             }
 
                             val item = FridgeItem(
-                            importHash = p.mailImportHash, name = p.name, price = p.price, quantity = p.quantity, barcode = p.barcode,
+                            importHash = p.mailImportHash, name = p.name, price = p.price, quantity = p.quantity.toDouble(), barcode = p.barcode,
                                 imageUrl = p.imageUrl, allergens = p.allergens, kcal = p.kcal,
                                 notes = itemNotes, purchaseDate = purchaseDateMillis,
                                 storageLocation = defaultStorageLoc,
@@ -685,6 +687,22 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                             canUndoAiReanalysis.value = true
                             _scannedProducts.value = enriched
                             receiptAnalysisMode.value = if (repo.lastUsedLocalGeminiNano) com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_NANO else if (effectiveApiKey != null) com.example.myapplication.data.ReceiptAnalysisMode.CLOUD_EXPLICIT else com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER
+
+                            for (p in enriched) {
+                                val raw = p.rawText ?: p.name
+                                if (raw.isNotBlank() && p.name.isNotBlank() && !raw.equals(p.name, ignoreCase = true)) {
+                                    ProductLearningHelper.learnProductCorrection(
+                                        dao = dao,
+                                        rawName = raw,
+                                        correctedName = p.name,
+                                        category = p.category,
+                                        storageLocation = p.defaultStorage,
+                                        unit = p.unit,
+                                        barcode = p.barcode,
+                                        imageUrl = p.imageUrl
+                                    )
+                                }
+                            }
                         }
                         aiReanalysisNotice.value = bannerText
                     }
@@ -1076,11 +1094,27 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
             if (isIgnorable) continue
 
             // 1. Check UserLearnedCorrections & EAN (100 % Priorität)
+            val learnedData = runBlocking(Dispatchers.IO) {
+                ProductLearningHelper.getLearnedCorrection(dao, rawName, prod.barcode)
+            }
             val eanLearned = prod.barcode?.let { ReceiptImportSanitizer.getLearnedCorrectionByEan(it) }
             val learned = learnedMap[rawKey]
-            var cleanName = eanLearned ?: learned?.correctedName ?: prod.name
-            var category = prod.category
-            var unit = prod.unit
+            var cleanName = learnedData?.correctedName ?: eanLearned ?: learned?.correctedName ?: prod.name
+            var category = learnedData?.category ?: prod.category
+            var unit = learnedData?.unit ?: prod.unit
+
+            val packInfo: PackSizeParser.PackSizeInfo? = learnedData?.packSize?.let { PackSizeParser.PackSizeInfo(it, learnedData.unit ?: "Stk.") }
+                ?: PackSizeParser.parsePackSize(cleanName)
+                ?: PackSizeParser.parsePackSize(rawName)
+
+            val calculatedQty = if (packInfo != null && packInfo.count > 1.0) {
+                (prod.quantity.toDouble() * packInfo.count).toInt().coerceAtLeast(1)
+            } else {
+                prod.quantity
+            }
+            if (packInfo != null) {
+                unit = learnedData?.unit ?: packInfo.unit
+            }
 
             // 2. Fix encoding / umlauts if needed
             cleanName = ReceiptImportSanitizer.fixUmlautsAndEncoding(cleanName)
@@ -1099,18 +1133,25 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
             // 4. Save auto-learned correction if cleanName changed from rawName
             if (rawName.isNotBlank() && cleanName.isNotBlank() && !cleanName.equals(rawName, ignoreCase = true)) {
                 try {
-                    saveUserLearnedCorrection(rawName, cleanName)
+                    saveUserLearnedCorrection(
+                        rawReceiptText = rawName,
+                        correctedName = cleanName,
+                        category = category,
+                        storageLocation = prod.defaultStorage,
+                        unit = unit,
+                        barcode = prod.barcode,
+                        imageUrl = prod.imageUrl
+                    )
                 } catch (_: Exception) {}
             }
 
             val past = historyMap[cleanName] ?: historyMap[rawName]
-            val currentDiv = if (prod.quantity in 1..98) prod.quantity else 1
+            val currentDiv = if (calculatedQty in 1..98) calculatedQty else 1
             val currentUnitPrice = if (prod.price > 0.0) prod.price / currentDiv else 0.0
             val rawPrevUnitPrice = if (past != null && past.price > 0.0) {
                 val div = if (past.quantity in 1..98) past.quantity else 1
                 past.price / div
             } else 0.0
-            // FIX: Ausreißer-Vergleichspreise (z. B. alte Zwischensummen) für lastPrice ausblenden.
             val prevUnitPrice = if (KassenzettelParser.isPlausibleComparisonPrice(currentUnitPrice, rawPrevUnitPrice)) {
                 rawPrevUnitPrice
             } else 0.0
@@ -1118,6 +1159,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
             validated.add(
                 prod.copy(
                     name = cleanName,
+                    quantity = calculatedQty,
                     category = category,
                     unit = unit,
                     lastPrice = if (prod.lastPrice > 0.0 && KassenzettelParser.isPlausibleComparisonPrice(currentUnitPrice, prod.lastPrice)) prod.lastPrice else prevUnitPrice
@@ -1281,21 +1323,43 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
 
     fun fetchOffImagesAsync(products: List<Product>) {
         viewModelScope.launch(Dispatchers.IO) {
+            val context = getApplication<Application>()
             for (product in products) {
                 if (!product.imageUrl.isNullOrBlank()) continue
+                val hasDiskImage = com.example.myapplication.data.LocalImageStorage.hasLocalImage(context, product.barcode, product.name)
+                if (hasDiskImage) {
+                    val localUri = com.example.myapplication.data.LocalImageStorage.getLocalImageUriIfPresent(context, product.barcode, product.name)
+                    if (localUri != null) {
+                        withContext(Dispatchers.Main) {
+                            val currentList = _scannedProducts.value.toMutableList()
+                            val idx = currentList.indexOfFirst { it.id == product.id }
+                            if (idx != -1 && currentList[idx].imageUrl != localUri) {
+                                currentList[idx] = currentList[idx].copy(imageUrl = localUri)
+                                _scannedProducts.value = currentList.toList()
+                            }
+                        }
+                        continue
+                    }
+                }
+
                 val queryName = product.name.trim()
                 if (queryName.length < 2) continue
 
                 _loadingImageProductNames.update { it + queryName }
                 try {
-                    val foundImageUrl = ProductImageResolver.resolveProductImageUrl(queryName, product.barcode)
+                    val foundImageUrl = ProductImageResolver.resolveProductImageUrl(queryName, product.barcode, context)
                     if (!foundImageUrl.isNullOrBlank()) {
+                        val permanentUri = com.example.myapplication.data.LocalImageStorage.saveImagePermanently(
+                            context,
+                            foundImageUrl,
+                            product.barcode,
+                            product.name
+                        )
                         withContext(Dispatchers.Main) {
                             val currentList = _scannedProducts.value.toMutableList()
-                            // FIX: Ausschließlich über die eindeutige Produkt-ID zuordnen – kein unsicherer Namens-Fallback.
                             val idx = currentList.indexOfFirst { it.id == product.id }
                             if (idx != -1 && currentList[idx].imageUrl.isNullOrBlank()) {
-                                currentList[idx] = currentList[idx].copy(imageUrl = foundImageUrl)
+                                currentList[idx] = currentList[idx].copy(imageUrl = permanentUri)
                                 _scannedProducts.value = currentList.toList()
                             }
                         }
@@ -1326,19 +1390,29 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun saveUserLearnedCorrection(rawReceiptText: String, correctedName: String) {
-        if (rawReceiptText.isBlank() || correctedName.isBlank() || rawReceiptText.equals(correctedName, ignoreCase = true)) {
-            return
-        }
+    fun saveUserLearnedCorrection(
+        rawReceiptText: String,
+        correctedName: String,
+        category: String? = null,
+        storageLocation: String? = null,
+        unit: String? = null,
+        barcode: String? = null,
+        imageUrl: String? = null
+    ) {
+        if (rawReceiptText.isBlank() || correctedName.isBlank()) return
 
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val correction = UserLearnedCorrection(
-                    receiptRawText = rawReceiptText.trim(),
-                    correctedName = correctedName.trim()
+                ProductLearningHelper.learnProductCorrection(
+                    dao = dao,
+                    rawName = rawReceiptText,
+                    correctedName = correctedName,
+                    category = category,
+                    storageLocation = storageLocation,
+                    unit = unit,
+                    barcode = barcode,
+                    imageUrl = imageUrl
                 )
-                dao.insertUserLearnedCorrection(correction)
-                ReceiptImportSanitizer.addLearnedCorrection(rawReceiptText, correctedName)
 
                 val file = File(getApplication<Application>().filesDir, "pending_corrections.json")
                 val list = mutableListOf<Map<String, Any>>()

@@ -946,4 +946,9 @@
     <string name="settings_battery_notice_title">Achtergrondsynchronisatie en batterij</string>
     <string name="settings_battery_notice_desc">Op Samsung- en Android-apparaten werken achtergrondtaken het beste als batterij-optimalisatie is ingesteld op "Batterij -> Onbeperkt".</string>
     <string name="settings_battery_notice_button">App-batterij-instellingen openen</string>
+    <string name="consume_dialog_title">Hoeveel is verbruikt?</string>
+    <string name="consume_dialog_available">Beschikbaar: %1$s %2$s</string>
+    <string name="consume_dialog_confirm">Verbruiken (%1$s)</string>
+    <string name="consume_quick_half">Helft</string>
+    <string name="consume_quick_all">Alles</string>
 </resources>

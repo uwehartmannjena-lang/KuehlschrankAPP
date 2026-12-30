@@ -1184,8 +1184,8 @@ fun PlanScreenPreview() {
                 MealPlan(id = "2", date = System.currentTimeMillis() + 86400000L, recipeTitle = "Gemüse-Curry mit Reis", mealType = "Mittagessen")
             )
             val sampleInventory = listOf(
-                FridgeItem(id = "1", name = "Bio-Vollmilch", quantity = 1, unit = "Flasche", category = "Milchprodukte", expiryDate = System.currentTimeMillis() + 86400000L),
-                FridgeItem(id = "2", name = "Hähnchenschnitzel", quantity = 2, unit = "Stk.", category = "Fleisch", expiryDate = System.currentTimeMillis() - 86400000L)
+                FridgeItem(id = "1", name = "Bio-Vollmilch", quantity = 1.0, unit = "Flasche", category = "Milchprodukte", expiryDate = System.currentTimeMillis() + 86400000L),
+                FridgeItem(id = "2", name = "Hähnchenschnitzel", quantity = 2.0, unit = "Stk.", category = "Fleisch", expiryDate = System.currentTimeMillis() - 86400000L)
             )
             PlanScreen(
                 viewModel = viewModel,

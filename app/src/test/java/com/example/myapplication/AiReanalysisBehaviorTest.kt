@@ -14,8 +14,8 @@ class AiReanalysisBehaviorTest {
 
     @Test
     fun mergeReanalyzedCandidatesInline_generatesUniqueIdsForDuplicateItems() {
-        val item1 = FridgeItem(id = "id1", name = "Milch", price = 1.09, quantity = 1)
-        val item2 = FridgeItem(id = "id2", name = "Milch", price = 1.09, quantity = 1)
+        val item1 = FridgeItem(id = "id1", name = "Milch", price = 1.09, quantity = 1.0)
+        val item2 = FridgeItem(id = "id2", name = "Milch", price = 1.09, quantity = 1.0)
         val existing = listOf(item1, item2)
 
         val prod1 = Product(name = "Milch", price = 1.09, quantity = 1)

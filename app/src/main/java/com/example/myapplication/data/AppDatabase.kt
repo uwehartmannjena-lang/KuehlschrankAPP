@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     BudgetConfig::class, Receipt::class, CachedProduct::class, UserCorrection::class, UserLearnedCorrection::class,
     MarketProductEntry::class, MarketProductFts::class,
     PurchaseHistoryEntry::class, ProductRecall::class, ImportedReceiptEntity::class
-], version = 43, exportSchema = true)
+], version = 45, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun fridgeItemDao(): FridgeItemDao
     abstract fun userLearnedDao(): UserLearnedDao
@@ -181,6 +181,110 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_44_45 = object : Migration(44, 45) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    db.execSQL("ALTER TABLE learning_data ADD COLUMN defaultPackSize REAL DEFAULT NULL")
+                } catch (e: Exception) {
+                    Log.e("AppDatabase", "Migration 44_45 failed", e)
+                }
+            }
+        }
+
+        val MIGRATION_43_44 = object : Migration(43, 44) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `fridge_items_new` (
+                        `id` TEXT NOT NULL,
+                        `item_name` TEXT NOT NULL,
+                        `quantity` REAL NOT NULL,
+                        `unit` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `expiry_date` INTEGER,
+                        `min_stock` INTEGER NOT NULL,
+                        `storage_location` TEXT NOT NULL,
+                        `price` REAL NOT NULL,
+                        `brand` TEXT,
+                        `kcal` INTEGER NOT NULL,
+                        `calories` TEXT NOT NULL,
+                        `nutriScore` TEXT NOT NULL,
+                        `allergens` TEXT NOT NULL,
+                        `isOrganic` INTEGER NOT NULL,
+                        `isFavorite` INTEGER NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `imageUrl` TEXT,
+                        `barcode` TEXT,
+                        `hasOffer` INTEGER NOT NULL,
+                        `purchaseDate` INTEGER NOT NULL,
+                        `ecoScore` TEXT NOT NULL,
+                        `isFrozen` INTEGER NOT NULL,
+                        `defrostTimestamp` INTEGER,
+                        `lastPrice` REAL NOT NULL,
+                        `carbonFootprint` REAL NOT NULL,
+                        `boundingBox` TEXT,
+                        `householdId` TEXT NOT NULL,
+                        `lastModified` INTEGER NOT NULL,
+                        `sugar` REAL NOT NULL,
+                        `salt` REAL NOT NULL,
+                        `protein` REAL NOT NULL,
+                        `fat` REAL NOT NULL,
+                        `isVegan` INTEGER NOT NULL,
+                        `isVegetarian` INTEGER NOT NULL,
+                        `isGlutenFree` INTEGER NOT NULL,
+                        `isLactoseFree` INTEGER NOT NULL,
+                        `isLowCarb` INTEGER NOT NULL,
+                        `freezerDrawer` INTEGER NOT NULL,
+                        `isOpened` INTEGER NOT NULL,
+                        `openedDate` INTEGER,
+                        `consumptionAfterOpeningDays` INTEGER,
+                        `isRecallChecked` INTEGER NOT NULL,
+                        `lastRecallStatus` TEXT NOT NULL,
+                        `isDonationCandidate` INTEGER NOT NULL,
+                        `sharedWithUserId` TEXT,
+                        `importHash` TEXT,
+                        `receiptId` TEXT,
+                        `supermarket` TEXT,
+                        `nfcTagId` TEXT,
+                        `favoriteColor` INTEGER,
+                        `isDeleted` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    INSERT INTO `fridge_items_new` (
+                        `id`, `item_name`, `quantity`, `unit`, `category`, `expiry_date`, `min_stock`,
+                        `storage_location`, `price`, `brand`, `kcal`, `calories`, `nutriScore`, `allergens`,
+                        `isOrganic`, `isFavorite`, `notes`, `imageUrl`, `barcode`, `hasOffer`, `purchaseDate`,
+                        `ecoScore`, `isFrozen`, `defrostTimestamp`, `lastPrice`, `carbonFootprint`, `boundingBox`,
+                        `householdId`, `lastModified`, `sugar`, `salt`, `protein`, `fat`, `isVegan`, `isVegetarian`,
+                        `isGlutenFree`, `isLactoseFree`, `isLowCarb`, `freezerDrawer`, `isOpened`, `openedDate`,
+                        `consumptionAfterOpeningDays`, `isRecallChecked`, `lastRecallStatus`, `isDonationCandidate`,
+                        `sharedWithUserId`, `importHash`, `receiptId`, `supermarket`, `nfcTagId`, `favoriteColor`, `isDeleted`
+                    )
+                    SELECT
+                        `id`, `item_name`, CAST(`quantity` AS REAL), `unit`, `category`, `expiry_date`, `min_stock`,
+                        `storage_location`, `price`, `brand`, `kcal`, `calories`, `nutriScore`, `allergens`,
+                        `isOrganic`, `isFavorite`, `notes`, `imageUrl`, `barcode`, `hasOffer`, `purchaseDate`,
+                        `ecoScore`, `isFrozen`, `defrostTimestamp`, `lastPrice`, `carbonFootprint`, `boundingBox`,
+                        `householdId`, `lastModified`, `sugar`, `salt`, `protein`, `fat`, `isVegan`, `isVegetarian`,
+                        `isGlutenFree`, `isLactoseFree`, `isLowCarb`, `freezerDrawer`, `isOpened`, `openedDate`,
+                        `consumptionAfterOpeningDays`, `isRecallChecked`, `lastRecallStatus`, `isDonationCandidate`,
+                        `sharedWithUserId`, `importHash`, `receiptId`, `supermarket`, `nfcTagId`, `favoriteColor`, `isDeleted`
+                    FROM `fridge_items`
+                """.trimIndent())
+                db.execSQL("DROP TABLE `fridge_items`")
+                db.execSQL("ALTER TABLE `fridge_items_new` RENAME TO `fridge_items`")
+
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_fridge_items_item_name` ON `fridge_items` (`item_name`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_fridge_items_importHash` ON `fridge_items` (`importHash`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_fridge_items_expiry_date` ON `fridge_items` (`expiry_date`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_fridge_items_storage_location` ON `fridge_items` (`storage_location`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_fridge_items_barcode` ON `fridge_items` (`barcode`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_fridge_items_isDeleted` ON `fridge_items` (`isDeleted`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_fridge_items_householdId` ON `fridge_items` (`householdId`)")
+            }
+        }
+
         // FIX: Exakte Room-Indexnamen für fridge_items und UserLearnedCorrections in MIGRATION_41_42 ergänzt (behebt IllegalStateException beim App-Start).
         val MIGRATION_41_42 = object : Migration(41, 42) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -316,7 +420,7 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                 .addMigrations(
                     MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37,
-                    MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43
+                    MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45
                 )
                 .addMigrations(
                     legacyMigrationTo41(1), legacyMigrationTo41(2), legacyMigrationTo41(3), legacyMigrationTo41(4),

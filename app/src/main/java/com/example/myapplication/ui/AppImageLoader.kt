@@ -4,6 +4,7 @@ import android.content.Context
 import coil.ImageLoader
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import coil.request.CachePolicy
 import coil.util.DebugLogger
 import com.example.myapplication.BuildConfig
 
@@ -15,19 +16,22 @@ object AppImageLoader {
         return instance ?: synchronized(this) {
             val appContext = context.applicationContext
             val loader = ImageLoader.Builder(appContext)
-                // Memory Limit: Max. 15% des verfügbaren RAMs
+                // Memory Limit: Max. 20% des verfügbaren RAMs
                 .memoryCache {
                     MemoryCache.Builder(appContext)
-                        .maxSizePercent(0.15)
+                        .maxSizePercent(0.20)
                         .build()
                 }
-                // Großzügiger Disk Cache für Open Food Facts Bilder mit 50MB Cap
+                // Dauerhafter Disk Cache in filesDir (wird vom OS nicht automatisch gelöscht) mit 200MB Cap
                 .diskCache {
                     DiskCache.Builder()
-                        .directory(appContext.cacheDir.resolve("image_cache"))
-                        .maxSizeBytes(50L * 1024L * 1024L)
+                        .directory(appContext.filesDir.resolve("product_images_coil"))
+                        .maxSizeBytes(200L * 1024L * 1024L)
                         .build()
                 }
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .networkCachePolicy(CachePolicy.ENABLED)
                 .crossfade(150)
                 .apply {
                     if (BuildConfig.DEBUG) {

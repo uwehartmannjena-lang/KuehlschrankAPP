@@ -115,6 +115,25 @@ class ProductRepository(
             return@withContext BarcodeScanResult.Failure.NotFound(barcode)
         }
 
+        // 0. Zentrale UserLearnedCorrections / ProductLearningHelper
+        val learned = ProductLearningHelper.getLearnedCorrection(dao, null, cleanBarcode)
+        if (learned != null && learned.correctedName.isNotBlank()) {
+            com.example.myapplication.AppLogger.log(
+                com.example.myapplication.AppLogger.Level.INFO,
+                com.example.myapplication.AppLogger.Category.IMPORT,
+                "[DB-Lookup] Barcode $cleanBarcode: lokal=hit (UserLearnedCorrections)"
+            )
+            return@withContext BarcodeScanResult.Success(
+                barcode = cleanBarcode,
+                name = learned.correctedName,
+                quantity = 1,
+                unit = learned.unit ?: "Stk.",
+                category = learned.category ?: "Sonstiges",
+                imageUrl = learned.imageUrl,
+                isFromOfflineDb = true
+            )
+        }
+
         // 1a. Lokale FridgeDatabase: cached_products
         val cached = dao.getCachedProduct(cleanBarcode)
         if (cached != null && cached.name.isNotBlank() && cached.name != "Unbekannter Artikel") {
@@ -154,7 +173,7 @@ class ProductRepository(
                 barcode = cleanBarcode,
                 name = existingItem.name,
                 brand = existingItem.brand,
-                quantity = existingItem.quantity,
+                quantity = existingItem.quantity.toInt().coerceAtLeast(1),
                 unit = existingItem.unit,
                 category = existingItem.category,
                 imageUrl = existingItem.imageUrl,

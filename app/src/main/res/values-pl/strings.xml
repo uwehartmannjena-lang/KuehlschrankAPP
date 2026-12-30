@@ -946,4 +946,9 @@
     <string name="settings_battery_notice_title">Synchronizacja w tle i bateria</string>
     <string name="settings_battery_notice_desc">Na urządzeniach Samsung i Android zadania w tle działają najlepiej, gdy optymalizację baterii ustawiono na „Bateria -> Bez ograniczeń”.</string>
     <string name="settings_battery_notice_button">Otwórz ustawienia baterii aplikacji</string>
+    <string name="consume_dialog_title">Ile zużyto?</string>
+    <string name="consume_dialog_available">Dostępne: %1$s %2$s</string>
+    <string name="consume_dialog_confirm">Zużyj (%1$s)</string>
+    <string name="consume_quick_half">Połowa</string>
+    <string name="consume_quick_all">Wszystko</string>
 </resources>

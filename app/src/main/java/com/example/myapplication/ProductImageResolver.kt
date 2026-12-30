@@ -4,6 +4,7 @@
 // FIX: 20-Punkte-Artikelerkennung mit Pre-OCR, Rechencheck, Marken-Isolierung, Historien-Ranking, Konfidenz-Ampel und 3D-Foto-Resolver umgesetzt.
 package com.example.myapplication
 
+import android.content.Context
 import com.example.myapplication.data.CategoryDetector
 import com.example.myapplication.data.FoodCategory
 
@@ -463,9 +464,9 @@ object ProductImageResolver {
      * Sucht bevorzugt auf de.openfoodfacts.org nach einem echten Produktfoto und validiert den Produktnamen
      * strikt auf exaktes Haupt-Substantiv und passende Kategorie. Alle Abfragen sind mit try-catch auf Dispatchers.IO abgesichert.
      */
-    suspend fun resolveProductImageUrl(cleanName: String, barcode: String? = null): String? = withContext(Dispatchers.IO) {
+    suspend fun resolveProductImageUrl(cleanName: String, barcode: String? = null, context: Context? = null): String? = withContext(Dispatchers.IO) {
         try {
-            resolveOffProductDetails(cleanName, barcode).imageUrl
+            resolveOffProductDetails(cleanName, barcode, context).imageUrl
         } catch (_: Throwable) {
             null
         }
@@ -482,10 +483,17 @@ object ProductImageResolver {
         return genericBakeryTerms.any { lower.contains(it) }
     }
 
-    suspend fun resolveOffProductDetails(cleanName: String, barcode: String? = null): ResolvedOffProduct = withContext(Dispatchers.IO) {
+    suspend fun resolveOffProductDetails(cleanName: String, barcode: String? = null, context: Context? = null): ResolvedOffProduct = withContext(Dispatchers.IO) {
         try {
             val sanitizedQuery = ReceiptImportSanitizer.cleanReceiptText(cleanName).ifBlank { cleanName.trim() }
             val hasBarcode = !barcode.isNullOrBlank() && barcode.all { it.isDigit() } && barcode.length >= 8
+
+            if (context != null) {
+                val localDiskUri = com.example.myapplication.data.LocalImageStorage.getLocalImageUriIfPresent(context, barcode, sanitizedQuery)
+                if (localDiskUri != null) {
+                    return@withContext ResolvedOffProduct(validatedName = null, imageUrl = localDiskUri)
+                }
+            }
 
             // FIX: Ohne Barcode für generische/lose Backwaren (z. B. "Dinkel Krüstchen") kein OFF-Foto laden,
             // sondern das saubere lokale Kategorie-Icon / 3D-Symbol beibehalten.

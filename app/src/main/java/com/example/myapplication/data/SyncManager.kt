@@ -136,12 +136,12 @@ object SyncManager {
 
                     val currentHousehold = _activeHouseholdId.value
                     val localItems = dao.getItemsByHouseholdSync(currentHousehold)
-                    val localByName = localItems.associateBy { it.name.trim().lowercase() }
+                    val localByName = localItems.associateBy { it.name.trim().lowercase(java.util.Locale.ROOT) }
 
                     for (raw in rawItems) {
                         val name = raw["name"]?.toString()?.trim() ?: continue
                         if (name.isBlank()) continue
-                        val qty = (raw["quantity"] as? Number)?.toInt() ?: 1
+                        val qty = (raw["quantity"] as? Number)?.toDouble() ?: 1.0
                         val unit = raw["unit"]?.toString() ?: "Stk."
                         val storageLoc = raw["storageLocation"]?.toString() ?: "Kühlschrank"
                         val price = (raw["price"] as? Number)?.toDouble() ?: 0.0
@@ -149,7 +149,7 @@ object SyncManager {
                         val category = raw["category"]?.toString() ?: "Sonstiges"
                         val barcode = raw["barcode"]?.toString()
 
-                        val existing = localByName[name.lowercase()]
+                        val existing = localByName[name.lowercase(java.util.Locale.ROOT)]
                         if (existing == null) {
                             dao.insertItem(
                                 FridgeItem(

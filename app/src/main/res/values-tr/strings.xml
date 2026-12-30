@@ -947,4 +947,9 @@ Alt gezinme bölümünde</string>
     <string name="settings_battery_notice_title">Arka Plan Senkronizasyonu ve Pil</string>
     <string name="settings_battery_notice_desc">Samsung ve Android cihazlarda arka plan görevleri, pil optimizasyonu "Pil -> Kısıtlamasız" olarak ayarlandığında en güvenilir şekilde çalışır.</string>
     <string name="settings_battery_notice_button">Uygulama Pil Ayarlarını Aç</string>
+    <string name="consume_dialog_title">Ne kadar tüketildi?</string>
+    <string name="consume_dialog_available">Mevcut: %1$s %2$s</string>
+    <string name="consume_dialog_confirm">Tüket (%1$s)</string>
+    <string name="consume_quick_half">Yarısı</string>
+    <string name="consume_quick_all">Hepsi</string>
 </resources>

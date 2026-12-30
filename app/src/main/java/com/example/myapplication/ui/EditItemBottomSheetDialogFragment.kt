@@ -171,7 +171,7 @@ fun ItemEditSheetContent(
     val dateFormat = remember { SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).apply { isLenient = false } }
 
     var name by remember(item?.id) { mutableStateOf(item?.name ?: "") }
-    var quantity by remember(item?.id) { mutableIntStateOf(item?.quantity ?: 1) }
+    var quantity by remember(item?.id) { mutableStateOf(item?.quantity ?: 1.0) }
     var unit by remember(item?.id) { mutableStateOf(item?.unit?.ifBlank { "Stk." } ?: "Stk.") }
     var location by remember(item?.id) { mutableStateOf(item?.storageLocation?.ifBlank { "Kühlschrank" } ?: "Kühlschrank") }
     var drawer by remember(item?.id) { mutableIntStateOf(item?.freezerDrawer ?: 0) }
@@ -188,6 +188,7 @@ fun ItemEditSheetContent(
     var selectedOnlineProduct by remember(item?.id) { mutableStateOf<com.example.myapplication.data.ProductData?>(null) }
     var scannedBarcodeMeta by remember(item?.id) { mutableStateOf<ScannedBarcodeItem?>(null) }
     var pendingSavedItem by remember { mutableStateOf<FridgeItem?>(null) }
+    var itemToConsume by remember { mutableStateOf<FridgeItem?>(null) }
 
     LaunchedEffect(item) {
         if (item != null) {
@@ -401,8 +402,7 @@ fun ItemEditSheetContent(
                 ) {
                     Button(
                         onClick = {
-                            viewModel?.consumeItem(item)
-                            onDismiss()
+                            itemToConsume = item
                         },
                         modifier = Modifier.weight(1f).height(44.dp),
                         contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
@@ -564,6 +564,19 @@ fun ItemEditSheetContent(
                 Text(stringResource(R.string.speichern))
             }
             Spacer(Modifier.height(8.dp))
+        }
+
+        if (itemToConsume != null) {
+            com.example.myapplication.ui.dialogs.ConsumeQuantityDialog(
+                item = itemToConsume!!,
+                onDismiss = { itemToConsume = null },
+                onConfirm = { amount ->
+                    val target = itemToConsume!!
+                    itemToConsume = null
+                    viewModel?.consumePartialQuantity(target, amount)
+                    onDismiss()
+                }
+            )
         }
     }
 }

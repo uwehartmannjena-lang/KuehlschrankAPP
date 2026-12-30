@@ -33,7 +33,7 @@ class InventoryCleanupHelperTest {
             name = "Milch",
             unit = "l",
             storageLocation = "Kühlschrank",
-            quantity = 1,
+            quantity = 1.0,
             householdId = "house_a",
             barcode = "123456"
         )
@@ -42,7 +42,7 @@ class InventoryCleanupHelperTest {
             name = "Milch",
             unit = "l",
             storageLocation = "Kühlschrank",
-            quantity = 1,
+            quantity = 1.0,
             householdId = "house_b", // Verschiedener Haushalt
             barcode = "123456"
         )
@@ -51,7 +51,7 @@ class InventoryCleanupHelperTest {
             name = "Milch",
             unit = "l",
             storageLocation = "Kühlschrank",
-            quantity = 1,
+            quantity = 1.0,
             householdId = "house_a",
             barcode = "789012" // Verschiedener Barcode
         )

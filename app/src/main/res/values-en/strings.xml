@@ -946,4 +946,9 @@
     <string name="settings_battery_notice_title">Background Sync &amp; Battery</string>
     <string name="settings_battery_notice_desc">On Samsung &amp; Android devices, background tasks (e.g. expiry notifications &amp; email fetch) work best when battery optimization is set to "Battery -> Unrestricted".</string>
     <string name="settings_battery_notice_button">Open App Battery Settings</string>
+    <string name="consume_dialog_title">How much was consumed?</string>
+    <string name="consume_dialog_available">Available: %1$s %2$s</string>
+    <string name="consume_dialog_confirm">Consume (%1$s)</string>
+    <string name="consume_quick_half">Half</string>
+    <string name="consume_quick_all">All</string>
 </resources>

@@ -947,4 +947,9 @@ Balance de cuisine</string>
     <string name="settings_battery_notice_title">Synchro en arrière-plan et batterie</string>
     <string name="settings_battery_notice_desc">Sur les appareils Samsung et Android, les tâches en arrière-plan fonctionnent mieux si l’optimisation de la batterie est réglée sur « Batterie -> Non restreinte ».</string>
     <string name="settings_battery_notice_button">Ouvrir les paramètres de batterie</string>
+    <string name="consume_dialog_title">Combien a été consommé ?</string>
+    <string name="consume_dialog_available">Disponible : %1$s %2$s</string>
+    <string name="consume_dialog_confirm">Consommer (%1$s)</string>
+    <string name="consume_quick_half">Moitié</string>
+    <string name="consume_quick_all">Tout</string>
 </resources>

@@ -946,4 +946,9 @@
     <string name="settings_battery_notice_title">Hintergrund-Dienste &amp; Akku</string>
     <string name="settings_battery_notice_desc">Auf Samsung- &amp; Android-Geräten laufen Hintergrund-Aufgaben (z. B. MHD-Warnungen &amp; E-Mail-Abruf) am zuverlässigsten, wenn die Akku-Optimierung unter „Akku → Uneingeschränkt“ gestellt ist.</string>
     <string name="settings_battery_notice_button">App-Akku-Einstellungen öffnen</string>
+    <string name="consume_dialog_title">Wie viel wurde verbraucht?</string>
+    <string name="consume_dialog_available">Vorhanden: %1$s %2$s</string>
+    <string name="consume_dialog_confirm">Verbrauchen (%1$s)</string>
+    <string name="consume_quick_half">Hälfte</string>
+    <string name="consume_quick_all">Alles</string>
 </resources>

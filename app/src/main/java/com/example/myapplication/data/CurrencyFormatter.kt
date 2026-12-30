@@ -24,4 +24,16 @@ object CurrencyFormatter {
         }
         return formatPrice(amount, locale)
     }
+
+    fun formatQuantity(quantity: Double): String {
+        val rounded = kotlin.math.round(quantity * 100.0) / 100.0
+        return if (kotlin.math.abs(rounded - rounded.toLong()) < 0.0001) {
+            rounded.toLong().toString()
+        } else {
+            String.format(Locale.GERMANY, "%.2f", rounded)
+                .trimEnd('0')
+                .trimEnd(',')
+                .trimEnd('.')
+        }
+    }
 }

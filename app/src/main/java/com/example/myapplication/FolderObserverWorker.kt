@@ -150,7 +150,7 @@ class FolderObserverWorker(
 
                 val item = FridgeItem(
                     name = resolvedName,
-                    quantity = product.quantity,
+                    quantity = product.quantity.toDouble(),
                     unit = product.unit,
                     category = category,
                     storageLocation = storage,

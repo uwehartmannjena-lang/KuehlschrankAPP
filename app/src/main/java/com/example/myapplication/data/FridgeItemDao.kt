@@ -18,7 +18,7 @@ interface FridgeItemDao {
 
         insertConsumedItem(ConsumedItem(
             name = item.name,
-            quantity = item.quantity,
+            quantity = item.quantity.toInt().coerceAtLeast(1),
             unit = item.unit,
             category = item.category,
             kcal = item.kcal
@@ -30,7 +30,7 @@ interface FridgeItemDao {
                 userId = "widget",
                 userName = "Widget-Schnellaktion",
                 action = "Verbraucht",
-                itemName = "${item.name} (${item.quantity} ${item.unit})"
+                itemName = "${item.name} (${CurrencyFormatter.formatQuantity(item.quantity)} ${item.unit})"
             ))
         } catch (_: Exception) {}
 
@@ -436,7 +436,7 @@ internal fun FridgeItem.toQuickShareDeletionMarker(): FridgeItem = FridgeItem(
     id = id,
     householdId = householdId,
     name = "",
-    quantity = 0,
+    quantity = 0.0,
     purchaseDate = 0L,
     lastModified = lastModified,
     isDeleted = true

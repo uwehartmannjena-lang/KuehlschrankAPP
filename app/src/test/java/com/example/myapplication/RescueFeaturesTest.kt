@@ -62,13 +62,13 @@ class RescueFeaturesTest {
     @Test fun rescueInventory() {
         val a = FridgeItem(name = "Apfel", expiryDate = 2L)
         val b = FridgeItem(name = "Brot", expiryDate = 1L)
-        assertEquals(listOf(b, a), rescueStock(listOf(a, a.copy(isDeleted = true), a.copy(quantity = 0),
+        assertEquals(listOf(b, a), rescueStock(listOf(a, a.copy(isDeleted = true), a.copy(quantity = 0.0),
             a.copy(name = "Katzenfutter"), b)))
     }
 
     @Test fun widgetRejectsStaleAndRepeatedTaps() = runBlocking {
         val dao = mockk<FridgeItemDao>()
-        val row = FridgeItem(name = "Brot", expiryDate = 2L, quantity = 3, lastModified = 4L)
+        val row = FridgeItem(name = "Brot", expiryDate = 2L, quantity = 3.0, lastModified = 4L)
         coEvery { dao.consumeFromWidget(any(), any()) } coAnswers { callOriginal() }
         coEvery { dao.getItemById(row.id) } returns row
         coEvery { dao.insertConsumedItem(any()) } just Runs

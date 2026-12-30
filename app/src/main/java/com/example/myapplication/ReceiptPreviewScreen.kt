@@ -698,8 +698,14 @@ fun ReceiptPreviewScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
+                                    val packInfo = com.example.myapplication.data.PackSizeParser.parsePackSize(product.name)
+                                    val quantityLabel = if (packInfo != null) {
+                                        "${product.quantity} ${product.unit} (${packInfo.count.toInt()} Stk. erkannt)"
+                                    } else {
+                                        "${product.quantity}x"
+                                    }
                                     Text(
-                                        text = "${product.quantity}x • ${String.format(Locale.GERMANY, "%.2f", product.price)} €",
+                                        text = "$quantityLabel • ${String.format(Locale.GERMANY, "%.2f", product.price)} €",
                                         fontSize = 13.sp,
                                         maxLines = 1,
                                         softWrap = false,

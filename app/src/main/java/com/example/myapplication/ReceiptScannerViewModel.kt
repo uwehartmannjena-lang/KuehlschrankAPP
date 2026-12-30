@@ -51,7 +51,7 @@ class ReceiptScannerViewModel(
             val fridgeItem = FridgeItem(
                 name = trimmed,
                 importHash = item.id.takeIf { it.startsWith("imap:") },
-                quantity = item.quantity,
+                quantity = item.quantity.toDouble(),
                 unit = item.unit,
                 category = item.category,
                 storageLocation = "Kühlschrank",
@@ -222,7 +222,7 @@ class ReceiptScannerViewModel(
                         val item = FridgeItem(
                             importHash = p.mailImportHash, name = p.name,
                             price = p.price,
-                            quantity = p.quantity,
+                            quantity = p.quantity.toDouble(),
                             barcode = p.barcode,
                             imageUrl = p.imageUrl,
                             allergens = p.allergens,

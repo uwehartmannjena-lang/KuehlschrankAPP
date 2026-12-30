@@ -61,7 +61,7 @@ class ShoppingListViewModel(
             val expiryMs = System.currentTimeMillis() + (cat.expiryDays * 24 * 60 * 60 * 1000L)
             val fridgeItem = FridgeItem(
                 name = item.name.trim(),
-                quantity = item.quantity.coerceAtLeast(1),
+                quantity = item.quantity.coerceAtLeast(1).toDouble(),
                 unit = item.unit.ifBlank { "Stk." },
                 category = cat.displayName,
                 storageLocation = "Kühlschrank",

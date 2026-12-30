@@ -393,7 +393,7 @@ fun FridgeItemCard(
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
                         ) {
                             Text(
-                                text = "${item.quantity} ${com.example.myapplication.ui.getLocalizedUnit(item.unit)}",
+                                text = "${com.example.myapplication.data.CurrencyFormatter.formatQuantity(item.quantity)} ${com.example.myapplication.ui.getLocalizedUnit(item.unit)}",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.primary,
@@ -566,7 +566,7 @@ fun FridgeItemCardPreview() {
             FridgeItemCard(
                 item = FridgeItem(
                     name = "2 XXL Hähnchenschnitzel",
-                    quantity = 1,
+                    quantity = 1.0,
                     unit = "Stk.",
                     price = 3.99,
                     expiryDate = System.currentTimeMillis() + TimeUnit.DAYS.toMillis(1),

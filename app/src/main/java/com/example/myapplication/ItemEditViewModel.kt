@@ -9,6 +9,7 @@ import com.example.myapplication.data.FridgeItem
 import com.example.myapplication.data.OpenFoodFactsRepository
 import com.example.myapplication.data.UserCorrection
 import com.example.myapplication.data.UserLearnedCorrection
+import com.example.myapplication.data.ProductLearningHelper
 import com.example.myapplication.data.UserLearnedDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +27,7 @@ data class ItemEditUiState(
     val category: String = "Sonstiges",
     val nutriScore: String = "",
     val calories: String = "",
-    val quantity: Int = 1,
+    val quantity: Double = 1.0,
     val unit: String = "Stk.",
     val storageLocation: String = "Kühlschrank",
     val freezerDrawer: Int = 0,
@@ -71,7 +72,7 @@ class ItemEditViewModel(
             category = item?.category?.takeIf { it.isNotBlank() } ?: "Sonstiges",
             nutriScore = item?.nutriScore ?: "",
             calories = caloriesStr,
-            quantity = item?.quantity ?: 1,
+            quantity = item?.quantity ?: 1.0,
             unit = item?.unit ?: "Stk.",
             storageLocation = item?.storageLocation ?: "Kühlschrank",
             freezerDrawer = item?.freezerDrawer ?: 0,
@@ -116,10 +117,37 @@ class ItemEditViewModel(
     fun onNameChange(newName: String) {
         _uiState.value = _uiState.value.copy(name = newName)
         checkWasteHistory(newName)
+        viewModelScope.launch(Dispatchers.IO) {
+            val learned = ProductLearningHelper.getLearnedCorrection(dao, newName, _uiState.value.barcode)
+            if (learned != null) {
+                withContext(Dispatchers.Main) {
+                    _uiState.value = _uiState.value.copy(
+                        category = learned.category ?: _uiState.value.category,
+                        storageLocation = learned.storageLocation ?: _uiState.value.storageLocation,
+                        unit = learned.unit ?: _uiState.value.unit,
+                        imageUrl = learned.imageUrl ?: _uiState.value.imageUrl
+                    )
+                }
+            }
+        }
     }
 
     fun onBarcodeChange(newBarcode: String) {
         _uiState.value = _uiState.value.copy(barcode = newBarcode)
+        viewModelScope.launch(Dispatchers.IO) {
+            val learned = ProductLearningHelper.getLearnedCorrection(dao, _uiState.value.name, newBarcode)
+            if (learned != null) {
+                withContext(Dispatchers.Main) {
+                    _uiState.value = _uiState.value.copy(
+                        name = learned.correctedName,
+                        category = learned.category ?: _uiState.value.category,
+                        storageLocation = learned.storageLocation ?: _uiState.value.storageLocation,
+                        unit = learned.unit ?: _uiState.value.unit,
+                        imageUrl = learned.imageUrl ?: _uiState.value.imageUrl
+                    )
+                }
+            }
+        }
     }
 
     fun onImageUrlChange(newUrl: String) {
@@ -138,7 +166,7 @@ class ItemEditViewModel(
         _uiState.value = _uiState.value.copy(calories = newCalories)
     }
 
-    fun onQuantityChange(newQty: Int) {
+    fun onQuantityChange(newQty: Double) {
         _uiState.value = _uiState.value.copy(quantity = newQty)
     }
 
@@ -281,25 +309,20 @@ class ItemEditViewModel(
             }
 
             // 2. Lern-Effekt: Auto-Korrektur in UserLearnedCorrections & UserCorrections sichern
-            val rawOcr = initialOcrText?.trim()
-            if (!rawOcr.isNullOrBlank() && (rawOcr != updatedItem.name || !updatedItem.imageUrl.isNullOrBlank())) {
-                val learnedCorrection = UserLearnedCorrection(
-                    receiptRawText = rawOcr,
+            val rawOcr = initialOcrText?.trim() ?: currentItem?.name?.trim() ?: updatedItem.name
+            if (rawOcr.isNotBlank()) {
+                ProductLearningHelper.learnProductCorrection(
+                    dao = dao,
+                    rawName = rawOcr,
                     correctedName = updatedItem.name,
+                    category = updatedItem.category,
+                    storageLocation = updatedItem.storageLocation,
+                    unit = updatedItem.unit,
+                    barcode = updatedItem.barcode,
                     imageUrl = updatedItem.imageUrl
                 )
-                dao.insertUserLearnedCorrection(learnedCorrection)
-
-                val userCorrection = UserCorrection(
-                    rawReceiptText = rawOcr,
-                    correctedName = updatedItem.name,
-                    imageUrl = updatedItem.imageUrl,
-                    storageLocation = updatedItem.storageLocation
-                )
-                dao.insertUserCorrection(userCorrection)
-
                 withContext(Dispatchers.Main) {
-                    ReceiptImportSanitizer.addLearnedCorrection(rawOcr, updatedItem.name)
+                    ReceiptImportSanitizer.addLearnedCorrection(rawOcr, updatedItem.name, updatedItem.barcode)
                     MarketDictionaryHelper.addLearnedCorrectionWithImage(rawOcr, updatedItem.name, updatedItem.imageUrl)
                 }
             }

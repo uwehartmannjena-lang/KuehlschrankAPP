@@ -43,7 +43,7 @@ fun AllScreensPreview() {
                 FridgeItemCard(
                     item = FridgeItem(
                         name = "2 XXL Hähnchenschnitzel",
-                        quantity = 1,
+                        quantity = 1.0,
                         unit = "Stk.",
                         category = "Fleisch",
                         price = 3.99,
@@ -65,7 +65,7 @@ fun AllScreensPreview() {
                 FridgeItemCard(
                     item = FridgeItem(
                         name = "Bio-Vollmilch 1,5%",
-                        quantity = 2,
+                        quantity = 2.0,
                         unit = "Flaschen",
                         category = "Milchprodukte",
                         price = 1.49,
@@ -95,7 +95,7 @@ fun FridgeItemCardSamplePreview() {
             FridgeItemCard(
                 item = FridgeItem(
                     name = "2 XXL Hähnchenschnitzel",
-                    quantity = 1,
+                    quantity = 1.0,
                     unit = "Stk.",
                     category = "Fleisch",
                     price = 3.99,

@@ -946,4 +946,9 @@
     <string name="settings_battery_notice_title">Sincronizzazione in background e batteria</string>
     <string name="settings_battery_notice_desc">Sui dispositivi Samsung e Android, le attività in background funzionano al meglio se l’ottimizzazione batteria è impostata su "Batteria -> Senza restrizioni".</string>
     <string name="settings_battery_notice_button">Apri impostazioni batteria app</string>
+    <string name="consume_dialog_title">Quanto è stato consumato?</string>
+    <string name="consume_dialog_available">Disponibile: %1$s %2$s</string>
+    <string name="consume_dialog_confirm">Consumare (%1$s)</string>
+    <string name="consume_quick_half">Metà</string>
+    <string name="consume_quick_all">Tutto</string>
 </resources>

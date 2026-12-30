@@ -31,6 +31,7 @@ import com.example.myapplication.ReceiptImportSanitizer
 import com.example.myapplication.ScannerActivity
 import com.example.myapplication.data.AppDatabase
 import com.example.myapplication.data.UserLearnedCorrection
+import com.example.myapplication.data.ProductLearningHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -155,25 +156,25 @@ class BarcodeScannerController(
 
         scope.launch(Dispatchers.IO) {
             try {
-                val dao = AppDatabase.getDatabase(context).userLearnedDao()
+                val itemDao = AppDatabase.getDatabase(context).fridgeItemDao()
                 val effectiveImage = imageUrl?.trim()?.takeIf { it.isNotBlank() }
 
-                dao.insertCorrection(
-                    UserLearnedCorrection(
-                        receiptRawText = cleanBarcode,
-                        correctedName = cleanFinalName,
-                        imageUrl = effectiveImage
-                    )
+                ProductLearningHelper.learnProductCorrection(
+                    dao = itemDao,
+                    rawName = cleanBarcode,
+                    correctedName = cleanFinalName,
+                    barcode = cleanBarcode,
+                    imageUrl = effectiveImage
                 )
 
                 val cleanOriginal = originalName?.trim()?.takeIf { it.isNotBlank() }
                 if (!cleanOriginal.isNullOrBlank() && cleanOriginal != cleanBarcode && cleanOriginal != cleanFinalName) {
-                    dao.insertCorrection(
-                        UserLearnedCorrection(
-                            receiptRawText = cleanOriginal,
-                            correctedName = cleanFinalName,
-                            imageUrl = effectiveImage
-                        )
+                    ProductLearningHelper.learnProductCorrection(
+                        dao = itemDao,
+                        rawName = cleanOriginal,
+                        correctedName = cleanFinalName,
+                        barcode = cleanBarcode,
+                        imageUrl = effectiveImage
                     )
                 }
 

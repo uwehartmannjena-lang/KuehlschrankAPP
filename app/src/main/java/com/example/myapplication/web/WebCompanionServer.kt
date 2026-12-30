@@ -441,7 +441,7 @@ object WebCompanionServer {
                             FridgeItem(
                                 name = p.name,
                                 price = p.price,
-                                quantity = p.quantity,
+                                quantity = p.quantity.toDouble(),
                                 unit = p.unit,
                                 supermarket = p.supermarket ?: "Import"
                             )

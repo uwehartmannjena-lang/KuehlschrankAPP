@@ -72,7 +72,7 @@ abstract class FridgeAppFunctionService : AppFunctionService() {
 
             val item = FridgeItem(
                 name = name.trim(),
-                quantity = safeQuantity,
+                quantity = safeQuantity.toDouble(),
                 unit = safeUnit,
                 category = safeCategory,
                 storageLocation = safeStorage,
@@ -145,7 +145,7 @@ abstract class FridgeAppFunctionService : AppFunctionService() {
 
                 val item = FridgeItem(
                     name = name.trim(),
-                    quantity = safeQuantity,
+                    quantity = safeQuantity.toDouble(),
                     unit = safeUnit,
                     category = safeCategory,
                     storageLocation = safeStorage,

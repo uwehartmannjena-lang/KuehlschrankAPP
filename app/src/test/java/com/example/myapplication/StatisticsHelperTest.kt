@@ -49,9 +49,9 @@ class StatisticsHelperTest {
     @Test
     fun `test location and category breakdown`() {
         val items = listOf(
-            FridgeItem(name = "Butter", quantity = 2, price = 1.50, category = "Milchprodukte", storageLocation = "Kühlschrank"),
-            FridgeItem(name = "TK Pizza", quantity = 1, price = 2.50, category = "Brot & Backwaren", storageLocation = "Gefrierfach"),
-            FridgeItem(name = "Nudeln", quantity = 3, price = 0.99, category = "Vorrat", storageLocation = "Vorratskammer")
+            FridgeItem(name = "Butter", quantity = 2.0, price = 1.50, category = "Milchprodukte", storageLocation = "Kühlschrank"),
+            FridgeItem(name = "TK Pizza", quantity = 1.0, price = 2.50, category = "Brot & Backwaren", storageLocation = "Gefrierfach"),
+            FridgeItem(name = "Nudeln", quantity = 3.0, price = 0.99, category = "Vorrat", storageLocation = "Vorratskammer")
         )
 
         val locationStats = StatisticsHelper.calculateLocationStats(items)

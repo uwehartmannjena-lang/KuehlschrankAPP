@@ -63,6 +63,7 @@ data class LearningEntry(
     val defaultImageUrl: String? = null,
     val defaultBarcode: String? = null,
     val defaultUnit: String? = null,
+    val defaultPackSize: Double? = null,
     val usageCount: Int = 1
 )
 

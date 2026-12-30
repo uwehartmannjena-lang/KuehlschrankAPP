@@ -2408,7 +2408,7 @@ fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
                                                 }
                                             }
                                             if (candidate.lastPrice > 0.0 && candidate.price > 0.0) {
-                                                val divisor = if (candidate.quantity in 1..98) candidate.quantity else 1
+                                                val divisor = if (candidate.quantity >= 1.0 && candidate.quantity <= 98.0) candidate.quantity else 1.0
                                                 val currentUnit = candidate.price / divisor
                                                 val diff = currentUnit - candidate.lastPrice
                                                 if (kotlin.math.abs(diff) >= 0.01) {
@@ -4089,12 +4089,23 @@ fun ItemModalBottomSheet(
 
 
 @Composable
-fun QuantityStepper(value: Int, onValueChange: (Int) -> Unit) {
+fun QuantityStepper(value: Double, step: Double, onValueChange: (Double) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { if (value > 1) onValueChange(value - 1) }) { Icon(Icons.Default.Remove, "Weniger") }
-        Text("$value", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
-        IconButton(onClick = { onValueChange(value + 1) }) { Icon(Icons.Default.Add, "Mehr") }
+        IconButton(onClick = {
+            val next = (value - step).coerceAtLeast(0.1)
+            onValueChange(kotlin.math.round(next * 100.0) / 100.0)
+        }) { Icon(Icons.Default.Remove, "Weniger") }
+        Text(com.example.myapplication.data.CurrencyFormatter.formatQuantity(value), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
+        IconButton(onClick = {
+            val next = value + step
+            onValueChange(kotlin.math.round(next * 100.0) / 100.0)
+        }) { Icon(Icons.Default.Add, "Mehr") }
     }
+}
+
+@Composable
+fun QuantityStepper(value: Double, onValueChange: (Double) -> Unit) {
+    QuantityStepper(value = value, step = 0.5, onValueChange = onValueChange)
 }
 
 @Composable
@@ -4307,7 +4318,7 @@ fun StatisticsView(
                         onClick = {
                             val report = StatisticsHelper.generateShareReport(
                                 timeFrameTitle = selectedTimeFrame.title,
-                                inventoryCount = totalCount,
+                                inventoryCount = totalCount.toInt(),
                                 inventoryValue = totalValue,
                                 consumedCount = sustainability.consumedCount,
                                 wastedCount = sustainability.wastedCount,

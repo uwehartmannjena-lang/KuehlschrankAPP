@@ -150,7 +150,7 @@ fun FridgeItemRow(
                 else -> " • noch $daysRem Tage"
             }
             Text(
-                text = "${item.quantity} ${com.example.myapplication.ui.getLocalizedUnit(item.unit)} • ${com.example.myapplication.ui.getLocalizedLocation(item.storageLocation)}$expiryDesc",
+                text = "${com.example.myapplication.data.CurrencyFormatter.formatQuantity(item.quantity)} ${com.example.myapplication.ui.getLocalizedUnit(item.unit)} • ${com.example.myapplication.ui.getLocalizedLocation(item.storageLocation)}$expiryDesc",
                 fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

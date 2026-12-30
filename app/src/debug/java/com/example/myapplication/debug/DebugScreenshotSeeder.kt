@@ -330,7 +330,7 @@ object DebugScreenshotSeeder {
             val item = FridgeItem(
                 id = spec.id,
                 name = spec.name,
-                quantity = spec.quantity,
+                quantity = spec.quantity.toDouble(),
                 unit = spec.unit,
                 category = spec.category,
                 expiryDate = expiryMillis,

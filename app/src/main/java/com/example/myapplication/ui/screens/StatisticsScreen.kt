@@ -130,7 +130,7 @@ fun StatisticsScreen(
                         onClick = {
                             val report = StatisticsHelper.generateShareReport(
                                 timeFrameTitle = selectedTimeFrame.title,
-                                inventoryCount = totalCount,
+                                inventoryCount = totalCount.toInt(),
                                 inventoryValue = totalValue,
                                 consumedCount = sustainability.consumedCount,
                                 wastedCount = sustainability.wastedCount,

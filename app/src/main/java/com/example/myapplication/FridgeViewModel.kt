@@ -57,6 +57,7 @@ import com.example.myapplication.data.StatisticsHelper
 import com.example.myapplication.data.StatisticsTimeFrame
 import com.example.myapplication.data.StoreOffer
 import com.example.myapplication.data.UserLearnedCorrection
+import com.example.myapplication.data.ProductLearningHelper
 import com.example.myapplication.data.WastedItem
 import com.google.android.gms.tasks.Tasks
 import com.google.gson.Gson
@@ -173,7 +174,7 @@ internal fun parseExpiryDateFromText(text: String): Long? {
 }
 
 // FIX: Ein Mindestbestand von null deaktiviert den Nachkauf bei Teilverbrauch.
-internal fun needsPartialRestock(minStock: Int, remaining: Int) = minStock > 0 && remaining <= minStock
+internal fun needsPartialRestock(minStock: Int, remaining: Double) = minStock > 0 && remaining <= minStock
 
 class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Context) : ViewModel() {
     companion object {
@@ -349,18 +350,28 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 val currentItems = dao.getAllFridgeItems().first()
                 for (item in currentItems) {
                     try {
+                        val hasDiskImage = com.example.myapplication.data.LocalImageStorage.hasLocalImage(applicationContext, item.barcode, item.name)
                         val needsRevalidation = item.barcode.isNullOrBlank() &&
                             (item.name.contains("zitronensaft", ignoreCase = true) ||
                                 (item.name.contains("stapelchips", ignoreCase = true) && !item.notes.contains("stapelchips", ignoreCase = true)))
-                        if (!item.imageUrl.isNullOrBlank() && !needsRevalidation) continue
+                        if ((!item.imageUrl.isNullOrBlank() || hasDiskImage) && !needsRevalidation) {
+                            if (item.imageUrl.isNullOrBlank() && hasDiskImage) {
+                                val localUri = com.example.myapplication.data.LocalImageStorage.getLocalImageUriIfPresent(applicationContext, item.barcode, item.name)
+                                if (localUri != null) {
+                                    dao.updateItem(item.copy(imageUrl = localUri))
+                                }
+                            }
+                            continue
+                        }
 
                         val cleanName = item.name.replace(Regex("""\b\d+([.,]\d+)?\s*(g|kg|ml|l|stk|stück)\b""", RegexOption.IGNORE_CASE), "").trim()
                         if (cleanName.length < 2 && item.barcode.isNullOrBlank()) continue
 
-                        val bestImage = ProductImageResolver.resolveProductImageUrl(cleanName, item.barcode)
+                        val bestImage = ProductImageResolver.resolveProductImageUrl(cleanName, item.barcode, applicationContext)
                         if (!bestImage.isNullOrBlank()) {
-                            if (bestImage != item.imageUrl) {
-                                dao.updateItem(item.copy(imageUrl = bestImage))
+                            val permanentUri = com.example.myapplication.data.LocalImageStorage.saveImagePermanently(applicationContext, bestImage, item.barcode, item.name)
+                            if (permanentUri != item.imageUrl) {
+                                dao.updateItem(item.copy(imageUrl = permanentUri))
                             }
                         } else if (needsRevalidation && item.imageUrl != null) {
                             dao.updateItem(item.copy(imageUrl = null))
@@ -411,13 +422,13 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 val quantityMatch = Regex("(\\d+|ein|eine|zwei|drei|vier|fünf|sechs)").find(cleanPart)
                 val quantityStr = quantityMatch?.value ?: "1"
                 val quantity = when (quantityStr) {
-                    "ein", "eine" -> 1
-                    "zwei" -> 2
-                    "drei" -> 3
-                    "vier" -> 4
-                    "fünf" -> 5
-                    "sechs" -> 6
-                    else -> quantityStr.toIntOrNull() ?: 1
+                    "ein", "eine" -> 1.0
+                    "zwei" -> 2.0
+                    "drei" -> 3.0
+                    "vier" -> 4.0
+                    "fünf" -> 5.0
+                    "sechs" -> 6.0
+                    else -> quantityStr.toDoubleOrNull() ?: 1.0
                 }
                 
                 // Extrahiere Einheit
@@ -610,7 +621,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         id = item.id,
                         name = item.name,
                         price = item.price,
-                        quantity = item.quantity,
+                        quantity = item.quantity.toInt().coerceAtLeast(1),
                         unit = item.unit,
                         rawText = item.notes.substringAfter("RAW:", "").substringBefore(" @").substringBefore(" #").ifBlank { item.name },
                         purchaseDate = item.purchaseDate,
@@ -749,7 +760,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             val baseItem = match?.copy(
                 name = p.name,
                 price = p.price,
-                quantity = p.quantity,
+                quantity = p.quantity.toDouble(),
                 unit = p.unit.ifBlank { match.unit },
                 purchaseDate = purchaseDateMillis,
                 expiryDate = purchaseDateMillis + expiryDays * 24L * 60L * 60L * 1000L,
@@ -768,7 +779,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             } ?: FridgeItem(
                 name = p.name,
                 price = p.price,
-                quantity = p.quantity,
+                quantity = p.quantity.toDouble(),
                 unit = p.unit,
                 barcode = p.barcode,
                 imageUrl = p.imageUrl,
@@ -1914,7 +1925,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             val pastRecord = dao.getHistoryByName(item.name).firstOrNull { it.price > 0.0 }
             if (pastRecord != null) {
                 val prevUnit = if (pastRecord.quantity in 1..98) pastRecord.price / pastRecord.quantity else pastRecord.price
-                val currDiv = if (item.quantity in 1..98) item.quantity else 1
+                val currDiv = if (item.quantity >= 1.0 && item.quantity <= 98.0) item.quantity else 1.0
                 val currUnit = if (item.price > 0.0) item.price / currDiv else 0.0
                 // FIX: Unplausible historische Vergleichspreise (z. B. verrutschte Zwischensummen) verwerfen.
                 if (KassenzettelParser.isPlausibleComparisonPrice(currUnit, prevUnit)) {
@@ -1923,10 +1934,10 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             }
         }
 
-        val itemDiv = if (item.quantity in 1..98) item.quantity else 1
+        val itemDiv = if (item.quantity >= 1.0 && item.quantity <= 98.0) item.quantity else 1.0
         if (item.price in 0.05..100.0 && (item.price / itemDiv) <= 50.0) {
-            checkProductWarner(item.name, item.price, item.quantity)
-            dao.insertPriceRecord(PriceRecord(itemId = item.id, itemName = item.name, price = item.price, quantity = item.quantity, barcode = item.barcode))
+            checkProductWarner(item.name, item.price, item.quantity.toInt().coerceAtLeast(1))
+            dao.insertPriceRecord(PriceRecord(itemId = item.id, itemName = item.name, price = item.price, quantity = item.quantity.toInt().coerceAtLeast(1), barcode = item.barcode))
             val df = SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
             val dateStr = df.format(Date(item.purchaseDate))
             val storeStr = item.supermarket?.takeIf { it.isNotBlank() && it != "Supermarkt" } ?: "Kaufland"
@@ -1999,10 +2010,10 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 val existing = if (existingItems.isNotEmpty()) existingItems.first() else dao.getAllFridgeItems().first().find { it.id == item.id }
 
                 if (existing != null && existing.quantity > item.minStock && item.quantity <= item.minStock) {
-                     addToShoppingList(ShoppingItem(name = item.name, quantity = item.minStock - item.quantity + 1, unit = item.unit, category = item.category, urgency = "STOCK", note = "Vorratsschutz"))
+                     addToShoppingList(ShoppingItem(name = item.name, quantity = (item.minStock - item.quantity.toInt() + 1).coerceAtLeast(1), unit = item.unit, category = item.category, urgency = "STOCK", note = "Vorratsschutz"))
                 }
 
-                teachItemCorrection(item, newName = item.name)
+                teachItemCorrection(item, newName = item.name, newLocation = item.storageLocation, newCategory = item.category, newUnit = item.unit)
 
                 dao.updateItem(item)
                 logAction("Bearbeitet", item.name)
@@ -2024,36 +2035,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     }
 
     fun markAsConsumed(item: FridgeItem) {
-        viewModelScope.launch {
-            val pattern = dao.getConsumptionPattern(item.name) ?: ConsumptionPattern(itemName = item.name, unit = item.unit)
-            val now = System.currentTimeMillis()
-            val interval = if (pattern.lastConsumedTimestamp > 0) (now - pattern.lastConsumedTimestamp) else 0L
-            val newAvg = if (interval > 0) {
-                if (pattern.averageIntervalDays > 0) (pattern.averageIntervalDays + (interval / 86400000.0)) / 2.0
-                else interval / 86400000.0
-            } else pattern.averageIntervalDays
-
-            dao.insertConsumptionPattern(pattern.copy(
-                totalConsumed = pattern.totalConsumed + 1,
-                lastConsumedTimestamp = now,
-                averageIntervalDays = newAvg,
-                predictedNextNeed = now + (newAvg * 86400000.0).toLong()
-            ))
-
-            dao.insertConsumedItem(ConsumedItem(
-                name = item.name,
-                quantity = item.quantity,
-                unit = item.unit,
-                category = item.category,
-                kcal = item.kcal
-            ))
-            dao.deleteItem(item)
-            if (item.minStock >= 0) {
-                val neededQuantity = item.minStock.coerceAtLeast(1)
-                addToShoppingList(ShoppingItem(name = item.name, quantity = neededQuantity, unit = item.unit, category = item.category, urgency = "STOCK", note = "Mindestbestand erreicht"))
-            }
-            logAction("Verbraucht", item.name)
-        }
+        consumePartialQuantity(item, item.quantity)
     }
 
     fun markAsWasted(item: FridgeItem) {
@@ -2061,36 +2043,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     }
 
     fun consumeItem(item: FridgeItem) {
-        viewModelScope.launch {
-            val pattern = dao.getConsumptionPattern(item.name) ?: ConsumptionPattern(itemName = item.name, unit = item.unit)
-            val now = System.currentTimeMillis()
-            val interval = if (pattern.lastConsumedTimestamp > 0) (now - pattern.lastConsumedTimestamp) else 0L
-            val newAvg = if (interval > 0) {
-                if (pattern.averageIntervalDays > 0) (pattern.averageIntervalDays + (interval / 86400000.0)) / 2.0
-                else interval / 86400000.0
-            } else pattern.averageIntervalDays
-
-            dao.insertConsumptionPattern(pattern.copy(
-                totalConsumed = pattern.totalConsumed + 1,
-                lastConsumedTimestamp = now,
-                averageIntervalDays = newAvg,
-                predictedNextNeed = now + (newAvg * 86400000.0).toLong()
-            ))
-
-            dao.insertConsumedItem(ConsumedItem(name = item.name, quantity = 1, unit = item.unit, category = item.category, kcal = item.kcal))
-            
-            val newQuantity = item.quantity - 1
-            if (newQuantity > 0) {
-                dao.updateItem(item.copy(quantity = newQuantity))
-                if (newQuantity <= item.minStock) {
-                    addToShoppingList(ShoppingItem(name = item.name, quantity = 1, unit = item.unit, category = item.category, urgency = "STOCK", note = "Vorrat unterschritten"))
-                }
-            } else {
-                dao.deleteItem(item)
-                addToShoppingList(ShoppingItem(name = item.name, quantity = 1, unit = item.unit, category = item.category, urgency = "STOCK", note = "Aufgebraucht"))
-            }
-            logAction("Verbraucht", item.name)
-        }
+        consumePartialQuantity(item, minOf(1.0, item.quantity))
     }
 
     fun freezeItem(item: FridgeItem) {
@@ -2150,13 +2103,13 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     suspend fun comparePriceWithHistory(itemName: String, currentPrice: Double): String {
         val history = dao.getHistoryByName(itemName)
-        if (history.isEmpty()) return "Neu erfasst: ${String.format(Locale.GERMAN, "%.2f €", currentPrice)}"
+        if (history.isEmpty()) return "Neu erfasst: ${String.format(Locale.GERMANY, "%.2f €", currentPrice)}"
         val avg = history.map { it.price }.average()
         val diff = currentPrice - avg
         return when {
-            diff < -0.05 -> "Günstiger! Schnitt war ${String.format(Locale.GERMAN, "%.2f €", avg)}"
+            diff < -0.05 -> "Günstiger! Schnitt war ${String.format(Locale.GERMANY, "%.2f €", avg)}"
             diff > 0.05 -> "Teurer! Schnitt war ${String.format(Locale.GERMAN, "%.2f €", avg)}"
-            else -> "Üblicher Preis (${String.format(Locale.GERMAN, "%.2f €", avg)})"
+            else -> "Üblicher Preis (${String.format(Locale.GERMANY, "%.2f €", avg)})"
         }
     }
 
@@ -2168,38 +2121,51 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
     // Feature 7: Teilmengen-Verbrauch (Teilmengen-Abbuchung)
     fun consumePartialQuantity(item: FridgeItem, consumedAmount: Double) {
-        // Solange Mengen im Datenmodell Ganzzahlen sind, keine nicht-ganzzahligen Mengen erlauben
-        if (!consumedAmount.isFinite() || consumedAmount <= 0.0 || consumedAmount > item.quantity || (consumedAmount % 1.0 != 0.0)) {
-            AppLogger.log("Verbrauch abgebrochen – nicht-ganzzahlige oder ungültige Verbrauchsmenge ($consumedAmount) für Integer-Bestand")
+        if (!consumedAmount.isFinite() || consumedAmount <= 0.0 || consumedAmount > item.quantity + 0.0001) {
+            AppLogger.log("Verbrauch abgebrochen – ungültige Verbrauchsmenge ($consumedAmount) für Bestand (${item.quantity})")
             return
         }
         viewModelScope.launch {
-            val currentQty = item.quantity.toDouble()
+            val currentQty = item.quantity
             val pattern = dao.getConsumptionPattern(item.name) ?: ConsumptionPattern(itemName = item.name, unit = item.unit)
             val now = System.currentTimeMillis()
+            val interval = if (pattern.lastConsumedTimestamp > 0) (now - pattern.lastConsumedTimestamp) else 0L
+            val newAvg = if (interval > 0) {
+                if (pattern.averageIntervalDays > 0) (pattern.averageIntervalDays + (interval / 86400000.0)) / 2.0
+                else interval / 86400000.0
+            } else pattern.averageIntervalDays
+
+            dao.insertConsumptionPattern(pattern.copy(
+                totalConsumed = pattern.totalConsumed + 1,
+                lastConsumedTimestamp = now,
+                averageIntervalDays = newAvg,
+                predictedNextNeed = now + (newAvg * 86400000.0).toLong()
+            ))
+
+            val roundedConsumed = kotlin.math.round(consumedAmount * 100.0) / 100.0
+            val remaining = kotlin.math.round((currentQty - roundedConsumed) * 100.0) / 100.0
 
             dao.insertConsumedItem(ConsumedItem(
                 name = item.name,
-                quantity = maxOf(1, consumedAmount.toInt()),
+                quantity = maxOf(1, roundedConsumed.toInt()),
                 unit = item.unit,
                 category = item.category,
-                kcal = (item.kcal * (consumedAmount / currentQty.coerceAtLeast(1.0))).toInt()
+                kcal = (item.kcal * (roundedConsumed / currentQty.coerceAtLeast(0.001))).toInt()
             ))
 
-            val remaining = currentQty - consumedAmount
-            val newQty = remaining.toInt()
-            if (newQty >= 1) {
-                dao.updateItem(item.copy(quantity = newQty))
-                if (needsPartialRestock(item.minStock, newQty)) {
-                    addToShoppingList(ShoppingItem(name = item.name, quantity = (item.minStock - newQty + 1).coerceAtLeast(1), unit = item.unit, category = item.category, urgency = "STOCK", note = "Mindestbestand unterschritten"))
-                }
-            } else {
+            if (remaining <= 0.001) {
                 dao.deleteItem(item)
-                if (needsPartialRestock(item.minStock, 0)) {
+                if (needsPartialRestock(item.minStock, 0.0)) {
                     addToShoppingList(ShoppingItem(name = item.name, quantity = item.minStock.coerceAtLeast(1), unit = item.unit, category = item.category, urgency = "STOCK", note = "Teilmenge aufgebraucht"))
                 }
+            } else {
+                dao.updateItem(item.copy(quantity = remaining))
+                if (needsPartialRestock(item.minStock, remaining)) {
+                    val needed = (item.minStock - remaining.toInt() + 1).coerceAtLeast(1)
+                    addToShoppingList(ShoppingItem(name = item.name, quantity = needed, unit = item.unit, category = item.category, urgency = "STOCK", note = "Mindestbestand unterschritten"))
+                }
             }
-            logAction("Teilmenge verbraucht ($consumedAmount)", item.name)
+            logAction("Teilmenge verbraucht (${com.example.myapplication.data.CurrencyFormatter.formatQuantity(roundedConsumed)})", item.name)
         }
     }
 
@@ -2215,7 +2181,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             dao.insertWastedItem(WastedItem(
                 name = item.name,
                 price = item.price,
-                quantity = item.quantity,
+                quantity = item.quantity.toInt().coerceAtLeast(1),
                 unit = item.unit,
                 category = item.category,
                 brand = item.brand ?: "",
@@ -2427,7 +2393,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
             val fridgeItem = FridgeItem(
                 name = item.name,
-                quantity = item.quantity,
+                quantity = item.quantity.toDouble(),
                 unit = item.unit,
                 category = cat.displayName,
                 storageLocation = targetLocation,
@@ -2454,7 +2420,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 val expiryMs = System.currentTimeMillis() + (cat.expiryDays * 24 * 60 * 60 * 1000L)
                 val fridgeItem = FridgeItem(
                     name = item.name,
-                    quantity = item.quantity,
+                    quantity = item.quantity.toDouble(),
                     unit = item.unit,
                     category = cat.displayName,
                     storageLocation = targetLocation,
@@ -3237,7 +3203,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                     val item = FridgeItem(
                         name = p.name,
                         price = p.price,
-                        quantity = p.quantity,
+                        quantity = p.quantity.toDouble(),
                         unit = p.unit.ifBlank { if (p.rawText?.contains("kg", true) == true) "kg" else "Stk." },
                         barcode = p.barcode,
                         notes = itemNotes,
@@ -3568,7 +3534,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         val expiryDate = item.purchaseDate + (expiryDays * 24 * 60 * 60 * 1000)
 
         var unit = learnedEntry?.defaultUnit ?: if (item.unit == "Stk." || item.unit.isBlank()) {
-            KassenzettelParser.determineSmartUnit(name, item.price, item.quantity, item.notes)
+            KassenzettelParser.determineSmartUnit(name, item.price, item.quantity.toInt().coerceAtLeast(1), item.notes)
         } else {
             item.unit
         }
@@ -3680,7 +3646,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 }
 
                 val item = FridgeItem(
-                    name = p.name, price = p.price, quantity = p.quantity, unit = p.unit, barcode = p.barcode,
+                    name = p.name, price = p.price, quantity = p.quantity.toDouble(), unit = p.unit, barcode = p.barcode,
                     imageUrl = p.imageUrl, allergens = p.allergens, kcal = p.kcal,
                     notes = itemNotes,
                     boundingBox = p.boundingBox, purchaseDate = purchaseDateMillis,
@@ -3860,7 +3826,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                             val item = FridgeItem(
                                 name = scanResult.name,
                                 brand = scanResult.brand,
-                                quantity = scanResult.quantity,
+                                quantity = scanResult.quantity.toDouble(),
                                 unit = scanResult.unit,
                                 imageUrl = scanResult.imageUrl,
                                 nutriScore = scanResult.nutriScore ?: cached?.nutriScore.orEmpty(),

@@ -31,7 +31,7 @@ data class FridgeItem(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
     @ColumnInfo(name = "item_name")
     var name: String,
-    var quantity: Int = 1,
+    var quantity: Double = 1.0,
     var unit: String = "Stk.",
     var category: String = "Sonstiges",
     @ColumnInfo(name = "expiry_date")

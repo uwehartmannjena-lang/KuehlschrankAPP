@@ -46,7 +46,7 @@ class FoodRadarSyncTest {
     }
 
     @Test fun cleanupProtectsSourceAndChecksPreview() {
-        val other = original.copy(id = "other", quantity = 2)
+        val other = original.copy(id = "other", quantity = 2.0)
         fun groups(second: FridgeItem) = InventoryCleanupHelper.buildDuplicateGroups(
             listOf(original, second), emptyMap()
         )
@@ -55,7 +55,7 @@ class FoodRadarSyncTest {
         assertTrue(groups(other.copy(receiptId = "different")).isEmpty())
         assertTrue(groups(other.copy(expiryDate = 20L)).isEmpty())
         val preview = groups(other)
-        assertEquals(3, preview.single().mergedQuantity)
+        assertEquals(3.0, preview.single().mergedQuantity, 0.001)
         val current = listOf(original, other.copy(lastModified = 3L)).associateBy { it.id }
         assertTrue(runCatching {
             InventoryCleanupHelper.validatePreview(current, emptyList(), preview)

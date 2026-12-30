@@ -291,7 +291,7 @@ object StatisticsHelper {
             val list = map[loc] ?: emptyList()
             LocationStats(
                 location = loc,
-                count = list.sumOf { it.quantity },
+                count = list.sumOf { it.quantity }.toInt(),
                 totalValue = Math.round(list.sumOf { it.price * it.quantity } * 100.0) / 100.0
             )
         }
@@ -303,7 +303,7 @@ object StatisticsHelper {
 
         return items.groupBy { it.category }
             .map { (cat, list) ->
-                val count = list.sumOf { it.quantity }
+                val count = list.sumOf { it.quantity }.toInt()
                 val catValue = list.sumOf { it.price * it.quantity }
                 val pct = if (totalValue > 0.0) (catValue / totalValue) * 100.0 else 0.0
                 CategoryStats(
@@ -360,7 +360,7 @@ object StatisticsHelper {
         if (items.isEmpty()) return NutritionStats(0.0, 0.0, 0, 0.0)
         
         val totalItems = items.sumOf { it.quantity }
-        if (totalItems == 0) return NutritionStats(0.0, 0.0, 0, 0.0)
+        if (totalItems <= 0.0) return NutritionStats(0.0, 0.0, 0, 0.0)
 
         val veganCount = items.filter { it.isVegan }.sumOf { it.quantity }
         val organicCount = items.filter { it.isOrganic }.sumOf { it.quantity }
@@ -368,9 +368,9 @@ object StatisticsHelper {
         val totalProtein = items.sumOf { it.protein * it.quantity }
 
         return NutritionStats(
-            veganPercentage = Math.round((veganCount.toDouble() / totalItems) * 1000.0) / 10.0,
-            organicPercentage = Math.round((organicCount.toDouble() / totalItems) * 1000.0) / 10.0,
-            totalKcal = totalKcal,
+            veganPercentage = Math.round((veganCount / totalItems) * 1000.0) / 10.0,
+            organicPercentage = Math.round((organicCount / totalItems) * 1000.0) / 10.0,
+            totalKcal = totalKcal.toInt(),
             averageProtein = Math.round((totalProtein / totalItems) * 10.0) / 10.0
         )
     }
