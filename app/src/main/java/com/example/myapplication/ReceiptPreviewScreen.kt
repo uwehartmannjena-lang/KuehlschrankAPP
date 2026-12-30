@@ -157,6 +157,8 @@ fun ReceiptPreviewScreen(
     val isAiScanning by viewModel.isAiScanning.collectAsState()
     val isAiReanalyzing by viewModel.isAiReanalyzing.collectAsState()
     val aiReanalysisNotice by viewModel.aiReanalysisNotice.collectAsState()
+    val analysisMode by viewModel.receiptAnalysisMode.collectAsState()
+    val canUndoAiReanalysis by viewModel.canUndoAiReanalysis.collectAsState()
     val isProcessing by viewModel.isProcessing.collectAsState()
     val processingStatus by viewModel.processingStatus.collectAsState()
     val processingProgress by viewModel.processingProgress.collectAsState()
@@ -465,6 +467,9 @@ fun ReceiptPreviewScreen(
                     onReanalyzeWithAi = { viewModel.reanalyzeWithGemini() },
                     aiNoticeMessage = aiReanalysisNotice,
                     onDismissAiNotice = { viewModel.dismissAiReanalysisNotice() },
+                    analysisMode = analysisMode,
+                    canUndoAiReanalysis = canUndoAiReanalysis,
+                    onUndoAiReanalysis = { viewModel.undoLastAiReanalysis() },
                     onShowUnclearLines = {
                         focusedProductIndex = scannedProducts.indices.firstOrNull {
                             scannedProducts[it].confidence < 0.85f || scannedProducts[it].boundingBox == null
@@ -1346,6 +1351,9 @@ fun ReceiptTotalComparisonBanner(
     aiNoticeMessage: String? = null,
     onDismissAiNotice: (() -> Unit)? = null,
     onShowUnclearLines: () -> Unit = {},
+    analysisMode: com.example.myapplication.data.ReceiptAnalysisMode = com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER,
+    canUndoAiReanalysis: Boolean = false,
+    onUndoAiReanalysis: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val summary = remember(itemsSum, detectedTotal, depositSum, discountSum) {
@@ -1388,6 +1396,56 @@ fun ReceiptTotalComparisonBanner(
         shape = RoundedCornerShape(10.dp)
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = when (analysisMode) {
+                        com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_NANO -> MaterialTheme.colorScheme.tertiaryContainer
+                        com.example.myapplication.data.ReceiptAnalysisMode.CLOUD_EXPLICIT -> MaterialTheme.colorScheme.primaryContainer
+                        else -> MaterialTheme.colorScheme.secondaryContainer
+                    }
+                ) {
+                    Text(
+                        text = analysisMode.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = when (analysisMode) {
+                            com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_NANO -> MaterialTheme.colorScheme.onTertiaryContainer
+                            com.example.myapplication.data.ReceiptAnalysisMode.CLOUD_EXPLICIT -> MaterialTheme.colorScheme.onPrimaryContainer
+                            else -> MaterialTheme.colorScheme.onSecondaryContainer
+                        },
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+
+                if (canUndoAiReanalysis && onUndoAiReanalysis != null) {
+                    OutlinedButton(
+                        onClick = onUndoAiReanalysis,
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                        modifier = Modifier.height(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Korrektur rückgängig",
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "Korrektur rückgängig",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
             // FIX: Kurzer, schließbarer Inline-Hinweis oben im Banner statt Toast über dem Speichern-Button.
             if (!aiNoticeMessage.isNullOrBlank()) {
                 Surface(

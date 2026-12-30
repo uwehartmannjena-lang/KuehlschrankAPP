@@ -69,6 +69,16 @@ data class ProductSuggestion(
 
 typealias ReceiptViewModel = ReceiptScanViewModel
 
+data class AiReanalysisSnapshotProducts(
+    val products: List<Product>,
+    val purchaseDate: Long,
+    val dateDetected: Boolean,
+    val receiptTotal: Double,
+    val depositSum: Double,
+    val discountSum: Double,
+    val analysisMode: com.example.myapplication.data.ReceiptAnalysisMode
+)
+
 // FIX: Voice-to-Fridge, OFF-Auto-Kategorisierung und Kamera-MHD-Scan integriert.
 // FIX: Automatisierter E-Mail-Abruf und PDF-Extraktion für digitale Kassenbons implementiert.
 // FIX: Erweiterte Einstellungen für KI-Zwang, Auto-Clean, Budget-Limits und Löschen des Lern-Caches integriert.
@@ -104,6 +114,9 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
     val isRetakingPage = MutableStateFlow(false)
     val isAiReanalyzing = MutableStateFlow(false)
     val aiReanalysisNotice = MutableStateFlow<String?>(null)
+    val receiptAnalysisMode = MutableStateFlow<com.example.myapplication.data.ReceiptAnalysisMode>(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER)
+    val canUndoAiReanalysis = MutableStateFlow(false)
+    private val _aiReanalysisSnapshot = MutableStateFlow<AiReanalysisSnapshotProducts?>(null)
 
     private val cachedPageOcrLines = mutableListOf<List<String>>()
     private val cachedPageLinePositions = mutableListOf<List<KassenzettelParser.OcrLinePosition>>()
@@ -111,6 +124,20 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
 
     fun dismissAiReanalysisNotice() {
         aiReanalysisNotice.value = null
+    }
+
+    fun undoLastAiReanalysis() {
+        val snapshot = _aiReanalysisSnapshot.value ?: return
+        _scannedProducts.value = snapshot.products
+        detectedPurchaseDate.value = snapshot.purchaseDate
+        isPurchaseDateDetected.value = snapshot.dateDetected
+        detectedReceiptTotal.value = snapshot.receiptTotal
+        detectedDepositSum.value = snapshot.depositSum
+        detectedDiscountSum.value = snapshot.discountSum
+        receiptAnalysisMode.value = snapshot.analysisMode
+        _aiReanalysisSnapshot.value = null
+        canUndoAiReanalysis.value = false
+        aiReanalysisNotice.value = "KI-Korrektur rückgängig gemacht."
     }
 
     // FIX: Alle Scan-Zwischenstände zu Beginn jedes neuen Scans sauber zurücksetzen (kein Übertrag alter Zähler/Summen/Hinweise).
@@ -132,6 +159,9 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         lastConfirmedOverlaps = emptyList()
         aiReanalysisNotice.value = null
         duplicateReceiptWarning.value = null
+        _aiReanalysisSnapshot.value = null
+        canUndoAiReanalysis.value = false
+        receiptAnalysisMode.value = com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER
     }
 
     fun setReceiptPagesAndTotals(
@@ -599,7 +629,18 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                             isPurchaseDateDetected.value = true
                         }
                         if (changedCount > 0) {
+                            _aiReanalysisSnapshot.value = AiReanalysisSnapshotProducts(
+                                products = currentProducts,
+                                purchaseDate = detectedPurchaseDate.value,
+                                dateDetected = isPurchaseDateDetected.value,
+                                receiptTotal = detectedReceiptTotal.value,
+                                depositSum = detectedDepositSum.value,
+                                discountSum = detectedDiscountSum.value,
+                                analysisMode = receiptAnalysisMode.value
+                            )
+                            canUndoAiReanalysis.value = true
                             _scannedProducts.value = enriched
+                            receiptAnalysisMode.value = if (repo.lastUsedLocalGeminiNano) com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_NANO else if (effectiveApiKey != null) com.example.myapplication.data.ReceiptAnalysisMode.CLOUD_EXPLICIT else com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER
                         }
                         aiReanalysisNotice.value = bannerText
                     }
@@ -607,7 +648,6 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         fetchOffImagesAsync(enriched)
                     }
                 } else {
-                    // Stufe 2: Vollwertige lokale Offline-Neuauswertung OHNE API-Key (immer funktionsfähig)
                     val learnedCorrections = try {
                         dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
                     } catch (_: Exception) {
@@ -628,7 +668,6 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                             detectedPurchaseDate.value = offlineResult.purchaseDate
                             isPurchaseDateDetected.value = true
                         }
-                        // FIX: Bereits erkannte Bon-Summe und Rabatte niemals durch berechnete Artikel-Summe oder 0,00 überschreiben.
                         if (detectedReceiptTotal.value <= 0.0 && offlineResult.detectedTotal > 0.0) {
                             detectedReceiptTotal.value = offlineResult.detectedTotal
                         }
@@ -639,7 +678,18 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                             detectedDiscountSum.value = offlineResult.discountSum
                         }
                         if (offlineResult.improvedCount > 0 && offlineResult.products.isNotEmpty()) {
+                            _aiReanalysisSnapshot.value = AiReanalysisSnapshotProducts(
+                                products = currentProducts,
+                                purchaseDate = detectedPurchaseDate.value,
+                                dateDetected = isPurchaseDateDetected.value,
+                                receiptTotal = detectedReceiptTotal.value,
+                                depositSum = detectedDepositSum.value,
+                                discountSum = detectedDiscountSum.value,
+                                analysisMode = receiptAnalysisMode.value
+                            )
+                            canUndoAiReanalysis.value = true
                             _scannedProducts.value = offlineResult.products
+                            receiptAnalysisMode.value = com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER
                             aiReanalysisNotice.value = "Lokal ohne API optimiert (${offlineResult.improvedCount} Artikel/Namen verbessert)."
                         } else {
                             aiReanalysisNotice.value = NO_LOCAL_IMPROVEMENTS_MESSAGE

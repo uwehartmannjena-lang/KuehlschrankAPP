@@ -318,8 +318,10 @@ class GeminiRepository(
         }
     }
 
-    suspend fun analyzeReceiptText(rawOcrText: String): List<Product> = withContext(Dispatchers.IO) {
-        val model = generativeModel
+    suspend fun analyzeReceiptText(
+        rawOcrText: String,
+        allowCloudFallback: Boolean = false
+    ): List<Product> = withContext(Dispatchers.IO) {
         try {
             val prompt = """
                 Korrigiere diesen fehlerhaften OCR-Kassenbon-Text für eine Kühlschrank-App.
@@ -339,16 +341,12 @@ class GeminiRepository(
                 $rawOcrText
             """.trimIndent()
 
-            // FIX: Leeren Platzhalter durch echten lokalen Gemini-Nano-Aufruf (ML Kit GenAI Prompt API) ersetzt – komplett ohne API-Key.
-            val localResponse = runLocalGeminiNano(prompt)
-            val textResponse = if (localResponse.isNotBlank()) {
-                localResponse
-            } else if (model != null) {
-                val response = model.generateContent(prompt)
-                response.text ?: ""
-            } else {
-                ""
-            }
+            // FIX: Lokale Neuauswertung bleibt lokal; Cloud nur bei ausdrücklich erlaubtem Aufruf mit Schlüssel.
+            val textResponse = ReceiptTextReanalysisPolicy.chooseResponse(
+                allowCloudFallback = allowCloudFallback,
+                local = { runLocalGeminiNano(prompt) },
+                cloud = { generativeModel?.generateContent(prompt)?.text.orEmpty() }
+            )
 
             if (textResponse.isBlank()) return@withContext emptyList()
 

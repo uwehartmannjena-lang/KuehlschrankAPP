@@ -465,6 +465,26 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     val isRetakingPage = mutableStateOf(false)
     val isAiReanalyzing = mutableStateOf(false)
     val aiReanalysisNotice = mutableStateOf<String?>(null)
+    val receiptAnalysisMode = mutableStateOf<com.example.myapplication.data.ReceiptAnalysisMode>(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER)
+    val aiReanalysisSnapshot = mutableStateOf<com.example.myapplication.data.AiReanalysisSnapshot?>(null)
+    val canUndoAiReanalysis = androidx.compose.runtime.derivedStateOf { aiReanalysisSnapshot.value != null }
+
+    fun undoLastAiReanalysis() {
+        val snapshot = aiReanalysisSnapshot.value ?: return
+        importCandidates.value = snapshot.candidates
+        recognizedCount.intValue = snapshot.candidates.size
+        selectedItems.value = snapshot.selectedIds
+        detectedPurchaseDate.value = snapshot.purchaseDate
+        isPurchaseDateDetected.value = snapshot.dateDetected
+        detectedReceiptTotal.value = snapshot.receiptTotal
+        detectedDepositSum.value = snapshot.depositSum
+        detectedDiscountSum.value = snapshot.discountSum
+        if (snapshot.analysisMode != null) {
+            receiptAnalysisMode.value = snapshot.analysisMode
+        }
+        aiReanalysisSnapshot.value = null
+        aiReanalysisNotice.value = "KI-Korrektur rückgängig gemacht."
+    }
 
     private val cachedImportPageLines = mutableListOf<List<String>>()
     private val cachedImportPagePositions = mutableListOf<List<KassenzettelParser.OcrLinePosition>>()
@@ -517,6 +537,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     fun reanalyzeWithGemini(apiKey: String? = null) {
         if (isAiReanalyzing.value) return
         val currentItems = importCandidates.value
+        val previousSelection = selectedItems.value
+        val previousIds = currentItems.map { it.id }.toSet()
         val textToAnalyze = stitchedReceiptText.value.ifBlank {
             currentItems.joinToString("\n") { item ->
                 "${item.name} ${String.format(java.util.Locale.GERMANY, "%.2f", item.price)}"
@@ -532,7 +554,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         aiReanalysisNotice.value = null
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val resolvedApiKey = apiKey?.takeIf { it.isNotBlank() } ?: SettingsViewModel.getGeminiApiKey(applicationContext)
+                val resolvedApiKey = com.example.myapplication.data.ReceiptTextReanalysisPolicy.explicitCloudKey(apiKey)
                 val repo = GeminiRepository(applicationContext, resolvedApiKey)
                 val existingAsProducts = currentItems.map { item ->
                     Product(
@@ -551,7 +573,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 }
 
                 val aiProducts = try {
-                    repo.analyzeReceiptText(textToAnalyze)
+                    repo.analyzeReceiptText(textToAnalyze, allowCloudFallback = resolvedApiKey != null)
                 } catch (e: Exception) {
                     AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.PARSER, "Gemini-Aufruf fehlgeschlagen (${e.javaClass.simpleName}) – Offline-Fallback aktiv")
                     emptyList()
@@ -584,17 +606,26 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                             detectedPurchaseDate.value = targetDate
                             isPurchaseDateDetected.value = true
                         }
-                        // FIX: Artikelliste inline ohne Vollbild-Ladeoverlay ("Kassenbon wird analysiert...") aktualisieren.
                         if (changedCount > 0) {
+                            aiReanalysisSnapshot.value = com.example.myapplication.data.AiReanalysisSnapshot(
+                                candidates = currentItems,
+                                selectedIds = previousSelection,
+                                purchaseDate = detectedPurchaseDate.value,
+                                dateDetected = isPurchaseDateDetected.value,
+                                receiptTotal = detectedReceiptTotal.value,
+                                depositSum = detectedDepositSum.value,
+                                discountSum = detectedDiscountSum.value,
+                                analysisMode = receiptAnalysisMode.value
+                            )
                             val updatedCandidates = mergeReanalyzedCandidatesInline(currentItems, dedupedAi, targetDate)
                             importCandidates.value = updatedCandidates
                             recognizedCount.intValue = updatedCandidates.size
-                            selectedItems.value = updatedCandidates.map { it.id }.toSet()
+                            selectedItems.value = updatedCandidates.filter { it.id in previousSelection || it.id !in previousIds }.map { it.id }.toSet()
+                            receiptAnalysisMode.value = if (repo.lastUsedLocalGeminiNano) com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_NANO else if (resolvedApiKey != null) com.example.myapplication.data.ReceiptAnalysisMode.CLOUD_EXPLICIT else com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER
                         }
                         aiReanalysisNotice.value = bannerText
                     }
                 } else {
-                    // Stufe 2: Vollwertige lokale Offline-Neuauswertung OHNE API-Key
                     val learnedMap = try {
                         dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
                     } catch (_: Exception) {
@@ -615,7 +646,6 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                             detectedPurchaseDate.value = offlineResult.purchaseDate
                             isPurchaseDateDetected.value = true
                         }
-                        // FIX: Bereits erkannte Bon-Summe und Rabatte niemals durch Artikel-Summe oder 0,00 überschreiben.
                         if (detectedReceiptTotal.value <= 0.0 && offlineResult.detectedTotal > 0.0) {
                             detectedReceiptTotal.value = offlineResult.detectedTotal
                         }
@@ -626,6 +656,16 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                             detectedDiscountSum.value = offlineResult.discountSum
                         }
                         if (offlineResult.improvedCount > 0 && offlineResult.products.isNotEmpty()) {
+                            aiReanalysisSnapshot.value = com.example.myapplication.data.AiReanalysisSnapshot(
+                                candidates = currentItems,
+                                selectedIds = previousSelection,
+                                purchaseDate = detectedPurchaseDate.value,
+                                dateDetected = isPurchaseDateDetected.value,
+                                receiptTotal = detectedReceiptTotal.value,
+                                depositSum = detectedDepositSum.value,
+                                discountSum = detectedDiscountSum.value,
+                                analysisMode = receiptAnalysisMode.value
+                            )
                             val updatedCandidates = mergeReanalyzedCandidatesInline(
                                 currentItems,
                                 offlineResult.products,
@@ -633,7 +673,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                             )
                             importCandidates.value = updatedCandidates
                             recognizedCount.intValue = updatedCandidates.size
-                            selectedItems.value = updatedCandidates.map { it.id }.toSet()
+                            selectedItems.value = updatedCandidates.filter { it.id in previousSelection || it.id !in previousIds }.map { it.id }.toSet()
+                            receiptAnalysisMode.value = com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER
                             aiReanalysisNotice.value = "Lokal ohne API optimiert (${offlineResult.improvedCount} Artikel/Namen verbessert)."
                         } else {
                             aiReanalysisNotice.value = ReceiptScanViewModel.NO_LOCAL_IMPROVEMENTS_MESSAGE
@@ -821,8 +862,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             val matchesSearch = criteria.searchInput.isBlank() || item.name.contains(criteria.searchInput, ignoreCase = true)
             val matchesExpiry = when (criteria.filterExpiryDays) {
                 0 -> true
-                -1 -> item.expiryDate?.let { expiry -> expiry < now } == true
-                else -> item.expiryDate?.let { expiry -> (expiry - now) < TimeUnit.DAYS.toMillis(criteria.filterExpiryDays.toLong()) } == true
+                -1 -> item.expiryDate?.let { expiry -> com.example.myapplication.data.ExpiryDateHelper.isExpired(expiry, now) } == true
+                else -> item.expiryDate?.let { expiry -> com.example.myapplication.data.ExpiryDateHelper.isExpiringSoon(expiry, thresholdDays = criteria.filterExpiryDays, nowMs = now) } == true
             }
             val matchesCategoryFilter = when (criteria.filterCategory) {
                 null, "Alle Kategorien" -> true
@@ -833,7 +874,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             }
             val locFilter = criteria.filterLocation
             val matchesLocation = if (locFilter == "BALD_ABLAUFEND") {
-                item.expiryDate?.let { expiry -> (expiry - now) < threeDaysMs } == true
+                item.expiryDate?.let { expiry -> com.example.myapplication.data.ExpiryDateHelper.isExpiringSoon(expiry, thresholdDays = 3, nowMs = now) } == true
             } else {
                 locFilter == null || item.storageLocation.equals(locFilter, ignoreCase = true)
             }
@@ -860,10 +901,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         if (total == 0) return@map FreshnessUiState()
 
         val now = System.currentTimeMillis()
-        val threeDaysMs = TimeUnit.DAYS.toMillis(3)
 
-        val expiredCount = items.count { it.expiryDate?.let { expiry -> expiry < now } == true }
-        val expiringCount = items.count { it.expiryDate?.let { expiry -> (expiry - now) in 0..threeDaysMs } == true }
+        val expiredCount = items.count { it.expiryDate?.let { expiry -> com.example.myapplication.data.ExpiryDateHelper.isExpired(expiry, now) } == true }
+        val expiringCount = items.count { it.expiryDate?.let { expiry -> com.example.myapplication.data.ExpiryDateHelper.isExpiringSoon(expiry, thresholdDays = 3, nowMs = now) } == true }
         val freshCount = (total - expiredCount - expiringCount).coerceAtLeast(0)
         val freshPct = if (total > 0) ((freshCount.toDouble() / total) * 100).toInt() else 100
 

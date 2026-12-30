@@ -461,10 +461,10 @@
     <string name="scan_log_desc">Scan-Protokoll öffnen</string>
     <string name="scan_log_send_dev">An Entwickler senden</string>
     <string name="scan_log_privacy_hint">Sensible Zahlungs- und Adressdaten werden automatisch geschwärzt. Du prüfst die E-Mail vor dem Absenden selbst.</string>
-    <string name="mhd_expired_ago">abgelaufen vor %1$d T.</string>
-    <string name="mhd_expired_today">heute ablaufend</string>
-    <string name="mhd_tomorrow">noch 1 Tag</string>
-    <string name="mhd_days_left">noch %1$d Tage</string>
+    <string name="mhd_expired_ago">Vor %1$d Tagen abgelaufen</string>
+    <string name="mhd_expired_today">Läuft heute ab</string>
+    <string name="mhd_tomorrow">Läuft morgen ab</string>
+    <string name="mhd_days_left">Noch %1$d Tage</string>
     <string name="mhd_unlimited">Unbefristet</string>
     <string name="status_opened">ANGEBROCHEN</string>
     <string name="status_check">PRÜFEN</string>

@@ -2031,8 +2031,31 @@ fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                val titleText = if (isProcessing) "Kassenbon wird analysiert..." else "Vorschau (${viewModel.recognizedCount.intValue} Artikel)"
-                Text(titleText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Column {
+                    val titleText = if (isProcessing) "Kassenbon wird analysiert..." else "Vorschau (${viewModel.recognizedCount.intValue} Artikel)"
+                    Text(titleText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = when (viewModel.receiptAnalysisMode.value) {
+                            com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_NANO -> MaterialTheme.colorScheme.tertiaryContainer
+                            com.example.myapplication.data.ReceiptAnalysisMode.CLOUD_EXPLICIT -> MaterialTheme.colorScheme.primaryContainer
+                            else -> MaterialTheme.colorScheme.secondaryContainer
+                        },
+                        modifier = Modifier.padding(top = 2.dp)
+                    ) {
+                        Text(
+                            text = viewModel.receiptAnalysisMode.value.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = when (viewModel.receiptAnalysisMode.value) {
+                                com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_NANO -> MaterialTheme.colorScheme.onTertiaryContainer
+                                com.example.myapplication.data.ReceiptAnalysisMode.CLOUD_EXPLICIT -> MaterialTheme.colorScheme.onPrimaryContainer
+                                else -> MaterialTheme.colorScheme.onSecondaryContainer
+                            },
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
                 if (!isProcessing && candidates.isNotEmpty()) {
                     IconButton(onClick = {
                         val reportText = buildString {
@@ -2065,6 +2088,16 @@ fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (viewModel.canUndoAiReanalysis.value) {
+                    OutlinedButton(
+                        onClick = { viewModel.undoLastAiReanalysis() },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Icon(Icons.Default.Refresh, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Korrektur rückgängig", fontSize = 12.sp)
+                    }
+                }
                 OutlinedButton(
                     onClick = {
                         val reportText = buildString {
