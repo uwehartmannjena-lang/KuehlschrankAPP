@@ -17,3 +17,6 @@
 local.properties
 .aider*
 .kotlin/
+auto_backups/
+.proxyai/checkpoints/
+
