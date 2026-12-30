@@ -28,6 +28,7 @@ import com.example.myapplication.data.MarketProductDatabase
 import com.example.myapplication.data.MarketProductEntry
 import com.example.myapplication.data.OpenFoodFactsRepository
 import com.example.myapplication.data.Product
+import com.example.myapplication.data.ReceiptTextReanalysisPolicy
 import com.example.myapplication.data.SyncManager
 import com.example.myapplication.data.UserLearnedCorrection
 import com.google.android.gms.tasks.Tasks
@@ -109,6 +110,18 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
     private val cachedPageLinePositions = mutableListOf<List<KassenzettelParser.OcrLinePosition>>()
     private var lastConfirmedOverlaps: List<KassenzettelParser.PageOverlap> = emptyList()
 
+    // FIX: Eine Neuauswertung kann mit ihren Summen und ihrer Herkunft zurückgenommen werden.
+    val reanalysisSource = MutableStateFlow("Lokal mit Parser")
+    val canUndoReanalysis = MutableStateFlow(false)
+    private var undoReanalysisAction: (() -> Unit)? = null
+
+    fun undoLastReanalysis() {
+        if (isAiReanalyzing.value) return
+        undoReanalysisAction?.invoke()
+        undoReanalysisAction = null
+        canUndoReanalysis.value = false
+    }
+
     fun dismissAiReanalysisNotice() {
         aiReanalysisNotice.value = null
     }
@@ -125,6 +138,9 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         isPurchaseDateDetected.value = false
         removedOverlapCount.value = 0
         stitchedReceiptText.value = ""
+        undoReanalysisAction = null
+        canUndoReanalysis.value = false
+        reanalysisSource.value = "Lokal mit Parser"
         uncertainPageTransitions.value = emptyList()
         isRetakingPage.value = false
         cachedPageOcrLines.clear()
@@ -554,6 +570,29 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
             return
         }
 
+        val beforeText = stitchedReceiptText.value
+        val beforeDate = detectedPurchaseDate.value
+        val beforeDateFound = isPurchaseDateDetected.value
+        val beforeTotal = detectedReceiptTotal.value
+        val beforeDeposit = detectedDepositSum.value
+        val beforeDiscount = detectedDiscountSum.value
+        val beforeSource = reanalysisSource.value
+        val beforeNotice = aiReanalysisNotice.value
+        val beforeItems = _scannedProducts.value.map { it.copy() }
+
+        undoReanalysisAction = undo@{
+            if (stitchedReceiptText.value != beforeText) return@undo
+            _scannedProducts.value = beforeItems
+            detectedPurchaseDate.value = beforeDate
+            isPurchaseDateDetected.value = beforeDateFound
+            detectedReceiptTotal.value = beforeTotal
+            detectedDepositSum.value = beforeDeposit
+            detectedDiscountSum.value = beforeDiscount
+            reanalysisSource.value = beforeSource
+            aiReanalysisNotice.value = beforeNotice
+        }
+        canUndoReanalysis.value = true
+        isAiReanalyzing.value = true
         viewModelScope.launch(Dispatchers.IO) {
             withContext(Dispatchers.Main) {
                 isAiReanalyzing.value = true
@@ -561,11 +600,14 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
             }
             try {
                 val appContext = getApplication<Application>()
-                val effectiveApiKey = apiKey?.takeIf { it.isNotBlank() } ?: SettingsViewModel.getGeminiApiKey(appContext)
+                // FIX: Lokale Neuauswertung übernimmt keinen gespeicherten Cloud-Schlüssel.
+                val effectiveApiKey = ReceiptTextReanalysisPolicy.explicitCloudKey(apiKey)
                 val repo = com.example.myapplication.data.GeminiRepository(appContext, effectiveApiKey)
 
                 val aiProducts = try {
-                    repo.analyzeReceiptText(textToAnalyze)
+                    repo.analyzeReceiptText(textToAnalyze, allowCloudFallback = effectiveApiKey != null)
+                } catch (cancel: kotlinx.coroutines.CancellationException) {
+                    throw cancel
                 } catch (e: Exception) {
                     AppLogger.log(AppLogger.Level.WARN, AppLogger.Category.PARSER, "Gemini-Aufruf fehlgeschlagen (${e.javaClass.simpleName}) – Offline-Fallback aktiv")
                     emptyList()
@@ -594,6 +636,8 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         else -> "KI-Auswertung abgeschlossen ($changedCount Änderungen)."
                     }
                     withContext(Dispatchers.Main) {
+                        if (stitchedReceiptText.value != beforeText) throw kotlinx.coroutines.CancellationException()
+                        reanalysisSource.value = if (repo.lastUsedLocalGeminiNano) "Lokal mit Nano" else "Ausdrücklich in der Cloud"
                         if (dateFound) {
                             detectedPurchaseDate.value = targetDate
                             isPurchaseDateDetected.value = true
@@ -624,6 +668,8 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         existingDiscountSum = detectedDiscountSum.value
                     )
                     withContext(Dispatchers.Main) {
+                        if (stitchedReceiptText.value != beforeText) throw kotlinx.coroutines.CancellationException()
+                        reanalysisSource.value = "Lokal mit Parser"
                         if (offlineResult.dateDetected) {
                             detectedPurchaseDate.value = offlineResult.purchaseDate
                             isPurchaseDateDetected.value = true
@@ -649,6 +695,8 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         fetchOffImagesAsync(offlineResult.products)
                     }
                 }
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
             } catch (e: Exception) {
                 AppLogger.log(
                     AppLogger.Level.WARN,
@@ -660,6 +708,8 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                     existingProducts = currentProducts
                 )
                 withContext(Dispatchers.Main) {
+                    if (stitchedReceiptText.value != beforeText) throw kotlinx.coroutines.CancellationException()
+                    reanalysisSource.value = "Lokal mit Parser"
                     if (fallback.improvedCount > 0 && fallback.products.isNotEmpty()) {
                         _scannedProducts.value = fallback.products
                         aiReanalysisNotice.value = "Lokal ohne API optimiert (${fallback.improvedCount} Artikel/Namen verbessert)."
@@ -879,6 +929,9 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
 
     // FIX: State-Machine repariert, um Duplikate zu verhindern, und Title-Case-Sanitization für besseres OCR-Matching eingebaut.
     fun setScannedProducts(products: List<Product>) {
+        undoReanalysisAction = null
+        canUndoReanalysis.value = false
+
         val autoCat = autoCategorization.value
         _isScanning.value = true
         _scanStatusText.value = "Artikel werden abgeglichen…"

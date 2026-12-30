@@ -2222,6 +2222,10 @@ fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
                         isAiReanalyzing = viewModel.isAiReanalyzing.value,
                         onReanalyzeWithAi = { viewModel.reanalyzeWithGemini() },
                         aiNoticeMessage = viewModel.aiReanalysisNotice.value,
+                        analysisSource = viewModel.reanalysisSource.value,
+                        canUndo = viewModel.canUndoReanalysis.value,
+                        onUndo = viewModel::undoLastReanalysis,
+                        onCloudReanalysis = { key -> viewModel.reanalyzeWithGemini(key) },
                         onDismissAiNotice = { viewModel.dismissAiReanalysisNotice() },
                         modifier = Modifier.padding(bottom = 6.dp)
                     )

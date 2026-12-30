@@ -464,6 +464,10 @@ fun ReceiptPreviewScreen(
                     isAiReanalyzing = isAiReanalyzing,
                     onReanalyzeWithAi = { viewModel.reanalyzeWithGemini() },
                     aiNoticeMessage = aiReanalysisNotice,
+                    analysisSource = viewModel.reanalysisSource.collectAsState().value,
+                    canUndo = viewModel.canUndoReanalysis.collectAsState().value,
+                    onUndo = viewModel::undoLastReanalysis,
+                    onCloudReanalysis = { key -> viewModel.reanalyzeWithGemini(key) },
                     onDismissAiNotice = { viewModel.dismissAiReanalysisNotice() },
                     onShowUnclearLines = {
                         focusedProductIndex = scannedProducts.indices.firstOrNull {
@@ -1344,6 +1348,10 @@ fun ReceiptTotalComparisonBanner(
     isAiReanalyzing: Boolean = false,
     onReanalyzeWithAi: (() -> Unit)? = null,
     aiNoticeMessage: String? = null,
+    analysisSource: String = "Lokal mit Parser",
+    onCloudReanalysis: ((String) -> Unit)? = null,
+    canUndo: Boolean = false,
+    onUndo: () -> Unit = {},
     onDismissAiNotice: (() -> Unit)? = null,
     onShowUnclearLines: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -1357,7 +1365,32 @@ fun ReceiptTotalComparisonBanner(
         )
     }
 
-    if (!summary.hasReceiptTotal && summary.itemsSum <= 0.0 && aiNoticeMessage.isNullOrBlank()) return
+    val cloudContext = androidx.compose.ui.platform.LocalContext.current
+    var confirmCloud by remember { mutableStateOf(false) }
+    if (confirmCloud) AlertDialog(
+        onDismissRequest = { confirmCloud = false },
+        title = { Text("Bon-Text in der Cloud auswerten?") },
+        text = { Text("Der vollständige erkannte Bon-Text wird an Google Gemini übertragen. Die lokale Auswertung funktioniert ohne diese Übertragung.") },
+        confirmButton = {
+            TextButton(onClick = {
+                confirmCloud = false
+                val key = SettingsViewModel.getGeminiApiKey(cloudContext)
+                if (!key.isNullOrBlank()) onCloudReanalysis?.invoke(key)
+                else android.widget.Toast.makeText(cloudContext, "Bitte zuerst einen API-Schlüssel in den Einstellungen hinterlegen.", android.widget.Toast.LENGTH_LONG).show()
+            }) { Text("Bon-Text senden") }
+        },
+        dismissButton = { TextButton(onClick = { confirmCloud = false }) { Text("Abbrechen") } }
+    )
+    // FIX: Herkunft bleibt sichtbar, auch ohne Summendifferenz oder Hinweisbanner.
+    Column {
+        Text("Bon-Auswertung: $analysisSource", style = MaterialTheme.typography.labelMedium)
+        if (onCloudReanalysis != null) TextButton(enabled = !isAiReanalyzing, onClick = { confirmCloud = true }) {
+            Text("Ausdrücklich in der Cloud auswerten…")
+        }
+        if (canUndo) TextButton(enabled = !isAiReanalyzing, onClick = onUndo) {
+            Text("Letzte KI-Bonkorrektur rückgängig")
+        }
+    }
 
     val showAiReanalyzeButton = onReanalyzeWithAi != null &&
         summary.hasReceiptTotal &&
