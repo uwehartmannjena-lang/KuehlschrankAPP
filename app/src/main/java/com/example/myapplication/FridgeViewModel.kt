@@ -36,10 +36,13 @@ import com.example.myapplication.data.ChefkochHelper
 import com.example.myapplication.data.ConsumedItem
 import com.example.myapplication.data.ConsumptionPattern
 import com.example.myapplication.data.DealWorker
+import com.example.myapplication.data.ExpiryCalendar
+import com.example.myapplication.data.ExpiryDateHelper
 import com.example.myapplication.data.FoodCategory
 import com.example.myapplication.data.FridgeItem
 import com.example.myapplication.data.FridgeItemDao
 import com.example.myapplication.data.GeminiRepository
+import com.example.myapplication.data.InventoryFilters
 import com.example.myapplication.data.ReceiptTextReanalysisPolicy
 import com.example.myapplication.data.Household
 import com.example.myapplication.data.HouseholdLog
@@ -901,16 +904,12 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         }
     ) { items, criteria ->
         val now = System.currentTimeMillis()
-        val threeDaysMs = TimeUnit.DAYS.toMillis(3)
 
         items.filter { item ->
             val matchesHousehold = item.householdId == criteria.householdId || criteria.householdId == "default"
             val matchesSearch = criteria.searchInput.isBlank() || item.name.contains(criteria.searchInput, ignoreCase = true)
-            val matchesExpiry = when (criteria.filterExpiryDays) {
-                0 -> true
-                -1 -> item.expiryDate?.let { expiry -> expiry < now } == true
-                else -> item.expiryDate?.let { expiry -> (expiry - now) < TimeUnit.DAYS.toMillis(criteria.filterExpiryDays.toLong()) } == true
-            }
+            // FIX: MHD-Filter auf lokale Kalendertage vereinheitlicht (MHD == heute nicht als abgelaufen klassifizieren)
+            val matchesExpiry = InventoryFilters.matchesExpiry(item.expiryDate, criteria.filterExpiryDays, now)
             val matchesCategoryFilter = when (criteria.filterCategory) {
                 null, "Alle Kategorien" -> true
                 "Protein" -> item.protein >= 10.0
@@ -920,7 +919,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             }
             val locFilter = criteria.filterLocation
             val matchesLocation = if (locFilter == "BALD_ABLAUFEND") {
-                item.expiryDate?.let { expiry -> (expiry - now) < threeDaysMs } == true
+                // FIX: Bald-ablaufend-Filter auf lokale Kalendertage vereinheitlicht
+                InventoryFilters.matchesExpiry(item.expiryDate, 3, now)
             } else {
                 locFilter == null || item.storageLocation.equals(locFilter, ignoreCase = true)
             }
@@ -947,10 +947,10 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         if (total == 0) return@map FreshnessUiState()
 
         val now = System.currentTimeMillis()
-        val threeDaysMs = TimeUnit.DAYS.toMillis(3)
 
-        val expiredCount = items.count { it.expiryDate?.let { expiry -> expiry < now } == true }
-        val expiringCount = items.count { it.expiryDate?.let { expiry -> (expiry - now) in 0..threeDaysMs } == true }
+        // FIX: MHD-Zähler auf lokale Kalendertage vereinheitlicht (MHD == heute zählt als bald fällig, nicht abgelaufen)
+        val expiredCount = items.count { it.expiryDate?.let { expiry -> ExpiryDateHelper.isExpired(expiry, now) } == true }
+        val expiringCount = items.count { it.expiryDate?.let { expiry -> ExpiryDateHelper.isExpiringSoon(expiry, 3, now) } == true }
         val freshCount = (total - expiredCount - expiringCount).coerceAtLeast(0)
         val freshPct = if (total > 0) ((freshCount.toDouble() / total) * 100).toInt() else 100
 
@@ -1216,8 +1216,10 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             isRecipeLoading.value = true
             com.example.myapplication.data.BackgroundTaskMonitor.updateTask("Generiere Rezeptvorschläge...", "", null)
             val inventory = allFridgeItems.first()
+            val now = System.currentTimeMillis()
+            // FIX: MHD-Prüfung für Rezeptvorschläge auf lokale Kalendertage vereinheitlicht
             val soonExpiring = inventory.filter {
-                it.expiryDate?.let { expiry -> (expiry - System.currentTimeMillis()) < TimeUnit.DAYS.toMillis(4) } == true
+                it.expiryDate?.let { expiry -> ExpiryCalendar.daysRemaining(expiry, now) <= 3 } == true
             }
 
             val suggestions = mutableListOf<String>()
@@ -2083,8 +2085,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         viewModelScope.launch {
             val inventory = allFridgeItems.first()
             val now = System.currentTimeMillis()
+            // FIX: MHD-Prüfung für Resteverwerter auf lokale Kalendertage vereinheitlicht
             val expiringSoon = inventory.filter {
-                it.expiryDate?.let { expiry -> (expiry - now) <= TimeUnit.DAYS.toMillis(3) } == true
+                it.expiryDate?.let { expiry -> ExpiryCalendar.daysRemaining(expiry, now) <= 3 } == true
             }.map { it.name }
 
             val ingredients = if (expiringSoon.isNotEmpty()) expiringSoon else inventory.take(3).map { it.name }

@@ -100,13 +100,15 @@ object EmailProviderConfig {
     )
 
     fun getImapServerForEmail(email: String): String? {
-        val clean = email.trim().lowercase()
+        // FIX: Locale.ROOT für deterministische Kleinschreibung verwendet
+        val clean = email.trim().lowercase(Locale.ROOT)
         val domain = clean.substringAfterLast('@')
         return providers.find { it.domain == domain }?.imapServer
     }
 
     fun getHintForEmail(email: String): String? {
-        val clean = email.trim().lowercase()
+        // FIX: Locale.ROOT für deterministische Kleinschreibung verwendet
+        val clean = email.trim().lowercase(Locale.ROOT)
         val domain = clean.substringAfterLast('@')
         return providers.find { it.domain == domain }?.hint
     }
@@ -667,7 +669,8 @@ class EmailFetchWorker(
         }
 
         internal fun mailKey(host: String, user: String, validity: Long, uid: Long): String {
-            val scope = listOf(host.trim().lowercase(), user.trim(), "INBOX", validity.toString()).joinToString("\u0000")
+            // FIX: Locale.ROOT für deterministische Kleinschreibung verwendet
+            val scope = listOf(host.trim().lowercase(Locale.ROOT), user.trim(), "INBOX", validity.toString()).joinToString("\u0000")
             val digest = java.security.MessageDigest.getInstance("SHA-256").digest(scope.toByteArray())
             return "imap:" + digest.joinToString("") { "%02x".format(it) } + ":$uid"
         }
@@ -844,7 +847,8 @@ class EmailFetchWorker(
                             val attachmentNames = extractAttachmentFilenames(headerText)
                             val hasPdfHint = hasPdfAttachmentHint(headerText)
 
-                            val lowerSubject = mailSubject.lowercase()
+                            // FIX: Locale.ROOT für deterministische Kleinschreibung verwendet
+                            val lowerSubject = mailSubject.lowercase(Locale.ROOT)
                             val hasReceiptTerm = listOf("ebon", "e-bon", "kassenbon", "beleg", "rechnung", "einkauf", "quittung").any { lowerSubject.contains(it) }
                             val isNewsletterOrPromo = listOf("türchen", "adventskalender", "newsletter", "prospekt", "angebote").any { lowerSubject.contains(it) }
 

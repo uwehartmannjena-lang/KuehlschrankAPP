@@ -521,8 +521,8 @@ class GeminiRepository(
 
     private fun getDaysRemaining(expiryDate: Long?): Long {
         if (expiryDate == null) return 999
-        val diff = expiryDate - System.currentTimeMillis()
-        return diff / (1000 * 60 * 60 * 24)
+        // FIX: MHD-Berechnung auf lokale Kalendertage vereinheitlicht
+        return ExpiryCalendar.daysRemaining(expiryDate).toLong()
     }
 
     private data class GeminiFridgeScan(

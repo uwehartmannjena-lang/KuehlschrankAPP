@@ -99,25 +99,17 @@ class ExpiryWorker(private val context: Context, workerParams: WorkerParameters)
         try {
             val dao = AppDatabase.getDatabase(context).fridgeItemDao()
             val now = System.currentTimeMillis()
-            val twoDaysMs = TimeUnit.DAYS.toMillis(2)
             
             val items = dao.getAllFridgeItems().first()
+            // FIX: MHD-Prüfung null-sicher und auf lokale Kalendertage vereinheitlicht (MHD == heute nicht als abgelaufen klassifizieren)
             val expiringInNext2Days = items.filter { item ->
-                item.expiryDate != null && (item.expiryDate!! - now) in 0..twoDaysMs
+                item.expiryDate?.let { expiry -> ExpiryCalendar.daysRemaining(expiry, now) in 0..2 } == true
             }
             val alreadyExpired = items.filter { item ->
-                item.expiryDate != null && (item.expiryDate!! - now) < 0
+                item.expiryDate?.let { expiry -> ExpiryCalendar.daysRemaining(expiry, now) < 0 } == true
             }
-            
-            val todayStart = java.util.Calendar.getInstance().apply {
-                set(java.util.Calendar.HOUR_OF_DAY, 0)
-                set(java.util.Calendar.MINUTE, 0)
-                set(java.util.Calendar.SECOND, 0)
-            }.timeInMillis
-            val tomorrowStart = todayStart + TimeUnit.DAYS.toMillis(1)
-            
             val expiringTodayCount = items.count { item ->
-                item.expiryDate != null && item.expiryDate!! in todayStart..tomorrowStart
+                item.expiryDate?.let { expiry -> ExpiryCalendar.daysRemaining(expiry, now) == 0 } == true
             }
             
             try {

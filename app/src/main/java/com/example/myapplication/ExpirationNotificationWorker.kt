@@ -9,9 +9,12 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.myapplication.data.AppDatabase
+import com.example.myapplication.data.ExpiryCalendar
 import com.example.myapplication.data.FridgeItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
@@ -24,7 +27,15 @@ class ExpirationNotificationWorker(
         try {
             val dao = AppDatabase.getDatabase(applicationContext).fridgeItemDao()
             val now = System.currentTimeMillis()
-            val thresholdMillis = now + TimeUnit.DAYS.toMillis(EXPIRY_WARNING_DAYS)
+            // FIX: Schwellwert auf das Ende des lokalen Ziel-Kalendertags (LocalDate) statt roher Millisekunden berechnen
+            val zone = ZoneId.systemDefault()
+            val thresholdMillis = Instant.ofEpochMilli(now)
+                .atZone(zone)
+                .toLocalDate()
+                .plusDays(EXPIRY_WARNING_DAYS + 1L)
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli() - 1L
 
             val activeExpiringItems = filterActiveExpiringItems(
                 items = dao.getActiveExpiringItemsSync(thresholdMillis),
@@ -49,24 +60,20 @@ class ExpirationNotificationWorker(
 
     private fun updateAppIconBadge(items: List<FridgeItem>, nowMillis: Long) {
         try {
-            val todayStart = Calendar.getInstance().apply {
-                timeInMillis = nowMillis
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }.timeInMillis
-            val tomorrowStart = todayStart + TimeUnit.DAYS.toMillis(1)
+            // FIX: Lokale Kalendertage (ExpiryCalendar) statt roher Millisekunden-Grenzen verwenden
             val expiringTodayCount = items.count { item ->
-                val exp = item.expiryDate
-                exp != null && exp in todayStart..tomorrowStart
+                item.expiryDate?.let { expiry ->
+                    ExpiryCalendar.daysRemaining(expiry, nowMillis) == 0
+                } == true
             }
             if (expiringTodayCount > 0) {
                 me.leolin.shortcutbadger.ShortcutBadger.applyCount(applicationContext, expiringTodayCount)
             } else {
                 me.leolin.shortcutbadger.ShortcutBadger.removeCount(applicationContext)
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            // FIX: Stilles catch durch geloggtes Exception-Handling ersetzt
+            Log.w(TAG, "App-Icon-Badge konnte nicht aktualisiert werden", e)
         }
     }
 
@@ -95,9 +102,13 @@ class ExpirationNotificationWorker(
             nowMillis: Long = System.currentTimeMillis(),
             warningDays: Long = EXPIRY_WARNING_DAYS
         ): List<FridgeItem> {
-            val thresholdMillis = nowMillis + TimeUnit.DAYS.toMillis(warningDays)
+            // FIX: Null-sichere Prüfung ohne !! und konsistenter Abgleich auf lokale Kalendertage (LocalDate)
             return items
-                .filter { !it.isDeleted && it.expiryDate != null && it.expiryDate!! <= thresholdMillis }
+                .filter { item ->
+                    !item.isDeleted && item.expiryDate?.let { expiry ->
+                        ExpiryCalendar.daysRemaining(expiry, nowMillis) <= warningDays
+                    } == true
+                }
                 .sortedBy { it.expiryDate }
         }
 

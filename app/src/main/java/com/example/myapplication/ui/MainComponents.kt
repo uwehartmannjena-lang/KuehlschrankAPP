@@ -2856,14 +2856,14 @@ fun UrgencySummaryCardsRow(
     val (expiredCount, soonCount, totalCount) = remember(allItems) {
         try {
             val now = System.currentTimeMillis()
-            val threeDaysMs = TimeUnit.DAYS.toMillis(3)
             var expired = 0
             var soon = 0
             for (item in allItems) {
                 val exp = item.expiryDate
                 if (exp != null) {
-                    if (exp < now) expired++
-                    else if (exp - now <= threeDaysMs) soon++
+                    // FIX: Dashboard-Zähler auf lokale Kalendertage vereinheitlicht (MHD == heute zählt als bald fällig, nicht abgelaufen)
+                    if (com.example.myapplication.data.ExpiryDateHelper.isExpired(exp, now)) expired++
+                    else if (com.example.myapplication.data.ExpiryDateHelper.isExpiringSoon(exp, 3, now)) soon++
                 }
             }
             Triple(expired, soon, allItems.size)

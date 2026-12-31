@@ -125,7 +125,8 @@ fun PlanScreen(
         inventory
             .filter { item ->
                 item.expiryDate?.let { exp ->
-                    val daysLeft = java.util.concurrent.TimeUnit.MILLISECONDS.toDays(exp - now).toInt()
+                    // FIX: MHD-Berechnung auf lokale Kalendertage vereinheitlicht
+                    val daysLeft = com.example.myapplication.data.ExpiryCalendar.daysRemaining(exp, now)
                     daysLeft <= 3
                 } ?: false
             }
@@ -1028,7 +1029,8 @@ fun AddMissingIngredientsDialog(
 
 fun getItemUrgencyColor(expiryDate: Long?): Color {
     if (expiryDate == null) return Color.Gray
-    val daysLeft = (expiryDate - System.currentTimeMillis()) / (1000 * 60 * 60 * 24)
+    // FIX: MHD-Dringlichkeit auf lokale Kalendertage vereinheitlicht (MHD == heute nicht als überfällig markieren)
+    val daysLeft = com.example.myapplication.data.ExpiryCalendar.daysRemaining(expiryDate)
     return when {
         daysLeft < 0 -> Color(0xFFD32F2F) // Overdue RED
         daysLeft <= 3 -> Color(0xFFFF9800) // Expiring soon ORANGE

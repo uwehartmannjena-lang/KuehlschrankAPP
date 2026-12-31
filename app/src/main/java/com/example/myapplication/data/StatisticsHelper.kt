@@ -236,7 +236,8 @@ object StatisticsHelper {
             if (exp == null) {
                 fresh++
             } else {
-                val daysLeft = TimeUnit.MILLISECONDS.toDays(exp - now).toInt()
+                // FIX: Frische-Zähler auf lokale Kalendertage vereinheitlicht (MHD == heute nicht als abgelaufen zählen)
+                val daysLeft = ExpiryCalendar.daysRemaining(exp, now)
                 when {
                     daysLeft < 0 -> expired++
                     daysLeft <= 3 -> expiringSoon++
