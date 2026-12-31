@@ -684,26 +684,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         confirmedOverlaps = lastConfirmedOverlaps
                     )
                     // FIX: KI-Ergebnis vor Anzeige zwingend gegen manuelle Benutzerkorrekturen (EAN vor Rohname, MANUAL > AI) abgleichen
-                    val resolvedEnriched = enriched.map { p ->
-                        val manual = ProductLearningHelper.getManualCorrection(
-                            dao = dao,
-                            rawName = p.rawText ?: p.name,
-                            barcode = p.barcode
-                        )
-                        if (manual != null) {
-                            p.copy(
-                                name = manual.correctedName.ifBlank { p.name },
-                                category = manual.category?.takeIf { it.isNotBlank() } ?: p.category,
-                                defaultStorage = manual.storageLocation?.takeIf { it.isNotBlank() } ?: p.defaultStorage,
-                                unit = manual.unit?.takeIf { it.isNotBlank() } ?: p.unit,
-                                barcode = manual.barcode?.takeIf { it.isNotBlank() } ?: p.barcode,
-                                imageUrl = manual.imageUrl?.takeIf { it.isNotBlank() } ?: p.imageUrl,
-                                confidence = 1.0f
-                            )
-                        } else {
-                            p
-                        }
-                    }
+                    val resolvedEnriched = ProductLearningHelper.applyManualCorrectionsToProducts(dao, enriched)
                     val changedCount = countProductImprovements(currentProducts, resolvedEnriched)
                     val bannerText = when {
                         changedCount == 0 -> NO_LOCAL_IMPROVEMENTS_MESSAGE

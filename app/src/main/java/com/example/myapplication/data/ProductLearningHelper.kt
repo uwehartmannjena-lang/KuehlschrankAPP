@@ -300,4 +300,67 @@ object ProductLearningHelper {
 
         null
     }
+
+    // FIX: Wendet manuelle Korrekturen (EAN vor Rohname, MANUAL > AI) einheitlich auf KI-Ergebnisse an
+    suspend fun applyManualCorrectionsToProducts(
+        dao: FridgeItemDao,
+        products: List<Product>
+    ): List<Product> = withContext(Dispatchers.IO) {
+        products.map { p ->
+            val manual = getManualCorrection(
+                dao = dao,
+                rawName = p.rawText ?: p.name,
+                barcode = p.barcode
+            )
+            if (manual != null) {
+                p.copy(
+                    name = manual.correctedName.ifBlank { p.name },
+                    category = manual.category?.takeIf { it.isNotBlank() } ?: p.category,
+                    defaultStorage = manual.storageLocation?.takeIf { it.isNotBlank() } ?: p.defaultStorage,
+                    unit = manual.unit?.takeIf { it.isNotBlank() } ?: p.unit,
+                    barcode = manual.barcode?.takeIf { it.isNotBlank() } ?: p.barcode,
+                    imageUrl = manual.imageUrl?.takeIf { it.isNotBlank() } ?: p.imageUrl,
+                    confidence = 1.0f
+                )
+            } else {
+                p
+            }
+        }
+    }
+
+    // FIX: Wendet manuelle Korrekturen auch für FridgeViewModel/ImportPreviewDialog an und erhält die EAN aus dem Original-Artikel
+    suspend fun applyManualCorrectionsForImportPreview(
+        dao: FridgeItemDao,
+        originalItems: List<FridgeItem>,
+        aiProducts: List<Product>,
+        matchOriginal: (MutableList<FridgeItem>, Product) -> FridgeItem?
+    ): List<Product> = withContext(Dispatchers.IO) {
+        val remaining = originalItems.toMutableList()
+        val rawRegex = Regex("""RAW:([^@#]+)""")
+        aiProducts.map { p ->
+            val matchedOriginal = matchOriginal(remaining, p)
+            val effectiveBarcode = p.barcode?.takeIf { it.isNotBlank() } ?: matchedOriginal?.barcode
+            val effectiveRaw = p.rawText?.takeIf { it.isNotBlank() }
+                ?: matchedOriginal?.notes?.let { rawRegex.find(it)?.groupValues?.get(1)?.trim() }
+                ?: p.name
+            val manual = getManualCorrection(
+                dao = dao,
+                rawName = effectiveRaw,
+                barcode = effectiveBarcode
+            )
+            if (manual != null) {
+                p.copy(
+                    name = manual.correctedName.ifBlank { p.name },
+                    category = manual.category?.takeIf { it.isNotBlank() } ?: p.category,
+                    defaultStorage = manual.storageLocation?.takeIf { it.isNotBlank() } ?: p.defaultStorage,
+                    unit = manual.unit?.takeIf { it.isNotBlank() } ?: p.unit,
+                    barcode = manual.barcode?.takeIf { it.isNotBlank() } ?: effectiveBarcode,
+                    imageUrl = manual.imageUrl?.takeIf { it.isNotBlank() } ?: p.imageUrl,
+                    confidence = 1.0f
+                )
+            } else {
+                p.copy(barcode = effectiveBarcode)
+            }
+        }
+    }
 }

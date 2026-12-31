@@ -247,4 +247,62 @@ class SevenPointsRegressionTest {
         assertFalse(LocalImageStorage.hasValidImageHeaderBytes(htmlHeader))
         assertFalse(LocalImageStorage.hasValidImageHeaderBytes(ByteArray(4)))
     }
+
+    @Test
+    fun manualCorrectionAppliesToBothReceiptScanAndImportPreviewPathsAndPreservesOriginalEan() = runTest {
+        val ean = "4009998887776"
+        val dao = mockk<FridgeItemDao>(relaxed = true)
+        coEvery { dao.getLearningEntry(ean) } returns LearningEntry(
+            rawName = ean,
+            correctedName = "Meine Lieblings-Hafermilch",
+            defaultCategory = "Getränke",
+            defaultStorageLocation = "Kühlschrank",
+            defaultUnit = "l",
+            source = ProductLearningHelper.CorrectionSource.MANUAL.key
+        )
+        coEvery { dao.getLearningEntry(neq(ean)) } returns null
+        coEvery { dao.getAllUserLearnedCorrectionsSync() } returns emptyList()
+
+        // Weg 1: ReceiptScanViewModel (EAN vorhanden im Produkt)
+        val aiProductWithEan = com.example.myapplication.data.Product(
+            name = "KI Hafer Drink Generisch",
+            price = 1.79,
+            unit = "Stk",
+            barcode = ean,
+            rawText = "BIO HAFER DRK 1L"
+        )
+        val resolvedReceipt = ProductLearningHelper.applyManualCorrectionsToProducts(dao, listOf(aiProductWithEan))
+        assertEquals("Meine Lieblings-Hafermilch", resolvedReceipt.single().name)
+        assertEquals("l", resolvedReceipt.single().unit)
+        assertEquals(ean, resolvedReceipt.single().barcode)
+        assertEquals(1.0f, resolvedReceipt.single().confidence, 0.0001f)
+
+        // Weg 2: FridgeViewModel / ImportPreviewDialog (KI lässt EAN leer -> Original-Artikel liefert EAN)
+        val originalItem = FridgeItem(
+            id = "orig-1",
+            name = "BIO HAFER DRK 1L",
+            quantity = 1.0,
+            unit = "l",
+            barcode = ean,
+            notes = "RAW:BIO HAFER DRK 1L",
+            purchaseDate = 1000L
+        )
+        val aiProductWithoutEan = com.example.myapplication.data.Product(
+            name = "KI Hafer Drink Generisch",
+            price = 1.79,
+            unit = "Stk",
+            barcode = null,
+            rawText = "BIO HAFER DRK 1L"
+        )
+        val resolvedPreview = ProductLearningHelper.applyManualCorrectionsForImportPreview(
+            dao = dao,
+            originalItems = listOf(originalItem),
+            aiProducts = listOf(aiProductWithoutEan),
+            matchOriginal = { list, _ -> list.removeFirstOrNull() }
+        )
+        assertEquals("Meine Lieblings-Hafermilch", resolvedPreview.single().name)
+        assertEquals("l", resolvedPreview.single().unit)
+        assertEquals(ean, resolvedPreview.single().barcode)
+        assertEquals(1.0f, resolvedPreview.single().confidence, 0.0001f)
+    }
 }

@@ -701,7 +701,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         depositSum = detectedDepositSum.value,
                         discountSum = detectedDiscountSum.value
                     )
-                    val changedCount = ReceiptScanViewModel.countProductImprovements(existingAsProducts, dedupedAi)
+                    // FIX: Manuelle Produktkorrekturen (MANUAL > AI) auch im ImportPreviewDialog/FridgeViewModel vor der Anzeige anwenden und Original-EAN erhalten
+                    val resolvedAi = applyManualCorrectionsToAiProducts(dao, currentItems, dedupedAi)
+                    val changedCount = ReceiptScanViewModel.countProductImprovements(existingAsProducts, resolvedAi)
                     val bannerText = when {
                         changedCount == 0 -> ReceiptScanViewModel.NO_LOCAL_IMPROVEMENTS_MESSAGE
                         repo.lastUsedLocalGeminiNano -> "Lokal mit Gemini Nano optimiert ($changedCount Änderungen)."
@@ -724,7 +726,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         }
                         // FIX: Artikelliste inline ohne Vollbild-Ladeoverlay ("Kassenbon wird analysiert...") aktualisieren.
                         if (changedCount > 0) {
-                            val updatedCandidates = mergeReanalyzedCandidatesInline(currentItems, dedupedAi, targetDate)
+                            val updatedCandidates = mergeReanalyzedCandidatesInline(currentItems, resolvedAi, targetDate)
                             importCandidates.value = updatedCandidates
                             recognizedCount.intValue = updatedCandidates.size
                             selectedItems.value = preserveReceiptSelection(selectedItems.value, currentItems.map { it.id }.toSet(), updatedCandidates.map { it.id })
@@ -823,6 +825,11 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 price = p.price,
                 quantity = p.quantity.toDouble(),
                 unit = p.unit.ifBlank { match.unit },
+                // FIX: EAN und Bildreferenz aus Original-Artikel erhalten, sofern KI keinen gültigen Wert liefert
+                barcode = match.barcode?.takeIf { it.isNotBlank() } ?: p.barcode,
+                imageUrl = match.imageUrl?.takeIf { it.isNotBlank() } ?: p.imageUrl,
+                category = p.category.takeIf { it.isNotBlank() } ?: match.category,
+                storageLocation = p.defaultStorage?.takeIf { it.isNotBlank() } ?: match.storageLocation,
                 purchaseDate = purchaseDateMillis,
                 expiryDate = purchaseDateMillis + expiryDays * 24L * 60L * 60L * 1000L,
                 notes = if (match.notes.contains("#")) {
@@ -857,6 +864,18 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             baseItem
         }
     }
+
+    // FIX: Gemeinsamer Helfer zum Anwenden manueller Korrekturen (EAN aus Original-Artikel erhalten, MANUAL > AI)
+    internal suspend fun applyManualCorrectionsToAiProducts(
+        dao: FridgeItemDao,
+        originalItems: List<FridgeItem>,
+        aiProducts: List<Product>
+    ): List<Product> = ProductLearningHelper.applyManualCorrectionsForImportPreview(
+        dao = dao,
+        originalItems = originalItems,
+        aiProducts = aiProducts,
+        matchOriginal = { remaining, product -> takeReceiptMatch(remaining, product) }
+    )
     val currentIconIndex = mutableIntStateOf(1)
     val warnerMessages = mutableStateListOf<String>()
     val learnedCorrections = mutableStateMapOf<String, String>()

@@ -216,7 +216,8 @@ abstract class MarketProductDatabase : RoomDatabase() {
          * Bereits installierte Datenbanken laufen weiterhin über die
          * bestehenden Migrationen; es werden keine Benutzervorräte geändert.
          */
-        private val legacyAssetCallback = object : RoomDatabase.PrepackagedDatabaseCallback() {
+        // FIX: internal für echte Asset-Callback-Integrationstests freigegeben
+        internal val legacyAssetCallback = object : RoomDatabase.PrepackagedDatabaseCallback() {
             override fun onOpenPrepackagedDatabase(db: SupportSQLiteDatabase) {
                 val columns = mutableSetOf<String>()
                 db.query("PRAGMA table_info(`market_dictionary`)").use { cursor ->
