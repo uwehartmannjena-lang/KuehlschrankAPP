@@ -386,10 +386,11 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                                 // FIX: Bei gezieltem Refresh vorhandene Bilddatei atomar ersetzen
                                 forceReplace = needsRevalidation
                             )
-                            if (permanentUri != item.imageUrl) {
+                            // FIX: Bei fehlgeschlagenem Download bestehende gültige lokale Bildreferenz erhalten
+                            if (!permanentUri.isNullOrBlank() && permanentUri != item.imageUrl) {
                                 dao.updateItem(item.copy(imageUrl = permanentUri))
                             }
-                        } else if (needsRevalidation && item.imageUrl != null) {
+                        } else if (needsRevalidation && item.imageUrl != null && !item.imageUrl.orEmpty().startsWith("file:/")) {
                             dao.updateItem(item.copy(imageUrl = null))
                         }
                     } catch (_: Throwable) {}

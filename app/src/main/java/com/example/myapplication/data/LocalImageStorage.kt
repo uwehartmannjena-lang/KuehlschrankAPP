@@ -50,20 +50,27 @@ object LocalImageStorage {
         return if (file.exists() && file.length() > 0) file.toURI().toString() else null
     }
 
-    // FIX: Temporär schreiben, Bild & Größe prüfen, Gesamt-Speicher begrenzen, atomar austauschen und gezieltes Ersetzen bei Refresh unterstützen
+    // FIX: Gibt bei fehlgeschlagenem/unvollständigem Download null zurück (niemals die rohe Netz-URL), prüft Content-Length & Bild-Header vor atomarem Tausch
     suspend fun saveImagePermanently(
         context: Context,
         imageUrl: String,
         barcode: String?,
         name: String,
         forceReplace: Boolean = false
-    ): String = withContext(Dispatchers.IO) {
+    ): String? = withContext(Dispatchers.IO) {
         val cleanUrl = imageUrl.trim()
-        if (cleanUrl.isBlank()) return@withContext ""
-        if (cleanUrl.startsWith("file:/")) return@withContext cleanUrl
+        if (cleanUrl.isBlank()) return@withContext null
+        if (cleanUrl.startsWith("file:/")) {
+            return@withContext try {
+                val localFile = File(java.net.URI(cleanUrl))
+                if (localFile.exists() && localFile.length() > 0L) cleanUrl else null
+            } catch (_: Exception) {
+                null
+            }
+        }
 
         val targetFile = getProductImageFile(context, barcode, name)
-        if (!forceReplace && targetFile.exists() && targetFile.length() > 0) {
+        if (!forceReplace && targetFile.exists() && targetFile.length() > 0L) {
             return@withContext targetFile.toURI().toString()
         }
 
@@ -79,9 +86,9 @@ object LocalImageStorage {
             }
             if (conn.responseCode == HttpURLConnection.HTTP_OK) {
                 val declaredLength = conn.contentLengthLong
-                if (declaredLength > MAX_SINGLE_IMAGE_BYTES) {
-                    Log.w("LocalImageStorage", "Bild zu groß ($declaredLength Bytes) für $cleanUrl")
-                    return@withContext cleanUrl
+                if (declaredLength == 0L || declaredLength > MAX_SINGLE_IMAGE_BYTES) {
+                    logWarn("Ungültige Content-Length ($declaredLength Bytes) für $cleanUrl")
+                    return@withContext null
                 }
 
                 var totalBytes = 0L
@@ -103,10 +110,18 @@ object LocalImageStorage {
                     }
                 }
 
-                if (exceededLimit || totalBytes <= 0L || !isValidImageFile(tempFile)) {
+                // FIX: Unvollständige Downloads (tatsächliche Bytes != Content-Length) sauber verwerfen
+                if (exceededLimit || !isDownloadLengthValid(declaredLength, totalBytes, MAX_SINGLE_IMAGE_BYTES)) {
                     tempFile.delete()
-                    Log.w("LocalImageStorage", "Ungültiges oder zu großes Bild verworfen: $cleanUrl")
-                    return@withContext cleanUrl
+                    logWarn("Unvollständiger oder zu großer Download verworfen ($totalBytes/$declaredLength Bytes): $cleanUrl")
+                    return@withContext null
+                }
+
+                // FIX: Bild-Header (Magic Bytes) UND Bitmap-Bounds vor dem atomaren Ersetzen prüfen
+                if (!hasValidImageHeader(tempFile) || !isValidImageFile(tempFile)) {
+                    tempFile.delete()
+                    logWarn("Ungültiger Bild-Header oder defektes Bild verworfen: $cleanUrl")
+                    return@withContext null
                 }
 
                 if (replaceFileAtomically(tempFile, targetFile)) {
@@ -120,14 +135,65 @@ object LocalImageStorage {
                 }
             }
         } catch (e: Exception) {
-            Log.w("LocalImageStorage", "Download für $cleanUrl fehlgeschlagen: ${e.message}")
+            logWarn("Download für $cleanUrl fehlgeschlagen: ${e.message}")
         } finally {
             conn?.disconnect()
             if (tempFile.exists()) {
                 tempFile.delete()
             }
         }
-        cleanUrl
+        null
+    }
+
+    // FIX: JVM-Unit-Test-sicheres Logging (fängt fehlenden android.util.Log-Stub sauber ab)
+    private fun logWarn(message: String) {
+        try {
+            Log.w("LocalImageStorage", message)
+        } catch (_: RuntimeException) {
+        }
+    }
+
+    // FIX: Prüft deklarierte Content-Length gegen tatsächlich empfangene Byte-Anzahl und Maximalgröße
+    internal fun isDownloadLengthValid(
+        declaredLength: Long,
+        actualLength: Long,
+        maxBytes: Long = MAX_SINGLE_IMAGE_BYTES
+    ): Boolean {
+        if (actualLength <= 0L || actualLength > maxBytes) return false
+        if (declaredLength == 0L || declaredLength > maxBytes) return false
+        if (declaredLength > 0L && actualLength != declaredLength) return false
+        return true
+    }
+
+    // FIX: Prüft bekannte Bild-Signaturen (JPEG, PNG, WEBP, GIF, BMP) im Datei-Header
+    internal fun hasValidImageHeader(file: File): Boolean {
+        if (!file.exists() || file.length() < 12L) return false
+        return try {
+            val header = ByteArray(12)
+            val read = file.inputStream().use { it.read(header) }
+            read >= 12 && hasValidImageHeaderBytes(header)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    internal fun hasValidImageHeaderBytes(header: ByteArray): Boolean {
+        if (header.size < 12) return false
+        val isJpeg = header[0] == 0xFF.toByte() && header[1] == 0xD8.toByte() && header[2] == 0xFF.toByte()
+        val isPng = header[0] == 0x89.toByte() && header[1] == 0x50.toByte() &&
+            header[2] == 0x4E.toByte() && header[3] == 0x47.toByte() &&
+            header[4] == 0x0D.toByte() && header[5] == 0x0A.toByte() &&
+            header[6] == 0x1A.toByte() && header[7] == 0x0A.toByte()
+        val isWebp = header[0] == 'R'.code.toByte() && header[1] == 'I'.code.toByte() &&
+            header[2] == 'F'.code.toByte() && header[3] == 'F'.code.toByte() &&
+            header[8] == 'W'.code.toByte() && header[9] == 'E'.code.toByte() &&
+            header[10] == 'B'.code.toByte() && header[11] == 'P'.code.toByte()
+        val isGif = header[0] == 'G'.code.toByte() && header[1] == 'I'.code.toByte() &&
+            header[2] == 'F'.code.toByte() && header[3] == '8'.code.toByte() &&
+            (header[4] == '7'.code.toByte() || header[4] == '9'.code.toByte()) &&
+            header[5] == 'a'.code.toByte()
+        val isBmp = header[0] == 'B'.code.toByte() && header[1] == 'M'.code.toByte()
+        return isJpeg || isPng || isWebp || isGif || isBmp
     }
 
     // FIX: Validiert das heruntergeladene Bild per BitmapFactory-Bounds ohne vollen Speicherverbrauch

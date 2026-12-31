@@ -475,13 +475,15 @@ object ProductImageResolver {
             val resolved = resolveOffProductDetails(cleanName, barcode, context, forceRefresh).imageUrl
             if (forceRefresh && context != null && !resolved.isNullOrBlank() && resolved.startsWith("http")) {
                 val sanitizedQuery = ReceiptImportSanitizer.cleanReceiptText(cleanName).ifBlank { cleanName.trim() }
-                com.example.myapplication.data.LocalImageStorage.saveImagePermanently(
+                val savedLocal = com.example.myapplication.data.LocalImageStorage.saveImagePermanently(
                     context = context,
                     imageUrl = resolved,
                     barcode = barcode,
                     name = sanitizedQuery,
                     forceReplace = true
                 )
+                // FIX: Bei fehlgeschlagenem Refresh niemals rohe Netz-URL zurückgeben, sondern gültige lokale Alt-URI erhalten
+                savedLocal ?: com.example.myapplication.data.LocalImageStorage.getLocalImageUriIfPresent(context, barcode, sanitizedQuery)
             } else {
                 resolved
             }

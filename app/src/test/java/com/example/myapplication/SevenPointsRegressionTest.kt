@@ -179,4 +179,72 @@ class SevenPointsRegressionTest {
         assertTrue("Fehlendes Schema: ${appSchema46.absolutePath}", appSchema46.exists() && appSchema46.length() > 100)
         assertTrue("Fehlendes Schema: ${marketSchema8.absolutePath}", marketSchema8.exists() && marketSchema8.length() > 100)
     }
+
+    @Test
+    fun failedRefreshReturnsNullAndPreservesExistingLocalImage() = runTest {
+        val tempDir = kotlin.io.path.createTempDirectory(prefix = "local_img_refresh_").toFile()
+        val context = mockk<android.content.Context>(relaxed = true)
+        io.mockk.every { context.applicationContext } returns context
+        io.mockk.every { context.filesDir } returns tempDir
+
+        try {
+            val target = LocalImageStorage.getProductImageFile(context, "4001234567890", "Bio Milch")
+            target.parentFile?.mkdirs()
+            val originalBytes = byteArrayOf(
+                0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(),
+                0x00, 0x10, 'J'.code.toByte(), 'F'.code.toByte(),
+                'I'.code.toByte(), 'F'.code.toByte(), 0x00, 0x01
+            )
+            target.writeBytes(originalBytes)
+            val originalUri = target.toURI().toString()
+
+            // Offline-Anzeige mit gespeicherter lokaler Datei funktioniert weiterhin
+            val offlineUri = LocalImageStorage.getLocalImageUriIfPresent(context, "4001234567890", "Bio Milch")
+            assertEquals(originalUri, offlineUri)
+
+            val savedWithoutReplace = LocalImageStorage.saveImagePermanently(
+                context = context,
+                imageUrl = "http://127.0.0.1:1/unreachable.jpg",
+                barcode = "4001234567890",
+                name = "Bio Milch",
+                forceReplace = false
+            )
+            assertEquals(originalUri, savedWithoutReplace)
+
+            // Fehlgeschlagener Refresh liefert null (NICHT die rohe HTTP-URL) und lässt das Altbild intakt
+            val failedRefresh = LocalImageStorage.saveImagePermanently(
+                context = context,
+                imageUrl = "http://127.0.0.1:1/broken.jpg",
+                barcode = "4001234567890",
+                name = "Bio Milch",
+                forceReplace = true
+            )
+            assertNull(failedRefresh)
+            assertTrue(target.exists())
+            assertEquals(originalBytes.toList(), target.readBytes().toList())
+            assertEquals(originalUri, LocalImageStorage.getLocalImageUriIfPresent(context, "4001234567890", "Bio Milch"))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun incompleteDownloadLengthAndInvalidHeaderAreRejected() {
+        // Exakte Länge ok, unvollständige/zu große/leere Länge verwerfen
+        assertTrue(LocalImageStorage.isDownloadLengthValid(declaredLength = 1024L, actualLength = 1024L))
+        assertTrue(LocalImageStorage.isDownloadLengthValid(declaredLength = -1L, actualLength = 512L))
+        assertFalse(LocalImageStorage.isDownloadLengthValid(declaredLength = 1024L, actualLength = 512L))
+        assertFalse(LocalImageStorage.isDownloadLengthValid(declaredLength = 1024L, actualLength = 2048L))
+        assertFalse(LocalImageStorage.isDownloadLengthValid(declaredLength = 0L, actualLength = 0L))
+        assertFalse(LocalImageStorage.isDownloadLengthValid(declaredLength = 10L * 1024L * 1024L, actualLength = 10L * 1024L * 1024L))
+
+        val jpegHeader = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0, 0, 0, 0, 0, 0, 0, 0)
+        val pngHeader = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0)
+        val htmlHeader = "<!DOCTYPE ht".toByteArray()
+
+        assertTrue(LocalImageStorage.hasValidImageHeaderBytes(jpegHeader))
+        assertTrue(LocalImageStorage.hasValidImageHeaderBytes(pngHeader))
+        assertFalse(LocalImageStorage.hasValidImageHeaderBytes(htmlHeader))
+        assertFalse(LocalImageStorage.hasValidImageHeaderBytes(ByteArray(4)))
+    }
 }

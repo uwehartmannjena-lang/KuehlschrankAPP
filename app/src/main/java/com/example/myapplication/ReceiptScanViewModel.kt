@@ -1360,16 +1360,19 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         // FIX: Vorhandene lokale Bilddatei beim manuellen Refresh gezielt ersetzen
                         forceReplace = true
                     )
-                    withContext(Dispatchers.Main) {
-                        val currentList = _scannedProducts.value.toMutableList()
-                        val idx = currentList.indexOfFirst { it.id == product.id }
-                        if (idx != -1) {
-                            currentList[idx] = currentList[idx].copy(imageUrl = permanentUri)
-                            _scannedProducts.value = currentList.toList()
+                    // FIX: Bei fehlgeschlagenem Download gültige lokale Alt-URI nicht überschreiben
+                    if (!permanentUri.isNullOrBlank()) {
+                        withContext(Dispatchers.Main) {
+                            val currentList = _scannedProducts.value.toMutableList()
+                            val idx = currentList.indexOfFirst { it.id == product.id }
+                            if (idx != -1) {
+                                currentList[idx] = currentList[idx].copy(imageUrl = permanentUri)
+                                _scannedProducts.value = currentList.toList()
+                            }
                         }
+                        val raw = product.rawText ?: product.name
+                        MarketDictionaryHelper.addLearnedCorrectionWithImage(raw, product.name, permanentUri)
                     }
-                    val raw = product.rawText ?: product.name
-                    MarketDictionaryHelper.addLearnedCorrectionWithImage(raw, product.name, permanentUri)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -1427,12 +1430,15 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                             product.barcode,
                             product.name
                         )
-                        withContext(Dispatchers.Main) {
-                            val currentList = _scannedProducts.value.toMutableList()
-                            val idx = currentList.indexOfFirst { it.id == product.id }
-                            if (idx != -1 && (currentList[idx].imageUrl.isNullOrBlank() || currentList[idx].imageUrl == currentImageUrl)) {
-                                currentList[idx] = currentList[idx].copy(imageUrl = permanentUri)
-                                _scannedProducts.value = currentList.toList()
+                        // FIX: Nur bei tatsächlich gespeicherter lokaler URI aktualisieren
+                        if (!permanentUri.isNullOrBlank()) {
+                            withContext(Dispatchers.Main) {
+                                val currentList = _scannedProducts.value.toMutableList()
+                                val idx = currentList.indexOfFirst { it.id == product.id }
+                                if (idx != -1 && (currentList[idx].imageUrl.isNullOrBlank() || currentList[idx].imageUrl == currentImageUrl)) {
+                                    currentList[idx] = currentList[idx].copy(imageUrl = permanentUri)
+                                    _scannedProducts.value = currentList.toList()
+                                }
                             }
                         }
                     }
