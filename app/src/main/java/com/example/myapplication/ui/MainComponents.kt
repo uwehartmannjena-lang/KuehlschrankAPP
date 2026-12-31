@@ -2034,9 +2034,11 @@ fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
                 Column {
                     val titleText = if (isProcessing) "Kassenbon wird analysiert..." else "Vorschau (${viewModel.recognizedCount.intValue} Artikel)"
                     Text(titleText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    // FIX: Einheitliche Anzeige der Auswertungs-Herkunft konsistent zur Vollbild-Vorschau
+                    val analysisMode = viewModel.receiptAnalysisMode.value
                     Surface(
                         shape = RoundedCornerShape(4.dp),
-                        color = when (viewModel.receiptAnalysisMode.value) {
+                        color = when (analysisMode) {
                             com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_NANO -> MaterialTheme.colorScheme.tertiaryContainer
                             com.example.myapplication.data.ReceiptAnalysisMode.CLOUD_EXPLICIT -> MaterialTheme.colorScheme.primaryContainer
                             else -> MaterialTheme.colorScheme.secondaryContainer
@@ -2044,10 +2046,10 @@ fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
                         modifier = Modifier.padding(top = 2.dp)
                     ) {
                         Text(
-                            text = viewModel.receiptAnalysisMode.value.label,
+                            text = "Bon-Auswertung: ${analysisMode.label}",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = when (viewModel.receiptAnalysisMode.value) {
+                            color = when (analysisMode) {
                                 com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_NANO -> MaterialTheme.colorScheme.onTertiaryContainer
                                 com.example.myapplication.data.ReceiptAnalysisMode.CLOUD_EXPLICIT -> MaterialTheme.colorScheme.onPrimaryContainer
                                 else -> MaterialTheme.colorScheme.onSecondaryContainer

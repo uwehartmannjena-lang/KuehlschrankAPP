@@ -464,9 +464,27 @@ object ProductImageResolver {
      * Sucht bevorzugt auf de.openfoodfacts.org nach einem echten Produktfoto und validiert den Produktnamen
      * strikt auf exaktes Haupt-Substantiv und passende Kategorie. Alle Abfragen sind mit try-catch auf Dispatchers.IO abgesichert.
      */
-    suspend fun resolveProductImageUrl(cleanName: String, barcode: String? = null, context: Context? = null): String? = withContext(Dispatchers.IO) {
+    // FIX: Unterstützt gezielten manuellen Refresh (forceRefresh) zum Umgehen und Ersetzen des lokalen Bild-Caches
+    suspend fun resolveProductImageUrl(
+        cleanName: String,
+        barcode: String? = null,
+        context: Context? = null,
+        forceRefresh: Boolean = false
+    ): String? = withContext(Dispatchers.IO) {
         try {
-            resolveOffProductDetails(cleanName, barcode, context).imageUrl
+            val resolved = resolveOffProductDetails(cleanName, barcode, context, forceRefresh).imageUrl
+            if (forceRefresh && context != null && !resolved.isNullOrBlank() && resolved.startsWith("http")) {
+                val sanitizedQuery = ReceiptImportSanitizer.cleanReceiptText(cleanName).ifBlank { cleanName.trim() }
+                com.example.myapplication.data.LocalImageStorage.saveImagePermanently(
+                    context = context,
+                    imageUrl = resolved,
+                    barcode = barcode,
+                    name = sanitizedQuery,
+                    forceReplace = true
+                )
+            } else {
+                resolved
+            }
         } catch (_: Throwable) {
             null
         }
@@ -483,12 +501,17 @@ object ProductImageResolver {
         return genericBakeryTerms.any { lower.contains(it) }
     }
 
-    suspend fun resolveOffProductDetails(cleanName: String, barcode: String? = null, context: Context? = null): ResolvedOffProduct = withContext(Dispatchers.IO) {
+    suspend fun resolveOffProductDetails(
+        cleanName: String,
+        barcode: String? = null,
+        context: Context? = null,
+        forceRefresh: Boolean = false
+    ): ResolvedOffProduct = withContext(Dispatchers.IO) {
         try {
             val sanitizedQuery = ReceiptImportSanitizer.cleanReceiptText(cleanName).ifBlank { cleanName.trim() }
             val hasBarcode = !barcode.isNullOrBlank() && barcode.all { it.isDigit() } && barcode.length >= 8
 
-            if (context != null) {
+            if (!forceRefresh && context != null) {
                 val localDiskUri = com.example.myapplication.data.LocalImageStorage.getLocalImageUriIfPresent(context, barcode, sanitizedQuery)
                 if (localDiskUri != null) {
                     return@withContext ResolvedOffProduct(validatedName = null, imageUrl = localDiskUri)
@@ -503,11 +526,16 @@ object ProductImageResolver {
 
             val cacheKey = "v3|${barcode.orEmpty()}|${sanitizedQuery.lowercase(Locale.GERMAN)}"
 
-            imageCache[cacheKey]?.let { cachedUrl ->
-                return@withContext ResolvedOffProduct(validatedName = null, imageUrl = cachedUrl)
-            }
-            if (negativeCache.contains(cacheKey)) {
-                return@withContext ResolvedOffProduct(validatedName = null, imageUrl = null)
+            if (forceRefresh) {
+                imageCache.remove(cacheKey)
+                negativeCache.remove(cacheKey)
+            } else {
+                imageCache[cacheKey]?.let { cachedUrl ->
+                    return@withContext ResolvedOffProduct(validatedName = null, imageUrl = cachedUrl)
+                }
+                if (negativeCache.contains(cacheKey)) {
+                    return@withContext ResolvedOffProduct(validatedName = null, imageUrl = null)
+                }
             }
 
             // 1. Sequenzieller Barcode-Abruf über alle 4 Open-Facts-Datenbanken (FOOD -> NON_FOOD -> BEAUTY -> PET_FOOD)

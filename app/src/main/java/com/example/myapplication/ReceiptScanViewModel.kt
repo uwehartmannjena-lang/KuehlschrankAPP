@@ -80,7 +80,8 @@ data class AiReanalysisSnapshotProducts(
     val depositSum: Double,
     val discountSum: Double,
     val analysisMode: com.example.myapplication.data.ReceiptAnalysisMode,
-    val reanalysisSource: String = "Lokal mit Parser"
+    // FIX: Einheitliche Standard-Herkunft aus ReceiptAnalysisMode.label
+    val reanalysisSource: String = com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER.label
 )
 
 // FIX: Voice-to-Fridge, OFF-Auto-Kategorisierung und Kamera-MHD-Scan integriert.
@@ -119,14 +120,35 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
     val isAiReanalyzing = MutableStateFlow(false)
     val aiReanalysisNotice = MutableStateFlow<String?>(null)
     val receiptAnalysisMode = MutableStateFlow<com.example.myapplication.data.ReceiptAnalysisMode>(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER)
-    val reanalysisSource = MutableStateFlow("Lokal mit Parser")
+    // FIX: reanalysisSource konsistent mit receiptAnalysisMode.label synchronisiert
+    val reanalysisSource = MutableStateFlow(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER.label)
     val canUndoAiReanalysis = MutableStateFlow(false)
     val canUndoReanalysis: MutableStateFlow<Boolean> get() = canUndoAiReanalysis
     private val _aiReanalysisSnapshot = MutableStateFlow<AiReanalysisSnapshotProducts?>(null)
+    // FIX: Generations-Token und Job-Referenz verhindern Überschreiben neuer Bons durch alte Hintergrundtasks
+    private var reanalysisJob: kotlinx.coroutines.Job? = null
+    private var receiptSessionGeneration: Long = 0L
 
     private val cachedPageOcrLines = mutableListOf<List<String>>()
     private val cachedPageLinePositions = mutableListOf<List<KassenzettelParser.OcrLinePosition>>()
     private var lastConfirmedOverlaps: List<KassenzettelParser.PageOverlap> = emptyList()
+
+    // FIX: Einheitlicher Setter hält receiptAnalysisMode und reanalysisSource stets synchron
+    private fun setAnalysisMode(mode: com.example.myapplication.data.ReceiptAnalysisMode) {
+        receiptAnalysisMode.value = mode
+        reanalysisSource.value = mode.label
+    }
+
+    // FIX: Verwirft Undo-Snapshot und bricht laufende KI-Neuauswertungen bei neuem Bon sauber ab
+    private fun invalidateReanalysisSession() {
+        receiptSessionGeneration++
+        reanalysisJob?.cancel()
+        reanalysisJob = null
+        isAiReanalyzing.value = false
+        _aiReanalysisSnapshot.value = null
+        canUndoAiReanalysis.value = false
+        setAnalysisMode(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER)
+    }
 
     fun undoLastAiReanalysis() {
         if (isAiReanalyzing.value) return
@@ -137,6 +159,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         detectedReceiptTotal.value = snapshot.receiptTotal
         detectedDepositSum.value = snapshot.depositSum
         detectedDiscountSum.value = snapshot.discountSum
+        // FIX: Auswertungs-Herkunft konsistent aus dem Undo-Snapshot wiederherstellen
         receiptAnalysisMode.value = snapshot.analysisMode
         reanalysisSource.value = snapshot.reanalysisSource
         _aiReanalysisSnapshot.value = null
@@ -154,6 +177,8 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
 
     // FIX: Alle Scan-Zwischenstände zu Beginn jedes neuen Scans sauber zurücksetzen (kein Übertrag alter Zähler/Summen/Hinweise).
     fun clearPreview() {
+        // FIX: Laufende Neuauswertung abbrechen und Undo-Zustand für neuen Bon verwerfen
+        invalidateReanalysisSession()
         _scannedProducts.value = emptyList()
         _correctedProductIndices.value = emptySet()
         receiptPageBitmaps.value = emptyList()
@@ -164,9 +189,6 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         isPurchaseDateDetected.value = false
         removedOverlapCount.value = 0
         stitchedReceiptText.value = ""
-        _aiReanalysisSnapshot.value = null
-        canUndoAiReanalysis.value = false
-        reanalysisSource.value = "Lokal mit Parser"
         uncertainPageTransitions.value = emptyList()
         isRetakingPage.value = false
         cachedPageOcrLines.clear()
@@ -174,9 +196,6 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         lastConfirmedOverlaps = emptyList()
         aiReanalysisNotice.value = null
         duplicateReceiptWarning.value = null
-        _aiReanalysisSnapshot.value = null
-        canUndoAiReanalysis.value = false
-        receiptAnalysisMode.value = com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER
     }
 
     fun setReceiptPagesAndTotals(
@@ -189,6 +208,8 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         overlapRemovedCount: Int = 0,
         uncertainTransitions: List<KassenzettelParser.UncertainPageTransition> = emptyList()
     ) {
+        // FIX: Neuer Bon verwirft alte KI-Rücknahme und verhindert Überschreiben durch laufende Hintergrundtask
+        invalidateReanalysisSession()
         receiptPageBitmaps.value = pages
         detectedReceiptTotal.value = detectedTotal
         detectedDepositSum.value = depositSum
@@ -605,10 +626,13 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         val beforeTotal = detectedReceiptTotal.value
         val beforeDeposit = detectedDepositSum.value
         val beforeDiscount = detectedDiscountSum.value
+        val beforeMode = receiptAnalysisMode.value
         val beforeSource = reanalysisSource.value
-        val beforeNotice = aiReanalysisNotice.value
         val beforeItems = _scannedProducts.value.map { it.copy() }
+        // FIX: Generations-Token sichert ab, dass eine alte Hintergrundtask keinen neuen Bon überschreibt
+        val sessionGen = receiptSessionGeneration
 
+        // FIX: Einmaliger Pre-Reanalysis-Snapshot inkl. Herkunft (wird während der Anwendung nicht überschrieben)
         _aiReanalysisSnapshot.value = AiReanalysisSnapshotProducts(
             products = beforeItems,
             purchaseDate = beforeDate,
@@ -616,13 +640,15 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
             receiptTotal = beforeTotal,
             depositSum = beforeDeposit,
             discountSum = beforeDiscount,
-            analysisMode = receiptAnalysisMode.value,
+            analysisMode = beforeMode,
             reanalysisSource = beforeSource
         )
         canUndoAiReanalysis.value = true
         isAiReanalyzing.value = true
-        viewModelScope.launch(Dispatchers.IO) {
+        reanalysisJob?.cancel()
+        reanalysisJob = viewModelScope.launch(Dispatchers.IO) {
             withContext(Dispatchers.Main) {
+                if (receiptSessionGeneration != sessionGen) throw kotlinx.coroutines.CancellationException()
                 isAiReanalyzing.value = true
                 aiReanalysisNotice.value = null
             }
@@ -664,25 +690,24 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         else -> "KI-Auswertung abgeschlossen ($changedCount Änderungen)."
                     }
                     withContext(Dispatchers.Main) {
-                        if (stitchedReceiptText.value != beforeText) throw kotlinx.coroutines.CancellationException()
-                        reanalysisSource.value = if (repo.lastUsedLocalGeminiNano) "Lokal mit Nano" else "Ausdrücklich in der Cloud"
+                        // FIX: Abbruch bei zwischenzeitlich neu geladenem Bon
+                        if (receiptSessionGeneration != sessionGen || stitchedReceiptText.value != beforeText) {
+                            throw kotlinx.coroutines.CancellationException()
+                        }
+                        // FIX: Auswertungs-Herkunft (receiptAnalysisMode & reanalysisSource) einheitlich synchronisieren
+                        val resolvedMode = when {
+                            repo.lastUsedLocalGeminiNano -> com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_NANO
+                            effectiveApiKey != null -> com.example.myapplication.data.ReceiptAnalysisMode.CLOUD_EXPLICIT
+                            else -> com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER
+                        }
+                        setAnalysisMode(resolvedMode)
                         if (dateFound) {
                             detectedPurchaseDate.value = targetDate
                             isPurchaseDateDetected.value = true
                         }
+                        // FIX: Ersten Undo-Snapshot vor der KI-Korrektur nicht mehr überschreiben
                         if (changedCount > 0) {
-                            _aiReanalysisSnapshot.value = AiReanalysisSnapshotProducts(
-                                products = currentProducts,
-                                purchaseDate = detectedPurchaseDate.value,
-                                dateDetected = isPurchaseDateDetected.value,
-                                receiptTotal = detectedReceiptTotal.value,
-                                depositSum = detectedDepositSum.value,
-                                discountSum = detectedDiscountSum.value,
-                                analysisMode = receiptAnalysisMode.value
-                            )
-                            canUndoAiReanalysis.value = true
                             _scannedProducts.value = enriched
-                            receiptAnalysisMode.value = if (repo.lastUsedLocalGeminiNano) com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_NANO else if (effectiveApiKey != null) com.example.myapplication.data.ReceiptAnalysisMode.CLOUD_EXPLICIT else com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER
 
                             for (p in enriched) {
                                 val raw = p.rawText ?: p.name
@@ -722,8 +747,12 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         existingDiscountSum = detectedDiscountSum.value
                     )
                     withContext(Dispatchers.Main) {
-                        if (stitchedReceiptText.value != beforeText) throw kotlinx.coroutines.CancellationException()
-                        reanalysisSource.value = "Lokal mit Parser"
+                        // FIX: Abbruch bei zwischenzeitlich neu geladenem Bon
+                        if (receiptSessionGeneration != sessionGen || stitchedReceiptText.value != beforeText) {
+                            throw kotlinx.coroutines.CancellationException()
+                        }
+                        // FIX: Auswertungs-Herkunft (receiptAnalysisMode & reanalysisSource) einheitlich synchronisieren
+                        setAnalysisMode(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER)
                         if (offlineResult.dateDetected) {
                             detectedPurchaseDate.value = offlineResult.purchaseDate
                             isPurchaseDateDetected.value = true
@@ -737,19 +766,9 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         if (offlineResult.discountSum > 0.0) {
                             detectedDiscountSum.value = offlineResult.discountSum
                         }
+                        // FIX: Ersten Undo-Snapshot vor der KI-Korrektur nicht mehr überschreiben
                         if (offlineResult.improvedCount > 0 && offlineResult.products.isNotEmpty()) {
-                            _aiReanalysisSnapshot.value = AiReanalysisSnapshotProducts(
-                                products = currentProducts,
-                                purchaseDate = detectedPurchaseDate.value,
-                                dateDetected = isPurchaseDateDetected.value,
-                                receiptTotal = detectedReceiptTotal.value,
-                                depositSum = detectedDepositSum.value,
-                                discountSum = detectedDiscountSum.value,
-                                analysisMode = receiptAnalysisMode.value
-                            )
-                            canUndoAiReanalysis.value = true
                             _scannedProducts.value = offlineResult.products
-                            receiptAnalysisMode.value = com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER
                             aiReanalysisNotice.value = "Lokal ohne API optimiert (${offlineResult.improvedCount} Artikel/Namen verbessert)."
                         } else {
                             aiReanalysisNotice.value = NO_LOCAL_IMPROVEMENTS_MESSAGE
@@ -772,8 +791,10 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                     existingProducts = currentProducts
                 )
                 withContext(Dispatchers.Main) {
-                    if (stitchedReceiptText.value != beforeText) throw kotlinx.coroutines.CancellationException()
-                    reanalysisSource.value = "Lokal mit Parser"
+                    if (receiptSessionGeneration != sessionGen || stitchedReceiptText.value != beforeText) {
+                        throw kotlinx.coroutines.CancellationException()
+                    }
+                    setAnalysisMode(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER)
                     if (fallback.improvedCount > 0 && fallback.products.isNotEmpty()) {
                         _scannedProducts.value = fallback.products
                         aiReanalysisNotice.value = "Lokal ohne API optimiert (${fallback.improvedCount} Artikel/Namen verbessert)."
@@ -782,7 +803,11 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                     }
                 }
             } finally {
-                withContext(Dispatchers.Main) { isAiReanalyzing.value = false }
+                withContext(Dispatchers.Main) {
+                    if (receiptSessionGeneration == sessionGen) {
+                        isAiReanalyzing.value = false
+                    }
+                }
             }
         }
     }
@@ -993,8 +1018,8 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
 
     // FIX: State-Machine repariert, um Duplikate zu verhindern, und Title-Case-Sanitization für besseres OCR-Matching eingebaut.
     fun setScannedProducts(products: List<Product>) {
-        _aiReanalysisSnapshot.value = null
-        canUndoReanalysis.value = false
+        // FIX: Neuer Bon verwirft alte Rücknahme und bricht alte Neuauswertung ab
+        invalidateReanalysisSession()
 
         val autoCat = autoCategorization.value
         _isScanning.value = true

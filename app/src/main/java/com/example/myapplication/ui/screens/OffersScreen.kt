@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -438,6 +439,10 @@ fun OffersScreen(
 
     val allLabel = stringResource(R.string.filter_alle)
     var selectedRetailer by remember(allLabel) { mutableStateOf(allLabel) }
+    // FIX: Lokale Multi-Wort-Suche über Produktname und Händler ohne zusätzliche Netzwerkabfragen
+    var searchQuery by remember { mutableStateOf("") }
+    val isRetailerFiltered = selectedRetailer != allLabel && selectedRetailer != "Alle"
+    val hasActiveFilters = isRetailerFiltered || searchQuery.isNotBlank()
     val retailers = remember(allLabel) { 
         listOf(
             allLabel, "Kaufland", "REWE", "Lidl", "Edeka", "Netto", "Penny", "Aldi",
@@ -445,11 +450,21 @@ fun OffersScreen(
         ) 
     }
 
-    val filteredOffers = remember(offers, selectedRetailer, allLabel) {
-        if (selectedRetailer == allLabel || selectedRetailer == "Alle") {
-            offers
-        } else {
-            offers.filter { it.retailer.contains(selectedRetailer, ignoreCase = true) }
+    // FIX: Kombinierte lokale Filterung (Händlerfilter + Multi-Wort-Suche über Titel & Händler)
+    val filteredOffers = remember(offers, selectedRetailer, searchQuery, allLabel) {
+        val tokens = searchQuery
+            .trim()
+            .split(Regex("\\s+"))
+            .filter { it.isNotBlank() }
+        offers.filter { offer ->
+            val matchesRetailer = selectedRetailer == allLabel ||
+                selectedRetailer == "Alle" ||
+                offer.retailer.contains(selectedRetailer, ignoreCase = true)
+            val matchesSearch = tokens.isEmpty() || tokens.all { token ->
+                offer.title.contains(token, ignoreCase = true) ||
+                    offer.retailer.contains(token, ignoreCase = true)
+            }
+            matchesRetailer && matchesSearch
         }
     }
 
@@ -512,6 +527,29 @@ fun OffersScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
+            // FIX: Material-3-Suchfeld für lokale Multi-Wort-Suche über Produktname und Händler
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text(stringResource(R.string.prospekt_search_article)) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = if (searchQuery.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.filter_reset_btn)
+                            )
+                        }
+                    }
+                } else null,
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(Modifier.height(8.dp))
+
             // Filter-Chips für Supermärkte
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -532,6 +570,8 @@ fun OffersScreen(
             Spacer(Modifier.height(12.dp))
 
             if (filteredOffers.isEmpty()) {
+                // FIX: Unterscheidung zwischen leerem Angebotspool und aktivem Filter mit 1-Tap-Zurücksetzen
+                val isFilteredEmpty = offers.isNotEmpty() && hasActiveFilters
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -550,19 +590,38 @@ fun OffersScreen(
                         )
                         Spacer(Modifier.height(16.dp))
                         Text(
-                            text = stringResource(R.string.offers_empty_title),
+                            text = if (isFilteredEmpty) {
+                                stringResource(R.string.filter_no_matches_hint)
+                            } else {
+                                stringResource(R.string.offers_empty_title)
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.offers_empty_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 32.dp)
+                            modifier = Modifier.padding(horizontal = 24.dp)
                         )
+                        if (isFilteredEmpty) {
+                            Spacer(Modifier.height(12.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    selectedRetailer = allLabel
+                                    searchQuery = ""
+                                },
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(stringResource(R.string.filter_reset_all_btn))
+                            }
+                        } else {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.offers_empty_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.outline,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 32.dp)
+                            )
+                        }
                     }
                 }
             } else {

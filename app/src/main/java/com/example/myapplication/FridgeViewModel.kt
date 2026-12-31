@@ -370,9 +370,22 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         val cleanName = item.name.replace(Regex("""\b\d+([.,]\d+)?\s*(g|kg|ml|l|stk|stück)\b""", RegexOption.IGNORE_CASE), "").trim()
                         if (cleanName.length < 2 && item.barcode.isNullOrBlank()) continue
 
-                        val bestImage = ProductImageResolver.resolveProductImageUrl(cleanName, item.barcode, applicationContext)
+                        val bestImage = ProductImageResolver.resolveProductImageUrl(
+                            cleanName = cleanName,
+                            barcode = item.barcode,
+                            context = applicationContext,
+                            // FIX: Bei gezielter Revalidierung vorhandenen Disk-Cache umgehen
+                            forceRefresh = needsRevalidation
+                        )
                         if (!bestImage.isNullOrBlank()) {
-                            val permanentUri = com.example.myapplication.data.LocalImageStorage.saveImagePermanently(applicationContext, bestImage, item.barcode, item.name)
+                            val permanentUri = com.example.myapplication.data.LocalImageStorage.saveImagePermanently(
+                                context = applicationContext,
+                                imageUrl = bestImage,
+                                barcode = item.barcode,
+                                name = item.name,
+                                // FIX: Bei gezieltem Refresh vorhandene Bilddatei atomar ersetzen
+                                forceReplace = needsRevalidation
+                            )
                             if (permanentUri != item.imageUrl) {
                                 dao.updateItem(item.copy(imageUrl = permanentUri))
                             }
@@ -523,18 +536,39 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     }
 
     // FIX: Eine Neuauswertung kann mit ihren Summen und ihrer Herkunft zurückgenommen werden.
-    val reanalysisSource = mutableStateOf("Lokal mit Parser")
     val receiptAnalysisMode = mutableStateOf(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER)
+    // FIX: reanalysisSource konsistent mit receiptAnalysisMode.label synchronisiert
+    val reanalysisSource = mutableStateOf(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER.label)
     val canUndoReanalysis = mutableStateOf(false)
     val canUndoAiReanalysis: androidx.compose.runtime.State<Boolean> get() = canUndoReanalysis
     private var undoReanalysisAction: (() -> Unit)? = null
+    // FIX: Generations-Token und Job-Referenz verhindern Überschreiben neuer Bons durch alte Hintergrundtasks
+    private var reanalysisJob: kotlinx.coroutines.Job? = null
+    private var receiptSessionGeneration: Long = 0L
+
+    // FIX: Einheitlicher Setter hält receiptAnalysisMode und reanalysisSource stets synchron
+    private fun setReceiptAnalysisMode(mode: com.example.myapplication.data.ReceiptAnalysisMode) {
+        receiptAnalysisMode.value = mode
+        reanalysisSource.value = mode.label
+    }
+
+    // FIX: Verwirft Undo-Snapshot und bricht laufende KI-Neuauswertung bei neuem Bon sauber ab
+    private fun resetReanalysisState() {
+        receiptSessionGeneration++
+        reanalysisJob?.cancel()
+        reanalysisJob = null
+        isAiReanalyzing.value = false
+        undoReanalysisAction = null
+        canUndoReanalysis.value = false
+        setReceiptAnalysisMode(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER)
+    }
 
     fun undoLastReanalysis() {
         if (isAiReanalyzing.value) return
+        // FIX: Stellt auch receiptAnalysisMode und reanalysisSource aus dem Snapshot wieder her statt sie zu überschreiben
         undoReanalysisAction?.invoke()
         undoReanalysisAction = null
         canUndoReanalysis.value = false
-        receiptAnalysisMode.value = com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER
     }
 
     fun undoLastAiReanalysis() {
@@ -593,19 +627,24 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         val beforeTotal = detectedReceiptTotal.value
         val beforeDeposit = detectedDepositSum.value
         val beforeDiscount = detectedDiscountSum.value
+        val beforeMode = receiptAnalysisMode.value
         val beforeSource = reanalysisSource.value
         val beforeNotice = aiReanalysisNotice.value
         val beforeItems = importCandidates.value.map(::snapshotReceiptItem)
         val beforeSelected = selectedItems.value.toSet()
+        // FIX: Generations-Token verhindert Überschreiben neuer Bons durch alte Hintergrundtask
+        val sessionGen = receiptSessionGeneration
 
         undoReanalysisAction = undo@{
-            if (stitchedReceiptText.value != beforeText) return@undo
+            if (receiptSessionGeneration != sessionGen || stitchedReceiptText.value != beforeText) return@undo
             importCandidates.value = beforeItems
             detectedPurchaseDate.value = beforeDate
             isPurchaseDateDetected.value = beforeDateFound
             detectedReceiptTotal.value = beforeTotal
             detectedDepositSum.value = beforeDeposit
             detectedDiscountSum.value = beforeDiscount
+            // FIX: Auswertungs-Herkunft (Mode & Source) vollständig aus Snapshot wiederherstellen
+            receiptAnalysisMode.value = beforeMode
             reanalysisSource.value = beforeSource
             aiReanalysisNotice.value = beforeNotice
             selectedItems.value = beforeSelected
@@ -614,7 +653,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         canUndoReanalysis.value = true
         isAiReanalyzing.value = true
         aiReanalysisNotice.value = null
-        viewModelScope.launch(Dispatchers.IO) {
+        reanalysisJob?.cancel()
+        reanalysisJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 // FIX: Ein gespeicherter Cloud-Schlüssel ist keine Zustimmung zum Versand des Bon-Textes.
                 val resolvedApiKey = ReceiptTextReanalysisPolicy.explicitCloudKey(apiKey)
@@ -667,8 +707,16 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         else -> "KI-Auswertung abgeschlossen ($changedCount Änderungen)."
                     }
                     withContext(Dispatchers.Main) {
-                        if (stitchedReceiptText.value != beforeText) throw kotlinx.coroutines.CancellationException()
-                        reanalysisSource.value = if (repo.lastUsedLocalGeminiNano) "Lokal mit Nano" else "Ausdrücklich in der Cloud"
+                        if (receiptSessionGeneration != sessionGen || stitchedReceiptText.value != beforeText) {
+                            throw kotlinx.coroutines.CancellationException()
+                        }
+                        // FIX: receiptAnalysisMode und reanalysisSource einheitlich synchronisieren
+                        val resolvedMode = when {
+                            repo.lastUsedLocalGeminiNano -> com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_NANO
+                            resolvedApiKey != null -> com.example.myapplication.data.ReceiptAnalysisMode.CLOUD_EXPLICIT
+                            else -> com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER
+                        }
+                        setReceiptAnalysisMode(resolvedMode)
                         if (dateFound) {
                             detectedPurchaseDate.value = targetDate
                             isPurchaseDateDetected.value = true
@@ -700,8 +748,11 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         existingDiscountSum = detectedDiscountSum.value
                     )
                     withContext(Dispatchers.Main) {
-                        if (stitchedReceiptText.value != beforeText) throw kotlinx.coroutines.CancellationException()
-                        reanalysisSource.value = "Lokal mit Parser"
+                        if (receiptSessionGeneration != sessionGen || stitchedReceiptText.value != beforeText) {
+                            throw kotlinx.coroutines.CancellationException()
+                        }
+                        // FIX: receiptAnalysisMode und reanalysisSource einheitlich synchronisieren
+                        setReceiptAnalysisMode(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER)
                         if (offlineResult.dateDetected) {
                             detectedPurchaseDate.value = offlineResult.purchaseDate
                             isPurchaseDateDetected.value = true
@@ -740,10 +791,16 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                     "Lokale Neuauswertung Fehler (${e.javaClass.simpleName}: ${e.message ?: "unbekannt"})"
                 )
                 withContext(Dispatchers.Main) {
-                    aiReanalysisNotice.value = ReceiptScanViewModel.NO_LOCAL_IMPROVEMENTS_MESSAGE
+                    if (receiptSessionGeneration == sessionGen) {
+                        aiReanalysisNotice.value = ReceiptScanViewModel.NO_LOCAL_IMPROVEMENTS_MESSAGE
+                    }
                 }
             } finally {
-                withContext(Dispatchers.Main) { isAiReanalyzing.value = false }
+                withContext(Dispatchers.Main) {
+                    if (receiptSessionGeneration == sessionGen) {
+                        isAiReanalyzing.value = false
+                    }
+                }
             }
         }
     }
@@ -2511,9 +2568,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 // FIX: Alle Scan-Zwischenstände zu Beginn jedes Einzelbild-Scans sauber zurücksetzen.
                 removedOverlapCount.intValue = 0
                 stitchedReceiptText.value = ""
-        undoReanalysisAction = null
-        canUndoReanalysis.value = false
-        reanalysisSource.value = "Lokal mit Parser"
+                // FIX: Neuer Bon verwirft alte Rücknahme und bricht laufende KI-Neuauswertung ab
+                resetReanalysisState()
                 uncertainPageTransitions.value = emptyList()
                 isRetakingPage.value = false
                 cachedImportPageLines.clear()
@@ -2597,7 +2653,14 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         try {
                             products = geminiRepository.analyzeReceipt(bitmap)
                             if (products.isNotEmpty()) withContext(Dispatchers.Main) {
-                                reanalysisSource.value = if (geminiRepository.lastUsedLocalGeminiNano) "Lokal mit Nano" else "Auswertung nicht lokal bestätigt"
+                                // FIX: Auswertungs-Herkunft (Mode & Source) synchron setzen
+                                setReceiptAnalysisMode(
+                                    if (geminiRepository.lastUsedLocalGeminiNano) {
+                                        com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_NANO
+                                    } else {
+                                        com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER
+                                    }
+                                )
                             }
                         } catch (e: Exception) {
                             Log.e("FridgeViewModel", "Gemini Nano Analyse fehlgeschlagen, Fallback auf Offline-Parser", e)
@@ -2708,9 +2771,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 // FIX: Alle Scan-Zwischenstände zu Beginn jedes PDF-Imports sauber zurücksetzen.
                 removedOverlapCount.intValue = 0
                 stitchedReceiptText.value = ""
-        undoReanalysisAction = null
-        canUndoReanalysis.value = false
-        reanalysisSource.value = "Lokal mit Parser"
+                // FIX: Neuer Bon verwirft alte Rücknahme und bricht laufende KI-Neuauswertung ab
+                resetReanalysisState()
                 uncertainPageTransitions.value = emptyList()
                 isRetakingPage.value = false
                 cachedImportPageLines.clear()
@@ -2822,9 +2884,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 // FIX: Alle Scan-Zwischenstände zu Beginn jedes Mehrfach-Uploads sauber zurücksetzen.
                 removedOverlapCount.intValue = 0
                 stitchedReceiptText.value = ""
-        undoReanalysisAction = null
-        canUndoReanalysis.value = false
-        reanalysisSource.value = "Lokal mit Parser"
+                // FIX: Neuer Bon verwirft alte Rücknahme und bricht laufende KI-Neuauswertung ab
+                resetReanalysisState()
                 uncertainPageTransitions.value = emptyList()
                 isRetakingPage.value = false
                 cachedImportPageLines.clear()
@@ -3572,8 +3633,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     }
 
     fun handleScannedProducts(rawProducts: List<Product>, sourceId: String = "SCAN") {
-        undoReanalysisAction = null
-        canUndoReanalysis.value = false
+        // FIX: Neuer Bon verwirft alte Rücknahme und bricht laufende KI-Neuauswertung ab
+        resetReanalysisState()
 
         isPreparingImport.value = true
         viewModelScope.launch(Dispatchers.IO) {
@@ -4077,9 +4138,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             detectedDiscountSum.value = 0.0
             removedOverlapCount.intValue = 0
             stitchedReceiptText.value = ""
-        undoReanalysisAction = null
-        canUndoReanalysis.value = false
-        reanalysisSource.value = "Lokal mit Parser"
+            // FIX: Nach Abschluss des Imports Undo-Zustand und Herkunft sauber zurücksetzen
+            resetReanalysisState()
             aiReanalysisNotice.value = null
             isPurchaseDateDetected.value = false
             fetchMissingImages()

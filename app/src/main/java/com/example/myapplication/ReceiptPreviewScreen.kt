@@ -1431,12 +1431,9 @@ fun ReceiptTotalComparisonBanner(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val displaySourceLabel = remember(analysisSource, analysisMode) {
-                    if (analysisSource.isNotBlank() && analysisSource != "Lokal mit Parser") {
-                        "Bon-Auswertung: $analysisSource"
-                    } else {
-                        "Bon-Auswertung: ${analysisMode.label}"
-                    }
+                // FIX: Einheitliche Anzeige der Auswertungs-Herkunft aus dem synchronisierten analysisMode
+                val displaySourceLabel = remember(analysisMode) {
+                    "Bon-Auswertung: ${analysisMode.label}"
                 }
                 Surface(
                     shape = RoundedCornerShape(6.dp),
