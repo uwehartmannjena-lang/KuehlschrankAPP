@@ -683,7 +683,28 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         },
                         confirmedOverlaps = lastConfirmedOverlaps
                     )
-                    val changedCount = countProductImprovements(currentProducts, enriched)
+                    // FIX: KI-Ergebnis vor Anzeige zwingend gegen manuelle Benutzerkorrekturen (EAN vor Rohname, MANUAL > AI) abgleichen
+                    val resolvedEnriched = enriched.map { p ->
+                        val manual = ProductLearningHelper.getManualCorrection(
+                            dao = dao,
+                            rawName = p.rawText ?: p.name,
+                            barcode = p.barcode
+                        )
+                        if (manual != null) {
+                            p.copy(
+                                name = manual.correctedName.ifBlank { p.name },
+                                category = manual.category?.takeIf { it.isNotBlank() } ?: p.category,
+                                defaultStorage = manual.storageLocation?.takeIf { it.isNotBlank() } ?: p.defaultStorage,
+                                unit = manual.unit?.takeIf { it.isNotBlank() } ?: p.unit,
+                                barcode = manual.barcode?.takeIf { it.isNotBlank() } ?: p.barcode,
+                                imageUrl = manual.imageUrl?.takeIf { it.isNotBlank() } ?: p.imageUrl,
+                                confidence = 1.0f
+                            )
+                        } else {
+                            p
+                        }
+                    }
+                    val changedCount = countProductImprovements(currentProducts, resolvedEnriched)
                     val bannerText = when {
                         changedCount == 0 -> NO_LOCAL_IMPROVEMENTS_MESSAGE
                         repo.lastUsedLocalGeminiNano -> "Lokal mit Gemini Nano optimiert ($changedCount Änderungen)."
@@ -707,9 +728,9 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         }
                         // FIX: Ersten Undo-Snapshot vor der KI-Korrektur nicht mehr überschreiben
                         if (changedCount > 0) {
-                            _scannedProducts.value = enriched
+                            _scannedProducts.value = resolvedEnriched
 
-                            for (p in enriched) {
+                            for (p in resolvedEnriched) {
                                 val raw = p.rawText ?: p.name
                                 if (raw.isNotBlank() && p.name.isNotBlank() && !raw.equals(p.name, ignoreCase = true)) {
                                     ProductLearningHelper.learnProductCorrection(
@@ -730,7 +751,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         aiReanalysisNotice.value = bannerText
                     }
                     if (changedCount > 0) {
-                        fetchOffImagesAsync(enriched)
+                        fetchOffImagesAsync(resolvedEnriched)
                     }
                 } else {
                     val learnedCorrections = try {
@@ -1322,14 +1343,22 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
             try {
                 val dbMatch = MarketDictionaryHelper.findBestMatch(searchName, getApplication())
                 val cleanQuery = dbMatch?.clean_name?.takeIf { it.isNotBlank() } ?: searchName
-                val foundImageUrl = ProductImageResolver.resolveProductImageUrl(cleanQuery, product.barcode, getApplication())
+                val foundImageUrl = ProductImageResolver.resolveProductImageUrl(
+                    cleanQuery,
+                    product.barcode,
+                    getApplication(),
+                    // FIX: Beim manuellen Refresh den Cache erzwingen umgehen
+                    forceRefresh = true
+                )
 
                 if (!foundImageUrl.isNullOrBlank()) {
                     val permanentUri = com.example.myapplication.data.LocalImageStorage.saveImagePermanently(
                         getApplication(),
                         foundImageUrl,
                         product.barcode,
-                        product.name
+                        product.name,
+                        // FIX: Vorhandene lokale Bilddatei beim manuellen Refresh gezielt ersetzen
+                        forceReplace = true
                     )
                     withContext(Dispatchers.Main) {
                         val currentList = _scannedProducts.value.toMutableList()
@@ -1354,7 +1383,21 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch(Dispatchers.IO) {
             val context = getApplication<Application>()
             for (product in products) {
-                if (!product.imageUrl.isNullOrBlank()) continue
+                // FIX: Gelöschte lokale Bilder (file:/...) erkennen und nicht überspringen, sondern neu laden
+                val currentImageUrl = product.imageUrl
+                val hasValidCurrentImage = if (currentImageUrl.isNullOrBlank()) {
+                    false
+                } else if (currentImageUrl.startsWith("file:/")) {
+                    try {
+                        val file = java.io.File(java.net.URI(currentImageUrl))
+                        file.exists() && file.length() > 0L
+                    } catch (_: Exception) {
+                        false
+                    }
+                } else {
+                    true
+                }
+                if (hasValidCurrentImage) continue
                 val hasDiskImage = com.example.myapplication.data.LocalImageStorage.hasLocalImage(context, product.barcode, product.name)
                 if (hasDiskImage) {
                     val localUri = com.example.myapplication.data.LocalImageStorage.getLocalImageUriIfPresent(context, product.barcode, product.name)
@@ -1387,7 +1430,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         withContext(Dispatchers.Main) {
                             val currentList = _scannedProducts.value.toMutableList()
                             val idx = currentList.indexOfFirst { it.id == product.id }
-                            if (idx != -1 && currentList[idx].imageUrl.isNullOrBlank()) {
+                            if (idx != -1 && (currentList[idx].imageUrl.isNullOrBlank() || currentList[idx].imageUrl == currentImageUrl)) {
                                 currentList[idx] = currentList[idx].copy(imageUrl = permanentUri)
                                 _scannedProducts.value = currentList.toList()
                             }

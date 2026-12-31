@@ -428,7 +428,68 @@ interface FridgeItemDao {
 
     @Query("SELECT itemName FROM consumption_patterns")
     suspend fun getAllConsumptionPatternNamesSync(): List<String>
+
+    // FIX: Atomare Teilmengen-Abbuchung direkt aus dem aktuellen DB-Bestand in einer einzigen Room-Transaktion
+    @Transaction
+    suspend fun consumePartialQuantityAtomic(
+        itemId: String,
+        consumedAmount: Double,
+        now: Long = System.currentTimeMillis()
+    ): PartialConsumeResult? {
+        if (!consumedAmount.isFinite() || consumedAmount <= 0.0) return null
+        val item = getItemById(itemId) ?: return null
+        if (item.isDeleted || item.quantity <= 0.0) return null
+        if (consumedAmount > item.quantity + 0.0001) return null
+
+        val currentQty = item.quantity
+        val roundedConsumed = kotlin.math.round(consumedAmount * 100.0) / 100.0
+        val effectiveConsumed = roundedConsumed.coerceAtMost(currentQty).coerceAtLeast(0.01)
+        val remaining = kotlin.math.round((currentQty - effectiveConsumed) * 100.0) / 100.0
+
+        val pattern = getConsumptionPattern(item.name) ?: ConsumptionPattern(itemName = item.name, unit = item.unit)
+        val interval = if (pattern.lastConsumedTimestamp > 0) (now - pattern.lastConsumedTimestamp) else 0L
+        val newAvg = if (interval > 0) {
+            if (pattern.averageIntervalDays > 0) (pattern.averageIntervalDays + (interval / 86400000.0)) / 2.0
+            else interval / 86400000.0
+        } else pattern.averageIntervalDays
+
+        insertConsumptionPattern(pattern.copy(
+            totalConsumed = pattern.totalConsumed + 1,
+            lastConsumedTimestamp = now,
+            averageIntervalDays = newAvg,
+            predictedNextNeed = now + (newAvg * 86400000.0).toLong()
+        ))
+
+        insertConsumedItem(ConsumedItem(
+            name = item.name,
+            quantity = effectiveConsumed,
+            unit = item.unit,
+            category = item.category,
+            kcal = (item.kcal * (effectiveConsumed / currentQty.coerceAtLeast(0.001))).toInt()
+        ))
+
+        val deleted = remaining <= 0.001
+        if (deleted) {
+            deleteItem(item)
+        } else {
+            updateItem(item.copy(quantity = remaining))
+        }
+
+        return PartialConsumeResult(
+            item = item,
+            consumedAmount = effectiveConsumed,
+            remainingQuantity = if (deleted) 0.0 else remaining,
+            depleted = deleted
+        )
+    }
 }
+
+data class PartialConsumeResult(
+    val item: FridgeItem,
+    val consumedAmount: Double,
+    val remainingQuantity: Double,
+    val depleted: Boolean
+)
 
 typealias FridgeDao = FridgeItemDao
 

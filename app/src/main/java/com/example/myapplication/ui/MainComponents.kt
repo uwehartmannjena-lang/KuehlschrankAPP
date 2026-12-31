@@ -1373,13 +1373,19 @@ fun MainScreenContent(
                                 )
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
+                                    // FIX: Unbestätigte Prospekt-Hinweise niemals als "0,00 €"-Angebot anzeigen
+                                    val isConfirmedOffer = offer.isVerified && offer.price > 0.0
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.Top
                                     ) {
                                         Text(
-                                            text = "${offer.title} ist aktuell bei ${offer.retailer} für ${String.format(Locale.GERMANY, "%.2f €", offer.price)} im Angebot!",
+                                            text = if (isConfirmedOffer) {
+                                                "${offer.title} ist aktuell bei ${offer.retailer} für ${String.format(Locale.GERMANY, "%.2f €", offer.price)} im Angebot!"
+                                            } else {
+                                                "${offer.title}: Unbestätigter Hinweis bei ${offer.retailer} – Preis bitte im Prospekt prüfen."
+                                            },
                                             fontWeight = FontWeight.Bold,
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurface,
@@ -1428,21 +1434,35 @@ fun MainScreenContent(
                                                 }
                                                 Spacer(Modifier.width(8.dp))
                                                 Text(
-                                                    text = String.format(Locale.GERMANY, "%.2f €", offer.price),
-                                                    color = Color(0xFF2E7D32),
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    style = MaterialTheme.typography.titleMedium
+                                                    text = if (isConfirmedOffer) {
+                                                        String.format(Locale.GERMANY, "%.2f €", offer.price)
+                                                    } else {
+                                                        "Preis unbestätigt"
+                                                    },
+                                                    color = if (isConfirmedOffer) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    fontWeight = if (isConfirmedOffer) FontWeight.ExtraBold else FontWeight.Medium,
+                                                    style = if (isConfirmedOffer) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodySmall
                                                 )
                                             }
                                             Spacer(Modifier.height(4.dp))
                                             Text(
-                                                text = "📅 Gültig: ${offer.validityPeriod} • Prospekt öffnen ↗",
+                                                text = if (isConfirmedOffer && offer.validityPeriod.isNotBlank()) {
+                                                    "📅 Gültig: ${offer.validityPeriod} • Prospekt öffnen ↗"
+                                                } else {
+                                                    "ℹ️ ${offer.validityPeriod.ifBlank { "Unbestätigt – im Prospekt prüfen" }} • Prospekt öffnen ↗"
+                                                },
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                         IconButton(onClick = {
-                                            fridgeViewModel.addToShoppingList(ShoppingItem(name = offer.title, priceEstimate = offer.price, store = offer.retailer))
+                                            fridgeViewModel.addToShoppingList(
+                                                ShoppingItem(
+                                                    name = offer.title,
+                                                    priceEstimate = if (isConfirmedOffer) offer.price else 0.0,
+                                                    store = offer.retailer
+                                                )
+                                            )
                                             Toast.makeText(context, "${offer.title} zur Einkaufsliste hinzugefügt", Toast.LENGTH_SHORT).show()
                                         }) {
                                             Icon(

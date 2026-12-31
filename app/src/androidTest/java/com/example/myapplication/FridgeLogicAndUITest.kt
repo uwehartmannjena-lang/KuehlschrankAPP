@@ -66,7 +66,8 @@ class FridgeLogicAndUITest {
     fun testFridgeItemCrudOperationsInDatabase() = runBlocking {
         val item = FridgeItem(
             name = "Bio Milch",
-            quantity = 2,
+            // FIX: quantity als Double übergeben
+            quantity = 2.0,
             unit = "L",
             category = "Kühlung & Milch",
             storageLocation = "Kühlschrank",
@@ -83,11 +84,11 @@ class FridgeLogicAndUITest {
         assertEquals("Kühlschrank", allItems[0].storageLocation)
 
         // Update quantity
-        val updatedItem = allItems[0].copy(quantity = 5)
+        val updatedItem = allItems[0].copy(quantity = 5.0)
         dao.updateItem(updatedItem)
 
         allItems = dao.getAllFridgeItems().first()
-        assertEquals(5, allItems[0].quantity)
+        assertEquals(5.0, allItems[0].quantity, 0.0001)
 
         // Delete
         dao.deleteItem(allItems[0])

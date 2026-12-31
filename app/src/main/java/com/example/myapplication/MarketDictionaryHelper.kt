@@ -298,6 +298,63 @@ object MarketDictionaryHelper {
 
         val source = context ?: dictionaryContext
         val market = currentMarket
+
+        // 4 & 5. Smart-Guessing: Reststring zerlegen, längstes Token nehmen
+        val ignoreTokens = setOf("der", "die", "das", "mit", "von", "und", "für", "dem", "den")
+        val words = cleaned.split(Regex("""\s+"""))
+            .map { it.trim() }
+            .filter { it.length >= 2 && it !in ignoreTokens }
+
+        val longestWord = words.maxByOrNull { it.length }
+
+        // FIX: Indizierte DB-/FTS4-Suche zwingend VOR dem vollständigen Marktzeilen-Durchlauf (visitMarket) ausführen
+        if (source != null) {
+            try {
+                var entry: MarketProductEntry? = null
+                runBlocking(Dispatchers.IO) {
+                    try {
+                        val dao = MarketProductDatabase.getInstance(source).marketProductDao()
+                        if (market != "general") {
+                            entry = dao.findExactMatchByMarket(cleaned, market)
+                        }
+                        if (entry == null) {
+                            entry = dao.findExactMatchGeneral(cleaned)
+                        }
+                        if (entry == null && cleaned.isNotBlank()) {
+                            val ftsQuery = words.joinToString(" ") { "$it*" }.ifBlank { "$cleaned*" }
+                            val ftsResults = dao.searchMarketProductsFts(ftsQuery)
+                            val candidate = ftsResults.find { it.market == market } ?: ftsResults.firstOrNull()
+                            if (candidate != null && isMatchStrict(cleaned, candidate.receiptPattern, candidate.cleanName)) {
+                                entry = candidate
+                            }
+                        }
+                        if (entry == null && longestWord != null) {
+                            val likeResults = dao.searchMarketProductsLike(longestWord)
+                            val candidate = likeResults.find { it.market == market } ?: likeResults.firstOrNull()
+                            if (candidate != null && isMatchStrict(cleaned, candidate.receiptPattern, candidate.cleanName)) {
+                                entry = candidate
+                            }
+                        }
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                val found = entry
+                if (found != null) {
+                    return MarketDictionaryEntry(
+                        receipt_pattern = found.receiptPattern,
+                        clean_name = found.cleanName,
+                        category = found.category,
+                        default_storage = found.defaultStorage,
+                        default_shelf_life_days = found.defaultShelfLifeDays
+                    )
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
+        // FIX: Fallback-Marktdurchlauf (Fuzzy/Levenshtein) erst nachdem indizierte Exakt-/FTS4-/LIKE-Suche keinen Treffer lieferte
         var strict: MarketProductEntry? = null
         var fuzzy: MarketProductEntry? = null
         var bestDistance = Int.MAX_VALUE
@@ -329,60 +386,6 @@ object MarketDictionaryHelper {
             }
         }
         (exact ?: strict)?.let { return it.asEntry() }
-
-        // 4 & 5. Smart-Guessing: Reststring zerlegen, längstes Token nehmen
-        val ignoreTokens = setOf("der", "die", "das", "mit", "von", "und", "für", "dem", "den")
-        val words = cleaned.split(Regex("""\s+"""))
-            .map { it.trim() }
-            .filter { it.length >= 2 && it !in ignoreTokens }
-
-        val longestWord = words.maxByOrNull { it.length }
-
-        // 5 & 15. Asynchrone DB Token-Suche via LIKE %:word% mit Try-Catch & Null-Sicherheit
-        if (context != null) {
-            try {
-                var entry: MarketProductEntry? = null
-                runBlocking(Dispatchers.IO) {
-                    try {
-                        val dao = MarketProductDatabase.getInstance(context).marketProductDao()
-                        if (market != "general") {
-                            entry = dao.findExactMatchByMarket(cleaned, market)
-                        }
-                        if (entry == null) {
-                            entry = dao.findExactMatchGeneral(cleaned)
-                        }
-                        if (entry == null && cleaned.isNotBlank()) {
-                            val ftsResults = dao.searchMarketProductsFts("$cleaned*")
-                            val candidate = ftsResults.find { it.market == market } ?: ftsResults.firstOrNull()
-                            if (candidate != null && isMatchStrict(cleaned, candidate.receiptPattern, candidate.cleanName)) {
-                                entry = candidate
-                            }
-                        }
-                        if (entry == null && longestWord != null) {
-                            val likeResults = dao.searchMarketProductsLike(longestWord)
-                            val candidate = likeResults.find { it.market == market } ?: likeResults.firstOrNull()
-                            if (candidate != null && isMatchStrict(cleaned, candidate.receiptPattern, candidate.cleanName)) {
-                                entry = candidate
-                            }
-                        }
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
-                }
-                val found = entry
-                if (found != null) {
-                    return MarketDictionaryEntry(
-                        receipt_pattern = found.receiptPattern,
-                        clean_name = found.cleanName,
-                        category = found.category,
-                        default_storage = found.defaultStorage,
-                        default_shelf_life_days = found.defaultShelfLifeDays
-                    )
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
 
         return fuzzy?.asEntry()
     }

@@ -15,10 +15,11 @@ interface MarketProductDao {
     @Query("SELECT COUNT(*) FROM market_dictionary")
     suspend fun getMarketProductCount(): Int
 
+    // FIX: COLLATE NOCASE statt LOWER() für konsistente Suche
     @Query("""
         SELECT * FROM market_dictionary 
-        WHERE receiptPattern LIKE :prefix || '%' 
-           OR cleanName LIKE :prefix || '%' 
+        WHERE receiptPattern LIKE :prefix || '%' COLLATE NOCASE
+           OR cleanName LIKE :prefix || '%' COLLATE NOCASE
         ORDER BY purchase_count DESC, id
     """)
     fun getMarketProductsByPrefix(prefix: String): PagingSource<Int, MarketProductEntry>

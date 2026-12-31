@@ -1247,7 +1247,9 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
                 currentOffers.clear()
                 currentOffers.addAll(offers)
-                if (offers.isNotEmpty() && shouldShowOfferPopup()) {
+                // FIX: Kein Angebots-Popup mehr für unbestätigte Vorlagen (Preis=0, Datum=0) auslösen
+                val hasConfirmedOffers = offers.any { it.isVerified && it.price > 0.0 && it.validUntilTimestamp > 0L }
+                if (hasConfirmedOffers && shouldShowOfferPopup()) {
                     showOfferAlert.value = true
                     markOfferPopupShown()
                 }
@@ -2180,53 +2182,48 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     }
 
     // Feature 7: Teilmengen-Verbrauch (Teilmengen-Abbuchung)
+    // FIX: Verbrauchshistorie und Bestandsreduktion atomar über Room-@Transaction aus dem aktuellen DB-Wert buchen
     fun consumePartialQuantity(item: FridgeItem, consumedAmount: Double) {
-        if (!consumedAmount.isFinite() || consumedAmount <= 0.0 || consumedAmount > item.quantity + 0.0001) {
-            AppLogger.log("Verbrauch abgebrochen – ungültige Verbrauchsmenge ($consumedAmount) für Bestand (${item.quantity})")
+        if (!consumedAmount.isFinite() || consumedAmount <= 0.0) {
+            AppLogger.log("Verbrauch abgebrochen – ungültige Verbrauchsmenge ($consumedAmount) für ${item.name}")
             return
         }
         viewModelScope.launch {
-            val currentQty = item.quantity
-            val pattern = dao.getConsumptionPattern(item.name) ?: ConsumptionPattern(itemName = item.name, unit = item.unit)
-            val now = System.currentTimeMillis()
-            val interval = if (pattern.lastConsumedTimestamp > 0) (now - pattern.lastConsumedTimestamp) else 0L
-            val newAvg = if (interval > 0) {
-                if (pattern.averageIntervalDays > 0) (pattern.averageIntervalDays + (interval / 86400000.0)) / 2.0
-                else interval / 86400000.0
-            } else pattern.averageIntervalDays
-
-            dao.insertConsumptionPattern(pattern.copy(
-                totalConsumed = pattern.totalConsumed + 1,
-                lastConsumedTimestamp = now,
-                averageIntervalDays = newAvg,
-                predictedNextNeed = now + (newAvg * 86400000.0).toLong()
-            ))
-
-            val roundedConsumed = kotlin.math.round(consumedAmount * 100.0) / 100.0
-            val remaining = kotlin.math.round((currentQty - roundedConsumed) * 100.0) / 100.0
-
-            dao.insertConsumedItem(ConsumedItem(
-                name = item.name,
-                // FIX: Teilmengen als Double speichern (2x 0,5 = 1,0 statt Int-Aufrundung)
-                quantity = roundedConsumed.coerceAtLeast(0.01),
-                unit = item.unit,
-                category = item.category,
-                kcal = (item.kcal * (roundedConsumed / currentQty.coerceAtLeast(0.001))).toInt()
-            ))
-
-            if (remaining <= 0.001) {
-                dao.deleteItem(item)
-                if (needsPartialRestock(item.minStock, 0.0)) {
-                    addToShoppingList(ShoppingItem(name = item.name, quantity = item.minStock.coerceAtLeast(1), unit = item.unit, category = item.category, urgency = "STOCK", note = "Teilmenge aufgebraucht"))
+            val result = dao.consumePartialQuantityAtomic(item.id, consumedAmount)
+            if (result == null) {
+                AppLogger.log("Verbrauch abgebrochen – ungültige oder veraltete Menge ($consumedAmount) für ${item.name}")
+                return@launch
+            }
+            val currentItem = result.item
+            if (result.depleted) {
+                if (needsPartialRestock(currentItem.minStock, 0.0)) {
+                    addToShoppingList(
+                        ShoppingItem(
+                            name = currentItem.name,
+                            quantity = currentItem.minStock.coerceAtLeast(1),
+                            unit = currentItem.unit,
+                            category = currentItem.category,
+                            urgency = "STOCK",
+                            note = "Teilmenge aufgebraucht"
+                        )
+                    )
                 }
             } else {
-                dao.updateItem(item.copy(quantity = remaining))
-                if (needsPartialRestock(item.minStock, remaining)) {
-                    val needed = (item.minStock - remaining.toInt() + 1).coerceAtLeast(1)
-                    addToShoppingList(ShoppingItem(name = item.name, quantity = needed, unit = item.unit, category = item.category, urgency = "STOCK", note = "Mindestbestand unterschritten"))
+                if (needsPartialRestock(currentItem.minStock, result.remainingQuantity)) {
+                    val needed = (currentItem.minStock - result.remainingQuantity.toInt() + 1).coerceAtLeast(1)
+                    addToShoppingList(
+                        ShoppingItem(
+                            name = currentItem.name,
+                            quantity = needed,
+                            unit = currentItem.unit,
+                            category = currentItem.category,
+                            urgency = "STOCK",
+                            note = "Mindestbestand unterschritten"
+                        )
+                    )
                 }
             }
-            logAction("Teilmenge verbraucht (${com.example.myapplication.data.CurrencyFormatter.formatQuantity(roundedConsumed)})", item.name)
+            logAction("Teilmenge verbraucht (${com.example.myapplication.data.CurrencyFormatter.formatQuantity(result.consumedAmount)})", currentItem.name)
         }
     }
 

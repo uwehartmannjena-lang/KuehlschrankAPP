@@ -26,7 +26,8 @@ class QuickShareRoomTest {
                 to.applyQuickShareItems(from.getFridgeItemsForQuickShare().map {
                     if (it.isDeleted) it.toQuickShareDeletionMarker() else it
                 })
-            val item = FridgeItem(name = "Milch", importHash = "h", householdId = "A", quantity = 3)
+            // FIX: quantity als Double übergeben
+            val item = FridgeItem(name = "Milch", importHash = "h", householdId = "A", quantity = 3.0)
             a.insertItem(item)
             assertEquals(1, sync(a,b))
             a.deleteItem(item)
@@ -36,17 +37,17 @@ class QuickShareRoomTest {
             assertEquals("Milch", b.getItemById(item.id)?.name)
             a.insertItem(item)
             assertEquals(1, sync(a,b))
-            assertEquals(3, b.getAllFridgeItemsSync().single().quantity)
+            assertEquals(3.0, b.getAllFridgeItemsSync().single().quantity, 0.0001)
             val newer = b.getAllFridgeItemsSync().single().lastModified + 1
             val collision = item.copy(id = "another", lastModified = newer)
             assertEquals(0, b.applyQuickShareItems(listOf(collision)))
             assertEquals(item.id, b.getAllFridgeItemsSync().single().id)
             assertEquals(0, b.applyQuickShareItems(listOf(collision.copy(id = item.id, householdId = "B"))))
-            a.updateItem(item.copy(quantity = 1))
+            a.updateItem(item.copy(quantity = 1.0))
             assertEquals(1, sync(a,b))
             a.insertItem(item)
             assertEquals(1, sync(a,b))
-            assertEquals(3, b.getAllFridgeItemsSync().single().quantity)
+            assertEquals(3.0, b.getAllFridgeItemsSync().single().quantity, 0.0001)
             a.deleteAll()
             assertTrue(a.getFridgeItemsForQuickShare().isEmpty())
             assertEquals(1, a.restoreInventory(listOf(item)))

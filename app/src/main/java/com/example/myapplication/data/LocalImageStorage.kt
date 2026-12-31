@@ -138,8 +138,9 @@ object LocalImageStorage {
         return opts.outWidth > 0 && opts.outHeight > 0
     }
 
-    // FIX: Atomarer Dateiaustausch mit sauberem Fallback
-    private fun replaceFileAtomically(source: File, target: File): Boolean {
+    // FIX: Atomarer Dateiaustausch ohne Verlust des Altbilds bei Fehlschlag (Backup & Rollback)
+    internal fun replaceFileAtomically(source: File, target: File): Boolean {
+        if (!source.exists() || source.length() <= 0L) return false
         return try {
             Files.move(
                 source.toPath(),
@@ -157,11 +158,33 @@ object LocalImageStorage {
                 )
                 true
             } catch (_: Exception) {
-                if (target.exists()) target.delete()
-                source.renameTo(target)
+                replaceWithBackupRollback(source, target)
             }
         } catch (e: Exception) {
             Log.w("LocalImageStorage", "Atomarer Austausch fehlgeschlagen: ${e.message}")
+            false
+        }
+    }
+
+    // FIX: Sichert das bestehende Zielbild vor dem Austausch und stellt es bei Fehler vollständig wieder her
+    private fun replaceWithBackupRollback(source: File, target: File): Boolean {
+        val parent = target.parentFile ?: return source.renameTo(target)
+        val backup = File(parent, "${target.name}.${System.nanoTime()}.bak")
+        val hadExisting = target.exists()
+        if (hadExisting) {
+            if (!target.renameTo(backup)) {
+                Log.w("LocalImageStorage", "Backup des Altbilds fehlgeschlagen – Altbild bleibt unverändert erhalten.")
+                return false
+            }
+        }
+        return if (source.renameTo(target)) {
+            if (backup.exists()) backup.delete()
+            true
+        } else {
+            if (hadExisting && backup.exists() && !target.exists()) {
+                backup.renameTo(target)
+            }
+            Log.w("LocalImageStorage", "Austausch fehlgeschlagen – Altbild wurde wiederhergestellt.")
             false
         }
     }

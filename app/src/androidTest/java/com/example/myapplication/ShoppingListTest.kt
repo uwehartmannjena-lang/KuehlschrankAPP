@@ -115,7 +115,8 @@ class ShoppingListTest {
 
         val fridgeItem = FridgeItem(
             name = shoppingItem.name,
-            quantity = shoppingItem.quantity,
+            // FIX: quantity als Double übergeben
+            quantity = shoppingItem.quantity.toDouble(),
             unit = shoppingItem.unit,
             category = cat.displayName,
             storageLocation = "Vorratskammer",

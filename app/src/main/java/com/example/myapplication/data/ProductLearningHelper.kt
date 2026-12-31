@@ -120,13 +120,106 @@ object ProductLearningHelper {
         ReceiptImportSanitizer.addLearnedCorrection(effectiveRaw, cleanCorrected, cleanBarcode)
     }
 
-    suspend fun getLearnedCorrection(
+    // FIX: Liest ausschließlich manuelle Benutzerkorrekturen (MANUAL > AI), zuerst per EAN, dann per Rohname
+    suspend fun getManualCorrection(
         dao: FridgeItemDao,
         rawName: String?,
         barcode: String? = null
     ): LearnedProductData? = withContext(Dispatchers.IO) {
         val cleanBarcode = barcode?.trim()?.takeIf { it.isNotBlank() }
         val cleanRaw = rawName?.trim()?.takeIf { it.isNotBlank() }
+        val allCorrections = dao.getAllUserLearnedCorrectionsSync()
+            .filter { CorrectionSource.fromKey(it.source) == CorrectionSource.MANUAL }
+            .sortedByDescending { it.timestamp }
+
+        // 1. Barcode-Lookup (100% Priorität)
+        if (cleanBarcode != null) {
+            val barcodeEntry = dao.getLearningEntry(cleanBarcode)
+            if (barcodeEntry != null &&
+                barcodeEntry.correctedName.isNotBlank() &&
+                CorrectionSource.fromKey(barcodeEntry.source) == CorrectionSource.MANUAL
+            ) {
+                val parsedPack = PackSizeParser.parsePackSize(barcodeEntry.correctedName)
+                return@withContext LearnedProductData(
+                    correctedName = barcodeEntry.correctedName,
+                    category = barcodeEntry.defaultCategory,
+                    storageLocation = barcodeEntry.defaultStorageLocation,
+                    unit = barcodeEntry.defaultUnit ?: parsedPack?.unit,
+                    imageUrl = barcodeEntry.defaultImageUrl,
+                    barcode = cleanBarcode,
+                    packSize = barcodeEntry.defaultPackSize ?: parsedPack?.count
+                )
+            }
+            val barcodeCorrection = allCorrections.firstOrNull { it.eanCode == cleanBarcode }
+            if (barcodeCorrection != null && barcodeCorrection.correctedName.isNotBlank()) {
+                val parsedPack = PackSizeParser.parsePackSize(barcodeCorrection.correctedName)
+                return@withContext LearnedProductData(
+                    correctedName = barcodeCorrection.correctedName,
+                    imageUrl = barcodeCorrection.imageUrl,
+                    barcode = cleanBarcode,
+                    unit = parsedPack?.unit,
+                    packSize = parsedPack?.count
+                )
+            }
+        }
+
+        // 2. RawName-Lookup mit Barcode-Schutz
+        if (cleanRaw != null) {
+            val nameEntry = dao.getLearningEntry(cleanRaw)
+            if (nameEntry != null &&
+                nameEntry.correctedName.isNotBlank() &&
+                CorrectionSource.fromKey(nameEntry.source) == CorrectionSource.MANUAL
+            ) {
+                val learnedBarcode = nameEntry.defaultBarcode?.trim()?.takeIf { it.isNotBlank() }
+                if (learnedBarcode != null && cleanBarcode != null && learnedBarcode != cleanBarcode) {
+                    return@withContext null
+                }
+                val parsedPack = PackSizeParser.parsePackSize(nameEntry.correctedName) ?: PackSizeParser.parsePackSize(cleanRaw)
+                return@withContext LearnedProductData(
+                    correctedName = nameEntry.correctedName,
+                    category = nameEntry.defaultCategory,
+                    storageLocation = nameEntry.defaultStorageLocation,
+                    unit = nameEntry.defaultUnit ?: parsedPack?.unit,
+                    imageUrl = nameEntry.defaultImageUrl,
+                    barcode = learnedBarcode ?: cleanBarcode,
+                    packSize = nameEntry.defaultPackSize ?: parsedPack?.count
+                )
+            }
+
+            val nameCorrection = allCorrections.firstOrNull {
+                it.receiptRawText.equals(cleanRaw, ignoreCase = true)
+            }
+            if (nameCorrection != null && nameCorrection.correctedName.isNotBlank()) {
+                val learnedEan = nameCorrection.eanCode?.trim()?.takeIf { it.isNotBlank() }
+                if (learnedEan != null && cleanBarcode != null && learnedEan != cleanBarcode) {
+                    return@withContext null
+                }
+                val parsedPack = PackSizeParser.parsePackSize(nameCorrection.correctedName) ?: PackSizeParser.parsePackSize(cleanRaw)
+                return@withContext LearnedProductData(
+                    correctedName = nameCorrection.correctedName,
+                    imageUrl = nameCorrection.imageUrl,
+                    barcode = learnedEan ?: cleanBarcode,
+                    unit = parsedPack?.unit,
+                    packSize = parsedPack?.count
+                )
+            }
+        }
+
+        null
+    }
+
+    suspend fun getLearnedCorrection(
+        dao: FridgeItemDao,
+        rawName: String?,
+        barcode: String? = null
+    ): LearnedProductData? = withContext(Dispatchers.IO) {
+        // FIX: Manuelle Korrekturen (MANUAL) immer vor KI-Korrekturen (AI) priorisieren
+        getManualCorrection(dao, rawName, barcode)?.let { return@withContext it }
+
+        val cleanBarcode = barcode?.trim()?.takeIf { it.isNotBlank() }
+        val cleanRaw = rawName?.trim()?.takeIf { it.isNotBlank() }
+        val sortedCorrections = dao.getAllUserLearnedCorrectionsSync()
+            .sortedWith(compareByDescending<UserLearnedCorrection> { CorrectionSource.fromKey(it.source).priority }.thenByDescending { it.timestamp })
 
         // 1. Barcode-Lookup (100% Priorität)
         if (cleanBarcode != null) {
@@ -143,7 +236,7 @@ object ProductLearningHelper {
                     packSize = barcodeEntry.defaultPackSize ?: parsedPack?.count
                 )
             }
-            val barcodeCorrection = dao.getAllUserLearnedCorrectionsSync().firstOrNull { it.eanCode == cleanBarcode }
+            val barcodeCorrection = sortedCorrections.firstOrNull { it.eanCode == cleanBarcode }
             if (barcodeCorrection != null && barcodeCorrection.correctedName.isNotBlank()) {
                 val parsedPack = PackSizeParser.parsePackSize(barcodeCorrection.correctedName)
                 return@withContext LearnedProductData(
@@ -176,7 +269,7 @@ object ProductLearningHelper {
                 )
             }
 
-            val nameCorrection = dao.getAllUserLearnedCorrectionsSync().firstOrNull {
+            val nameCorrection = sortedCorrections.firstOrNull {
                 it.receiptRawText.equals(cleanRaw, ignoreCase = true)
             }
             if (nameCorrection != null && nameCorrection.correctedName.isNotBlank()) {

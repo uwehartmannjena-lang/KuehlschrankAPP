@@ -1,0 +1,332 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 8,
+    "identityHash": "c2a53ac6b7f1ed5e1a0d740477ec441b",
+    "entities": [
+      {
+        "tableName": "market_dictionary",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `market` TEXT NOT NULL, `market_id` TEXT, `receiptPattern` TEXT NOT NULL, `cleanName` TEXT NOT NULL, `category` TEXT NOT NULL, `defaultStorage` TEXT NOT NULL, `defaultShelfLifeDays` INTEGER NOT NULL, `purchase_count` INTEGER NOT NULL, `synonyms` TEXT, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "market",
+            "columnName": "market",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "marketId",
+            "columnName": "market_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "receiptPattern",
+            "columnName": "receiptPattern",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cleanName",
+            "columnName": "cleanName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "category",
+            "columnName": "category",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "defaultStorage",
+            "columnName": "defaultStorage",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "defaultShelfLifeDays",
+            "columnName": "defaultShelfLifeDays",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "purchaseCount",
+            "columnName": "purchase_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "synonyms",
+            "columnName": "synonyms",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "idx_market",
+            "unique": false,
+            "columnNames": [
+              "market"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_market` ON `${TABLE_NAME}` (`market`)"
+          },
+          {
+            "name": "idx_market_id",
+            "unique": false,
+            "columnNames": [
+              "market_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_market_id` ON `${TABLE_NAME}` (`market_id`)"
+          },
+          {
+            "name": "idx_receipt_pattern",
+            "unique": false,
+            "columnNames": [
+              "receiptPattern"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_receipt_pattern` ON `${TABLE_NAME}` (`receiptPattern`)"
+          },
+          {
+            "name": "idx_clean_name",
+            "unique": false,
+            "columnNames": [
+              "cleanName"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_clean_name` ON `${TABLE_NAME}` (`cleanName`)"
+          }
+        ]
+      },
+      {
+        "tableName": "market_dictionary_fts",
+        "createSql": "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(`receiptPattern` TEXT NOT NULL, `cleanName` TEXT NOT NULL, `category` TEXT NOT NULL, `synonyms` TEXT, content=`market_dictionary`)",
+        "fields": [
+          {
+            "fieldPath": "receiptPattern",
+            "columnName": "receiptPattern",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cleanName",
+            "columnName": "cleanName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "category",
+            "columnName": "category",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "synonyms",
+            "columnName": "synonyms",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": []
+        },
+        "ftsVersion": "FTS4",
+        "ftsOptions": {
+          "tokenizer": "simple",
+          "tokenizerArgs": [],
+          "contentTable": "market_dictionary",
+          "languageIdColumnName": "",
+          "matchInfo": "FTS4",
+          "notIndexedColumns": [],
+          "prefixSizes": [],
+          "preferredOrder": "ASC"
+        },
+        "contentSyncTriggers": [
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_market_dictionary_fts_BEFORE_UPDATE BEFORE UPDATE ON `market_dictionary` BEGIN DELETE FROM `market_dictionary_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_market_dictionary_fts_BEFORE_DELETE BEFORE DELETE ON `market_dictionary` BEGIN DELETE FROM `market_dictionary_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_market_dictionary_fts_AFTER_UPDATE AFTER UPDATE ON `market_dictionary` BEGIN INSERT INTO `market_dictionary_fts`(`docid`, `receiptPattern`, `cleanName`, `category`, `synonyms`) VALUES (NEW.`rowid`, NEW.`receiptPattern`, NEW.`cleanName`, NEW.`category`, NEW.`synonyms`); END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_market_dictionary_fts_AFTER_INSERT AFTER INSERT ON `market_dictionary` BEGIN INSERT INTO `market_dictionary_fts`(`docid`, `receiptPattern`, `cleanName`, `category`, `synonyms`) VALUES (NEW.`rowid`, NEW.`receiptPattern`, NEW.`cleanName`, NEW.`category`, NEW.`synonyms`); END"
+        ]
+      },
+      {
+        "tableName": "market_products",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `cleanName` TEXT NOT NULL, `receiptPattern` TEXT NOT NULL, `category` TEXT NOT NULL, `defaultStorage` TEXT NOT NULL, `defaultShelfLifeDays` INTEGER NOT NULL, `market` TEXT NOT NULL, `market_id` TEXT, `purchase_count` INTEGER NOT NULL, `synonyms` TEXT, `nutriScore` TEXT, `caloriesKcal` REAL, `fat` REAL, `saturatedFat` REAL, `carbohydrates` REAL, `sugars` REAL, `proteins` REAL, `salt` REAL, `allergens` TEXT, `additives_tags` TEXT, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cleanName",
+            "columnName": "cleanName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "receiptPattern",
+            "columnName": "receiptPattern",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "category",
+            "columnName": "category",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "defaultStorage",
+            "columnName": "defaultStorage",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "defaultShelfLifeDays",
+            "columnName": "defaultShelfLifeDays",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "market",
+            "columnName": "market",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "marketId",
+            "columnName": "market_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "purchaseCount",
+            "columnName": "purchase_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "synonyms",
+            "columnName": "synonyms",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "nutriScore",
+            "columnName": "nutriScore",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "caloriesKcal",
+            "columnName": "caloriesKcal",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "fat",
+            "columnName": "fat",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "saturatedFat",
+            "columnName": "saturatedFat",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "carbohydrates",
+            "columnName": "carbohydrates",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "sugars",
+            "columnName": "sugars",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "proteins",
+            "columnName": "proteins",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "salt",
+            "columnName": "salt",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "allergens",
+            "columnName": "allergens",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "additives_tags",
+            "columnName": "additives_tags",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDeleted",
+            "columnName": "isDeleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_market_products_market_id",
+            "unique": false,
+            "columnNames": [
+              "market_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_market_products_market_id` ON `${TABLE_NAME}` (`market_id`)"
+          },
+          {
+            "name": "idx_market_products_receipt_pattern",
+            "unique": false,
+            "columnNames": [
+              "receiptPattern"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_market_products_receipt_pattern` ON `${TABLE_NAME}` (`receiptPattern`)"
+          },
+          {
+            "name": "idx_market_products_clean_name",
+            "unique": false,
+            "columnNames": [
+              "cleanName"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_market_products_clean_name` ON `${TABLE_NAME}` (`cleanName`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c2a53ac6b7f1ed5e1a0d740477ec441b')"
+    ]
+  }
+}
