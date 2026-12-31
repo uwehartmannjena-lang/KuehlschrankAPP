@@ -398,26 +398,26 @@ object DebugScreenshotSeeder {
         val monthKey = SimpleDateFormat("yyyy-MM", Locale.ROOT).format(Date(now))
         dao.setBudgetConfig(BudgetConfig(monthYear = monthKey, limit = 320.0))
 
-        // Demo-Verbrauchsdaten (für Statistik & Wochenbilanz)
+        // FIX: Demo-Verbrauchs- und Abfalldaten auf Double-Mengen angepasst
         val consumed = listOf(
-            ConsumedItem("demo_cons_01", "Weihenstephan Vollmilch", 1, "L", "Milchprodukte", 640, now - 1 * dayMs),
-            ConsumedItem("demo_cons_02", "Bio Äpfel Elstar", 4, "Stk.", "Obst & Gemüse", 310, now - 2 * dayMs),
-            ConsumedItem("demo_cons_03", "Barilla Penne Rigate", 1, "Packung", "Vorrat", 1795, now - 3 * dayMs),
-            ConsumedItem("demo_cons_04", "Naturjoghurt 3,5%", 2, "Becher", "Milchprodukte", 250, now - 4 * dayMs),
-            ConsumedItem("demo_cons_05", "Iglo Rahm-Spinat", 1, "Packung", "Tiefkühl", 248, now - 5 * dayMs),
-            ConsumedItem("demo_cons_06", "Vollkornbrot", 1, "Packung", "Brot & Backwaren", 995, now - 6 * dayMs),
-            ConsumedItem("demo_cons_07", "Tomatensauce Arrabbiata", 1, "Glas", "Vorrat", 240, now - 8 * dayMs),
-            ConsumedItem("demo_cons_08", "Freilandeier", 6, "Stk.", "Milchprodukte", 540, now - 10 * dayMs),
-            ConsumedItem("demo_cons_09", "Haferdrink Ungesüßt", 1, "L", "Milchprodukte", 440, now - 12 * dayMs),
-            ConsumedItem("demo_cons_10", "Gouda jung", 1, "Packung", "Milchprodukte", 580, now - 14 * dayMs),
-            ConsumedItem("demo_cons_11", "Orangensaft", 1, "L", "Getränke", 430, now - 16 * dayMs),
-            ConsumedItem("demo_cons_12", "Fischstäbchen", 1, "Packung", "Tiefkühl", 830, now - 18 * dayMs)
+            ConsumedItem("demo_cons_01", "Weihenstephan Vollmilch", 1.0, "L", "Milchprodukte", 640, now - 1 * dayMs),
+            ConsumedItem("demo_cons_02", "Bio Äpfel Elstar", 4.0, "Stk.", "Obst & Gemüse", 310, now - 2 * dayMs),
+            ConsumedItem("demo_cons_03", "Barilla Penne Rigate", 1.0, "Packung", "Vorrat", 1795, now - 3 * dayMs),
+            ConsumedItem("demo_cons_04", "Naturjoghurt 3,5%", 2.0, "Becher", "Milchprodukte", 250, now - 4 * dayMs),
+            ConsumedItem("demo_cons_05", "Iglo Rahm-Spinat", 1.0, "Packung", "Tiefkühl", 248, now - 5 * dayMs),
+            ConsumedItem("demo_cons_06", "Vollkornbrot", 1.0, "Packung", "Brot & Backwaren", 995, now - 6 * dayMs),
+            ConsumedItem("demo_cons_07", "Tomatensauce Arrabbiata", 1.0, "Glas", "Vorrat", 240, now - 8 * dayMs),
+            ConsumedItem("demo_cons_08", "Freilandeier", 6.0, "Stk.", "Milchprodukte", 540, now - 10 * dayMs),
+            ConsumedItem("demo_cons_09", "Haferdrink Ungesüßt", 1.0, "L", "Milchprodukte", 440, now - 12 * dayMs),
+            ConsumedItem("demo_cons_10", "Gouda jung", 1.0, "Packung", "Milchprodukte", 580, now - 14 * dayMs),
+            ConsumedItem("demo_cons_11", "Orangensaft", 1.0, "L", "Getränke", 430, now - 16 * dayMs),
+            ConsumedItem("demo_cons_12", "Fischstäbchen", 1.0, "Packung", "Tiefkühl", 830, now - 18 * dayMs)
         )
         consumed.forEach { dao.insertConsumedItem(it) }
 
         val wasted = listOf(
-            WastedItem("demo_waste_01", "Feldsalat", 1, "Beutel", "Obst & Gemüse", 1.79, now - 9 * dayMs, "Abgelaufen", "Regional", 0.3),
-            WastedItem("demo_waste_02", "Kräuterquark", 1, "Becher", "Milchprodukte", 1.19, now - 15 * dayMs, "Geöffnet vergessen", "Milram", 0.6)
+            WastedItem("demo_waste_01", "Feldsalat", 1.0, "Beutel", "Obst & Gemüse", 1.79, now - 9 * dayMs, "Abgelaufen", "Regional", 0.3),
+            WastedItem("demo_waste_02", "Kräuterquark", 1.0, "Becher", "Milchprodukte", 1.19, now - 15 * dayMs, "Geöffnet vergessen", "Milram", 0.6)
         )
         wasted.forEach { dao.insertWastedItem(it) }
 

@@ -248,10 +248,11 @@ class StatisticsViewModel(
                 canvas.drawText(String.format(Locale.GERMANY, "%.2f €", sustainability.wastedValue), 240f, 250f, lossValuePaint)
 
                 canvas.drawText("Weggeworfene Artikel:", 55f, 275f, labelPaint)
-                canvas.drawText("${sustainability.wastedCount} Artikel", 240f, 275f, valuePaint)
+                // FIX: Double-Teilmengen sauber formatieren
+                canvas.drawText("${com.example.myapplication.data.CurrencyFormatter.formatQuantity(sustainability.wastedCount)} Artikel", 240f, 275f, valuePaint)
 
                 canvas.drawText("Verbrauchte / Gerettete Artikel:", 55f, 300f, labelPaint)
-                canvas.drawText("${sustainability.consumedCount} Artikel", 240f, 300f, valuePaint)
+                canvas.drawText("${com.example.myapplication.data.CurrencyFormatter.formatQuantity(sustainability.consumedCount)} Artikel", 240f, 300f, valuePaint)
 
                 canvas.drawText("CO₂-Belastung durch Abfall:", 55f, 325f, labelPaint)
                 canvas.drawText(String.format(Locale.GERMANY, "%.2f kg CO₂", sustainability.wastedCo2), 240f, 325f, valuePaint)

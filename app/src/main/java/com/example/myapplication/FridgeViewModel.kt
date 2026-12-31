@@ -2207,7 +2207,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
 
             dao.insertConsumedItem(ConsumedItem(
                 name = item.name,
-                quantity = maxOf(1, roundedConsumed.toInt()),
+                // FIX: Teilmengen als Double speichern (2x 0,5 = 1,0 statt Int-Aufrundung)
+                quantity = roundedConsumed.coerceAtLeast(0.01),
                 unit = item.unit,
                 category = item.category,
                 kcal = (item.kcal * (roundedConsumed / currentQty.coerceAtLeast(0.001))).toInt()
@@ -2241,7 +2242,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
             dao.insertWastedItem(WastedItem(
                 name = item.name,
                 price = item.price,
-                quantity = item.quantity.toInt().coerceAtLeast(1),
+                // FIX: Teilmengen als Double speichern statt Int-Abschneiden
+                quantity = item.quantity.coerceAtLeast(0.01),
                 unit = item.unit,
                 category = item.category,
                 brand = item.brand ?: "",

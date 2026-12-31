@@ -367,7 +367,8 @@ fun StatisticsScreen(
                             softWrap = false
                         )
                         Text(
-                            text = "${sustainability.wastedCount} ${stringResource(R.string.stat_thrown_away)}",
+                            // FIX: Double-Teilmengen sauber formatieren
+                            text = "${com.example.myapplication.data.CurrencyFormatter.formatQuantity(sustainability.wastedCount)} ${stringResource(R.string.stat_thrown_away)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -399,7 +400,8 @@ fun StatisticsScreen(
                     ) {
                         Text(stringResource(R.string.stat_consumed_label), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Text(
-                            "${sustainability.consumedCount} ${stringResource(R.string.stat_items)}",
+                            // FIX: Double-Teilmengen sauber formatieren
+                            "${com.example.myapplication.data.CurrencyFormatter.formatQuantity(sustainability.consumedCount)} ${stringResource(R.string.stat_items)}",
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,

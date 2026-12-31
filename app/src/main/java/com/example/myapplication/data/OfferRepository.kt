@@ -22,9 +22,13 @@ data class StoreOffer(
     val brochurePage: Int? = null,
     val validUntilMillis: Long? = null,
     val basePriceText: String? = null,
-    val discountPercent: Int? = null
+    val discountPercent: Int? = null,
+    // FIX: Kennzeichnung, ob ein Angebot bestätigt ist oder nur eine unbestätigte Prospekt-Vorlage darstellt
+    val isVerified: Boolean = true
 ) {
     fun isCurrentlyValid(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        // FIX: Unbestätigte Prospekt-Hinweise ohne künstliches Wochendatum bleiben sichtbar, aber klar markiert
+        if (!isVerified) return true
         if (validUntilTimestamp > 0L) {
             return nowMillis <= validUntilTimestamp
         }
@@ -170,24 +174,24 @@ data class OnlineProductData(
 class OfferRepository(private val httpClient: HttpClient) {
 
     companion object {
-        private data class VerifiedDealTemplate(
+        // FIX: Statische Vorlagen ohne fiktive Preise und als unbestätigt modellieren
+        private data class UnverifiedDealTemplate(
             val keyword: String,
             val exactTitle: String,
-            val dealPrice: Double,
             val retailer: String
         )
 
-        private val verifiedWeeklyDeals = listOf(
-            VerifiedDealTemplate("gourmet perle", "Gourmet Perle Katzennassfutter (85g)", 0.79, "Kaufland"),
-            VerifiedDealTemplate("almjoghurt", "Alpenhain Almjoghurt (500g Glas)", 0.88, "REWE"),
-            VerifiedDealTemplate("schwarzwälder schinken", "Schwarzwälder Schinken g.g.A.", 1.29, "Edeka"),
-            VerifiedDealTemplate("meggle", "Meggle Feine Butter / Kräuterbutter (250g)", 1.49, "Netto"),
-            VerifiedDealTemplate("mineralwasser", "Saskia Mineralwasser Still (1,5L)", 0.29, "Lidl"),
-            VerifiedDealTemplate("mönchshof", "Mönchshof Kellerbier (20x0,5L Kasten)", 12.99, "Kaufland"),
-            VerifiedDealTemplate("hähnchenbrust", "Frisches Hähnchenbrustfilet (600g)", 4.99, "REWE"),
-            VerifiedDealTemplate("gouda", "Gouda jung in Scheiben (400g)", 1.99, "Netto"),
-            VerifiedDealTemplate("vollmilch", "Frische Vollmilch 3,8% (1L)", 0.99, "Lidl"),
-            VerifiedDealTemplate("nutella", "Ferrero Nutella Nuss-Nugat-Creme (450g)", 1.99, "Edeka")
+        private val unverifiedDealTemplates = listOf(
+            UnverifiedDealTemplate("gourmet perle", "Gourmet Perle Katzennassfutter (85g)", "Kaufland"),
+            UnverifiedDealTemplate("almjoghurt", "Alpenhain Almjoghurt (500g Glas)", "REWE"),
+            UnverifiedDealTemplate("schwarzwälder schinken", "Schwarzwälder Schinken g.g.A.", "Edeka"),
+            UnverifiedDealTemplate("meggle", "Meggle Feine Butter / Kräuterbutter (250g)", "Netto"),
+            UnverifiedDealTemplate("mineralwasser", "Saskia Mineralwasser Still (1,5L)", "Lidl"),
+            UnverifiedDealTemplate("mönchshof", "Mönchshof Kellerbier (20x0,5L Kasten)", "Kaufland"),
+            UnverifiedDealTemplate("hähnchenbrust", "Frisches Hähnchenbrustfilet (600g)", "REWE"),
+            UnverifiedDealTemplate("gouda", "Gouda jung in Scheiben (400g)", "Netto"),
+            UnverifiedDealTemplate("vollmilch", "Frische Vollmilch 3,8% (1L)", "Lidl"),
+            UnverifiedDealTemplate("nutella", "Ferrero Nutella Nuss-Nugat-Creme (450g)", "Edeka")
         )
 
         fun getCurrentWeekValidity(): Pair<String, Long> {
@@ -218,20 +222,20 @@ class OfferRepository(private val httpClient: HttpClient) {
             return "$startStr – $endStr" to endMillis
         }
 
+        // FIX: Statische Vorlagen nicht mit aktuellem Wochendatum oder fiktiven Preisen als bestätigte Angebote ausgeben
         fun getFallbackOffers(zip: String = ""): List<StoreOffer> {
             val effectiveZip = if (zip.isNotBlank()) zip else "07743"
-            val (currentValidity, endTimestamp) = getCurrentWeekValidity()
-            val now = System.currentTimeMillis()
-            return verifiedWeeklyDeals.map { deal ->
+            return unverifiedDealTemplates.map { deal ->
                 StoreOffer(
                     title = deal.exactTitle,
-                    price = deal.dealPrice,
+                    price = 0.0,
                     retailer = deal.retailer,
-                    validityPeriod = currentValidity,
+                    validityPeriod = "Unbestätigt – im Prospekt prüfen",
                     zip = effectiveZip,
-                    validUntilTimestamp = endTimestamp
+                    validUntilTimestamp = 0L,
+                    isVerified = false
                 )
-            }.filter { it.isCurrentlyValid(now) }.distinctBy { it.retailer to it.title }
+            }.distinctBy { it.retailer to it.title }
         }
     }
 
@@ -240,37 +244,34 @@ class OfferRepository(private val httpClient: HttpClient) {
     suspend fun checkLocalOffers(itemNames: List<String>, zip: String = ""): List<StoreOffer> {
         val allOffers = mutableListOf<StoreOffer>()
         val effectiveZip = if (zip.isNotBlank()) zip else "07743"
-        val (currentValidity, endTimestamp) = getCurrentWeekValidity()
-        val now = System.currentTimeMillis()
 
         for (name in itemNames) {
             val cleanName = name.trim()
             if (cleanName.length < 2) continue
-            val lower = cleanName.lowercase()
+            val lower = cleanName.lowercase(Locale.ROOT)
 
-            // Nur echte Übereinstimmungen mit verifizierten Deals abgleichen (keine Fake-Hash-Generierung mehr!)
-            val match = verifiedWeeklyDeals.find { deal ->
+            // FIX: Statische Treffer als unbestätigte Prospekt-Hinweise ohne fiktiven Preis und ohne künstliches Wochendatum ausgeben
+            val match = unverifiedDealTemplates.find { deal ->
                 lower.contains(deal.keyword) || deal.keyword.contains(lower) ||
-                lower.contains(deal.exactTitle.lowercase()) || deal.exactTitle.lowercase().contains(lower)
+                lower.contains(deal.exactTitle.lowercase(Locale.ROOT)) || deal.exactTitle.lowercase(Locale.ROOT).contains(lower)
             }
 
             if (match != null) {
-                val offer = StoreOffer(
-                    title = match.exactTitle,
-                    price = match.dealPrice,
-                    retailer = match.retailer,
-                    validityPeriod = currentValidity,
-                    zip = effectiveZip,
-                    validUntilTimestamp = endTimestamp
+                allOffers.add(
+                    StoreOffer(
+                        title = match.exactTitle,
+                        price = 0.0,
+                        retailer = match.retailer,
+                        validityPeriod = "Unbestätigt – im Prospekt prüfen",
+                        zip = effectiveZip,
+                        validUntilTimestamp = 0L,
+                        isVerified = false
+                    )
                 )
-                if (offer.isCurrentlyValid(now)) {
-                    allOffers.add(offer)
-                }
             }
         }
 
-        // Strikte Filterung: Nur Angebote mit aktueller Gültigkeit zurückgeben
-        val filtered = allOffers.filter { it.isCurrentlyValid(now) }.distinctBy { it.retailer to it.title }
+        val filtered = allOffers.distinctBy { it.retailer to it.title }
         return if (filtered.isNotEmpty()) filtered else getFallbackOffers(effectiveZip)
     }
 

@@ -4404,7 +4404,8 @@ fun StatisticsView(
                             maxLines = 1,
                             softWrap = false
                         )
-                        Text("${sustainability.consumedCount} verbraucht", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, maxLines = 1, softWrap = false)
+                        // FIX: Double-Teilmengen sauber formatieren
+                        Text("${com.example.myapplication.data.CurrencyFormatter.formatQuantity(sustainability.consumedCount)} verbraucht", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -4429,7 +4430,8 @@ fun StatisticsView(
                             maxLines = 1,
                             softWrap = false
                         )
-                        Text("${sustainability.wastedCount} weggeworfen", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, maxLines = 1, softWrap = false)
+                        // FIX: Double-Teilmengen sauber formatieren
+                        Text("${com.example.myapplication.data.CurrencyFormatter.formatQuantity(sustainability.wastedCount)} weggeworfen", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, maxLines = 1, softWrap = false)
                     }
                 }
 

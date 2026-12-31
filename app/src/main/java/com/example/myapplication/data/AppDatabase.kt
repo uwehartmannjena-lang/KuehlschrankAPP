@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     BudgetConfig::class, Receipt::class, CachedProduct::class, UserCorrection::class, UserLearnedCorrection::class,
     MarketProductEntry::class, MarketProductFts::class,
     PurchaseHistoryEntry::class, ProductRecall::class, ImportedReceiptEntity::class
-], version = 45, exportSchema = true)
+], version = 46, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun fridgeItemDao(): FridgeItemDao
     abstract fun userLearnedDao(): UserLearnedDao
@@ -28,6 +28,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun productRecallDao(): ProductRecallDao
 
     companion object {
+        // FIX: Einheitliches TAG für strukturiertes Migrations-Logging
+        private const val TAG = "AppDatabase"
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -186,7 +189,62 @@ abstract class AppDatabase : RoomDatabase() {
                 try {
                     db.execSQL("ALTER TABLE learning_data ADD COLUMN defaultPackSize REAL DEFAULT NULL")
                 } catch (e: Exception) {
-                    Log.e("AppDatabase", "Migration 44_45 failed", e)
+                    Log.e(TAG, "Migration 44_45 failed", e)
+                }
+            }
+        }
+
+        // FIX: Room-Migration 45 -> 46 für Double-Teilmengen in wasted_items/consumed_items und source-Priorität in learning_data/UserLearnedCorrections
+        val MIGRATION_45_46 = object : Migration(45, 46) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `wasted_items_new` (
+                        `id` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `quantity` REAL NOT NULL,
+                        `unit` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `price` REAL NOT NULL,
+                        `wasteDate` INTEGER NOT NULL,
+                        `reason` TEXT NOT NULL,
+                        `brand` TEXT NOT NULL,
+                        `carbonFootprint` REAL NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    INSERT INTO `wasted_items_new` (`id`, `name`, `quantity`, `unit`, `category`, `price`, `wasteDate`, `reason`, `brand`, `carbonFootprint`)
+                    SELECT `id`, `name`, CAST(`quantity` AS REAL), `unit`, `category`, `price`, `wasteDate`, `reason`, `brand`, `carbonFootprint`
+                    FROM `wasted_items`
+                """.trimIndent())
+                db.execSQL("DROP TABLE `wasted_items`")
+                db.execSQL("ALTER TABLE `wasted_items_new` RENAME TO `wasted_items`")
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `consumed_items_new` (
+                        `id` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `quantity` REAL NOT NULL,
+                        `unit` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `kcal` INTEGER NOT NULL,
+                        `consumeDate` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    INSERT INTO `consumed_items_new` (`id`, `name`, `quantity`, `unit`, `category`, `kcal`, `consumeDate`)
+                    SELECT `id`, `name`, CAST(`quantity` AS REAL), `unit`, `category`, `kcal`, `consumeDate`
+                    FROM `consumed_items`
+                """.trimIndent())
+                db.execSQL("DROP TABLE `consumed_items`")
+                db.execSQL("ALTER TABLE `consumed_items_new` RENAME TO `consumed_items`")
+
+                if ("source" !in columnNames(db, "learning_data")) {
+                    db.execSQL("ALTER TABLE `learning_data` ADD COLUMN `source` TEXT NOT NULL DEFAULT 'MANUAL'")
+                }
+                if ("source" !in columnNames(db, "UserLearnedCorrections")) {
+                    db.execSQL("ALTER TABLE `UserLearnedCorrections` ADD COLUMN `source` TEXT NOT NULL DEFAULT 'MANUAL'")
                 }
             }
         }
@@ -328,30 +386,30 @@ abstract class AppDatabase : RoomDatabase() {
                     )
                     for ((col, def) in optionalColumns) {
                         if (col !in fridgeColumns) {
-                            try { db.execSQL("ALTER TABLE fridge_items ADD COLUMN `$col` $def") } catch (e: Exception) { Log.e("AppDatabase", "legacy add $col", e) }
+                            try { db.execSQL("ALTER TABLE fridge_items ADD COLUMN `$col` $def") } catch (e: Exception) { Log.e(TAG, "legacy add $col", e) }
                         }
                     }
                     if ("lastModified" in columnNames(db, "fridge_items")) {
-                        try { db.execSQL("UPDATE fridge_items SET lastModified = purchaseDate WHERE lastModified = 0") } catch (e: Exception) { Log.e("AppDatabase", "legacy update lastModified", e) }
+                        try { db.execSQL("UPDATE fridge_items SET lastModified = purchaseDate WHERE lastModified = 0") } catch (e: Exception) { Log.e(TAG, "legacy update lastModified", e) }
                     }
                     if ("isOpened" in columnNames(db, "fridge_items")) {
-                        try { db.execSQL("UPDATE fridge_items SET isOpened = 1 WHERE openedDate IS NOT NULL AND isOpened = 0") } catch (e: Exception) { Log.e("AppDatabase", "legacy update isOpened", e) }
+                        try { db.execSQL("UPDATE fridge_items SET isOpened = 1 WHERE openedDate IS NOT NULL AND isOpened = 0") } catch (e: Exception) { Log.e(TAG, "legacy update isOpened", e) }
                     }
 
                     if ("isFavorite" !in columnNames(db, "shopping_list")) {
-                        try { db.execSQL("ALTER TABLE shopping_list ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0") } catch (e: Exception) { Log.e("AppDatabase", "legacy shopping_list isFavorite", e) }
+                        try { db.execSQL("ALTER TABLE shopping_list ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0") } catch (e: Exception) { Log.e(TAG, "legacy shopping_list isFavorite", e) }
                     }
 
                     try {
                         val correctionColumns = columnNames(db, "UserLearnedCorrections")
                         if ("image_url" !in correctionColumns) {
-                            try { db.execSQL("ALTER TABLE UserLearnedCorrections ADD COLUMN image_url TEXT") } catch (e: Exception) { Log.e("AppDatabase", "legacy add image_url", e) }
+                            try { db.execSQL("ALTER TABLE UserLearnedCorrections ADD COLUMN image_url TEXT") } catch (e: Exception) { Log.e(TAG, "legacy add image_url", e) }
                         }
                         if ("eanCode" !in correctionColumns) {
-                            try { db.execSQL("ALTER TABLE UserLearnedCorrections ADD COLUMN eanCode TEXT") } catch (e: Exception) { Log.e("AppDatabase", "legacy add eanCode", e) }
+                            try { db.execSQL("ALTER TABLE UserLearnedCorrections ADD COLUMN eanCode TEXT") } catch (e: Exception) { Log.e(TAG, "legacy add eanCode", e) }
                         }
                     } catch (e: Exception) {
-                        Log.e("AppDatabase", "legacy UserLearnedCorrections columns check failed", e)
+                        Log.e(TAG, "legacy UserLearnedCorrections columns check failed", e)
                     }
 
                     db.execSQL("CREATE INDEX IF NOT EXISTS `idx_clean_name` ON `market_dictionary` (`cleanName`)")
@@ -389,7 +447,8 @@ abstract class AppDatabase : RoomDatabase() {
                         )
                     """.trimIndent())
                 } catch (e: Exception) {
-                    Log.e("AppDatabase", "Migration legacyMigrationTo41 failed", e)
+                    // FIX: Geloggtes Exception-Handling mit TAG in legacyMigrationTo41
+                    Log.e(TAG, "Migration legacyMigrationTo41 failed", e)
                 }
             }
         }
@@ -420,7 +479,7 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                 .addMigrations(
                     MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37,
-                    MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45
+                    MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45, MIGRATION_45_46
                 )
                 .addMigrations(
                     legacyMigrationTo41(1), legacyMigrationTo41(2), legacyMigrationTo41(3), legacyMigrationTo41(4),

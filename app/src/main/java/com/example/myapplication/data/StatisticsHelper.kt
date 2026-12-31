@@ -26,20 +26,23 @@ data class CategoryStats(
 
 data class CategoryWasteStats(
     val category: String,
-    val count: Int,
+    // FIX: Teilmengen als Double summieren
+    val count: Double,
     val totalLoss: Double,
     val totalCo2: Double
 )
 
 data class TopWastedItem(
     val name: String,
-    val count: Int,
+    // FIX: Teilmengen als Double summieren
+    val count: Double,
     val totalLoss: Double
 )
 
 data class TopConsumedItem(
     val name: String,
-    val count: Int
+    // FIX: Teilmengen als Double summieren
+    val count: Double
 )
 
 data class NutritionStats(
@@ -57,8 +60,9 @@ data class FreshnessOverview(
 )
 
 data class SustainabilityStats(
-    val consumedCount: Int,
-    val wastedCount: Int,
+    // FIX: Teilmengen als Double summieren (z. B. 2x 0,5 = 1,0)
+    val consumedCount: Double,
+    val wastedCount: Double,
     val rescueRate: Double, // 0.0 - 100.0 %
     val wastedValue: Double,
     val wastedCo2: Double
@@ -262,12 +266,13 @@ object StatisticsHelper {
         consumed: List<ConsumedItem>,
         wasted: List<WastedItem>
     ): SustainabilityStats {
-        val totalConsumed = consumed.sumOf { it.quantity }
-        val totalWasted = wasted.sumOf { it.quantity }
+        // FIX: Teilmengen als Double summieren (2x 0,5 = 1,0)
+        val totalConsumed = kotlin.math.round(consumed.sumOf { it.quantity } * 100.0) / 100.0
+        val totalWasted = kotlin.math.round(wasted.sumOf { it.quantity } * 100.0) / 100.0
         val totalHandled = totalConsumed + totalWasted
 
-        val rescueRate = if (totalHandled > 0) {
-            (totalConsumed.toDouble() / totalHandled.toDouble()) * 100.0
+        val rescueRate = if (totalHandled > 0.0) {
+            (totalConsumed / totalHandled) * 100.0
         } else {
             0.0
         }
@@ -322,7 +327,8 @@ object StatisticsHelper {
             .map { (cat, list) ->
                 CategoryWasteStats(
                     category = cat,
-                    count = list.sumOf { it.quantity },
+                    // FIX: Teilmengen als Double summieren
+                    count = kotlin.math.round(list.sumOf { it.quantity } * 100.0) / 100.0,
                     totalLoss = Math.round(list.sumOf { it.price * it.quantity } * 100.0) / 100.0,
                     totalCo2 = Math.round(list.sumOf { it.carbonFootprint } * 10.0) / 10.0
                 )
@@ -336,7 +342,8 @@ object StatisticsHelper {
                 val displayName = list.first().name
                 TopWastedItem(
                     name = displayName,
-                    count = list.sumOf { it.quantity },
+                    // FIX: Teilmengen als Double summieren
+                    count = kotlin.math.round(list.sumOf { it.quantity } * 100.0) / 100.0,
                     totalLoss = Math.round(list.sumOf { it.price * it.quantity } * 100.0) / 100.0
                 )
             }
@@ -350,7 +357,8 @@ object StatisticsHelper {
                 val displayName = list.first().name
                 TopConsumedItem(
                     name = displayName,
-                    count = list.sumOf { it.quantity }
+                    // FIX: Teilmengen als Double summieren
+                    count = kotlin.math.round(list.sumOf { it.quantity } * 100.0) / 100.0
                 )
             }
             .sortedByDescending { it.count }
@@ -380,8 +388,9 @@ object StatisticsHelper {
         timeFrameTitle: String,
         inventoryCount: Int,
         inventoryValue: Double,
-        consumedCount: Int,
-        wastedCount: Int,
+        // FIX: Teilmengen als Double im Bericht unterstützen
+        consumedCount: Double,
+        wastedCount: Double,
         wastedValue: Double,
         wastedCo2: Double,
         freshnessScore: Int,
@@ -407,13 +416,13 @@ object StatisticsHelper {
             }
             
             appendLine("────────────────────────────")
-            appendLine("😋 Erfolgreich verbraucht: $consumedCount Artikel")
+            appendLine("😋 Erfolgreich verbraucht: ${CurrencyFormatter.formatQuantity(consumedCount)} Artikel")
             if (topConsumedItems.isNotEmpty()) {
                 appendLine("  🏆 Top-Lieblinge:")
-                topConsumedItems.take(3).forEach { appendLine("  - ${it.name} (${it.count}x)") }
+                topConsumedItems.take(3).forEach { appendLine("  - ${it.name} (${CurrencyFormatter.formatQuantity(it.count)}x)") }
             }
             
-            appendLine("🗑️ Im Müll gelandet: $wastedCount Artikel (${String.format(Locale.GERMANY, "%.2f €", wastedValue)})")
+            appendLine("🗑️ Im Müll gelandet: ${CurrencyFormatter.formatQuantity(wastedCount)} Artikel (${String.format(Locale.GERMANY, "%.2f €", wastedValue)})")
             
             if (wasteTrend != null && wasteTrend.previousPeriodLoss > 0.0) {
                 val trendSymbol = if (wasteTrend.isImproving) "📉" else "📈"
@@ -427,15 +436,15 @@ object StatisticsHelper {
 
             if (topWastedItems.isNotEmpty()) {
                 appendLine("  ⚠️ Größte Verluste:")
-                topWastedItems.take(3).forEach { appendLine("  - ${it.name} (${it.count}x, ${String.format(Locale.GERMANY, "%.2f €", it.totalLoss)})") }
+                topWastedItems.take(3).forEach { appendLine("  - ${it.name} (${CurrencyFormatter.formatQuantity(it.count)}x, ${String.format(Locale.GERMANY, "%.2f €", it.totalLoss)})") }
             }
             
             if (wastedCo2 > 0) {
                 appendLine("🌍 CO2-Belastung durch Müll: ${String.format(Locale.GERMANY, "%.1f kg CO₂e", wastedCo2)}")
             }
             val total = consumedCount + wastedCount
-            if (total > 0) {
-                val rate = (consumedCount.toDouble() / total) * 100.0
+            if (total > 0.0) {
+                val rate = (consumedCount / total) * 100.0
                 appendLine("♻️ Verwertungs-Quote: ${String.format(Locale.GERMANY, "%.1f %%", rate)}")
             }
             appendLine("────────────────────────────")

@@ -228,8 +228,13 @@ fun ProspektWebViewDialog(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
+                                        // FIX: Unbekannten Preis (<= 0.0) als "Preis unbekannt" statt 0,00 € anzeigen
                                         Text(
-                                            text = String.format(Locale.GERMANY, "%.2f €", storeOffer.price),
+                                            text = if (storeOffer.price > 0.0) {
+                                                String.format(Locale.GERMANY, "%.2f €", storeOffer.price)
+                                            } else {
+                                                "Preis unbekannt"
+                                            },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.primary,
                                             fontWeight = FontWeight.SemiBold
@@ -258,7 +263,8 @@ fun ProspektWebViewDialog(
                                                 viewModel?.addOfferToShoppingList(
                                                     productName = storeOffer.title,
                                                     storeName = storeOffer.retailer,
-                                                    price = storeOffer.price
+                                                    // FIX: Bei unbekanntem Preis null statt fiktivem Preis übergeben
+                                                    price = storeOffer.price.takeIf { it > 0.0 }
                                                 )
                                                 Toast.makeText(context, "${storeOffer.title} zur Einkaufsliste hinzugefügt", Toast.LENGTH_SHORT).show()
                                             },
@@ -414,7 +420,8 @@ fun OffersScreen(
                     val newOffers = products.map { prod ->
                         StoreOffer(
                             title = prod.name,
-                            price = prod.price.takeIf { it > 0.0 } ?: 1.99,
+                            // FIX: Kein fiktiver 1.99-Fallback bei unbekanntem PDF-Preis (0.0 -> "Preis unbekannt")
+                            price = prod.price.takeIf { it > 0.0 } ?: 0.0,
                             retailer = prod.supermarket ?: "Supermarkt",
                             validityPeriod = "Aktuelle Woche",
                             zip = zipCode
@@ -647,7 +654,8 @@ fun OffersScreen(
                                 viewModel.addOfferToShoppingList(
                                     productName = offer.title,
                                     storeName = offer.retailer,
-                                    price = offer.price
+                                    // FIX: Bei unbekanntem Preis null statt 0.0/Fallback übergeben
+                                    price = offer.price.takeIf { it > 0.0 }
                                 )
                                 Toast.makeText(context, "${offer.title} auf der Einkaufsliste gespeichert", Toast.LENGTH_SHORT).show()
                             }
@@ -724,6 +732,22 @@ fun OfferCard(
                         )
                     }
 
+                    if (!offer.isVerified) {
+                        // FIX: Unbestätigte Prospekt-Vorlagen klar kennzeichnen
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Text(
+                                text = "UNBESTÄTIGT",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
                     if (offer.discountPercent != null && offer.discountPercent > 0) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
@@ -743,13 +767,18 @@ fun OfferCard(
                 Column(horizontalAlignment = Alignment.End) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        color = if (offer.price > 0.0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                     ) {
+                        // FIX: Unbekannter Preis (<= 0.0) wird als "Preis unbekannt" statt 0,00 € angezeigt
                         Text(
-                            text = String.format(Locale.GERMANY, "%.2f €", offer.price),
+                            text = if (offer.price > 0.0) {
+                                String.format(Locale.GERMANY, "%.2f €", offer.price)
+                            } else {
+                                "Preis unbekannt"
+                            },
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontSize = if (offer.price > 0.0) 14.sp else 11.sp,
+                            color = if (offer.price > 0.0) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -775,7 +804,11 @@ fun OfferCard(
             Spacer(Modifier.height(4.dp))
 
             val validityStr = if (offer.validityPeriod.isNotBlank()) {
-                stringResource(R.string.offers_valid_until, offer.validityPeriod)
+                if (offer.isVerified) {
+                    stringResource(R.string.offers_valid_until, offer.validityPeriod)
+                } else {
+                    offer.validityPeriod
+                }
             } else {
                 stringResource(R.string.offers_valid_this_week)
             }
@@ -820,9 +853,12 @@ fun OfferCard(
 
                 IconButton(
                     onClick = {
+                        // FIX: Bei unbekanntem Preis (null/<=0) keinen fiktiven Preis im Teilen-Text ausgeben
+                        val sharePrice = offer.price.takeIf { it > 0.0 }
+                        val priceSuffix = sharePrice?.let { " für ${String.format(Locale.GERMANY, "%.2f €", it)}" } ?: ""
                         val sendIntent = Intent().apply {
                             action = Intent.ACTION_SEND
-                            putExtra(Intent.EXTRA_TEXT, "Top Angebot bei ${offer.retailer}: ${offer.title} für ${String.format(Locale.GERMANY, "%.2f €", offer.price)}! ${OfferLinkResolver.resolveOfferUrl(context, offer, zipCode)}")
+                            putExtra(Intent.EXTRA_TEXT, "Top Angebot bei ${offer.retailer}: ${offer.title}$priceSuffix! ${OfferLinkResolver.resolveOfferUrl(context, offer, zipCode)}")
                             type = "text/plain"
                         }
                         context.startActivity(Intent.createChooser(sendIntent, "Angebot teilen"))

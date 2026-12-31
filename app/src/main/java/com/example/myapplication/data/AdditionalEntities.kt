@@ -64,7 +64,9 @@ data class LearningEntry(
     val defaultBarcode: String? = null,
     val defaultUnit: String? = null,
     val defaultPackSize: Double? = null,
-    val usageCount: Int = 1
+    val usageCount: Int = 1,
+    // FIX: Herkunfts-/Prioritätsmerkmal ("MANUAL" vs. "AI") schützt manuelle Korrekturen vor KI-Überschreibung
+    val source: String = ProductLearningHelper.CorrectionSource.MANUAL.key
 )
 
 @Keep
@@ -89,7 +91,9 @@ data class UserLearnedCorrection(
     @ColumnInfo(name = "corrected_name") val correctedName: String,
     @ColumnInfo(name = "image_url") val imageUrl: String? = null,
     val eanCode: String? = null,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    // FIX: Herkunfts-/Prioritätsmerkmal ("MANUAL" vs. "AI") ergänzt
+    val source: String = ProductLearningHelper.CorrectionSource.MANUAL.key
 )
 
 @Keep

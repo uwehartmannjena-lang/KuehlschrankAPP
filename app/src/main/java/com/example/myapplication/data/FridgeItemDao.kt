@@ -18,7 +18,8 @@ interface FridgeItemDao {
 
         insertConsumedItem(ConsumedItem(
             name = item.name,
-            quantity = item.quantity.toInt().coerceAtLeast(1),
+            // FIX: Teilmengen als Double ohne Int-Abschneiden verbuchen
+            quantity = item.quantity.coerceAtLeast(0.01),
             unit = item.unit,
             category = item.category,
             kcal = item.kcal

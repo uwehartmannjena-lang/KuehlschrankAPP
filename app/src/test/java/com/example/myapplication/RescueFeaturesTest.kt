@@ -50,10 +50,10 @@ class RescueFeaturesTest {
 
     @Test fun sevenDayWindowAndEstimates() {
         val now = 900_000_000L
-        val item = ConsumedItem(name = "Milch", unit = "ml", quantity = 500, category = "Milch", consumeDate = now)
-        val balance = StatisticsHelper.weeklyBalance(listOf(item, item.copy(unit = "Stk.", quantity = 2,
+        val item = ConsumedItem(name = "Milch", unit = "ml", quantity = 500.0, category = "Milch", consumeDate = now)
+        val balance = StatisticsHelper.weeklyBalance(listOf(item, item.copy(unit = "Stk.", quantity = 2.0,
             consumeDate = now - 604_799_999L), item.copy(consumeDate = now + 1),
-            item.copy(consumeDate = now - 604_800_000L), item.copy(quantity = 0),
+            item.copy(consumeDate = now - 604_800_000L), item.copy(quantity = 0.0),
             item.copy(name = "Shampoo")), now)
         assertEquals(StatisticsHelper.WeekBalance(2, 4.0, 2.0), balance)
         assertEquals(StatisticsHelper.WeekBalance(0, 0.0, 0.0), StatisticsHelper.weeklyBalance(emptyList(), now))
@@ -77,6 +77,6 @@ class RescueFeaturesTest {
         assertFalse(row.isDeleted)
         repeat(2) { dao.consumeFromWidget(row.id, 4L) }
         assertTrue(row.isDeleted)
-        coVerify(exactly = 1) { dao.insertConsumedItem(match { it.quantity == 3 }) }
+        coVerify(exactly = 1) { dao.insertConsumedItem(match { it.quantity == 3.0 }) }
     }
 }

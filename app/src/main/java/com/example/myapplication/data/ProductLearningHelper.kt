@@ -6,6 +6,18 @@ import kotlinx.coroutines.withContext
 
 object ProductLearningHelper {
 
+    // FIX: Herkunfts-/Prioritätsmodell für Lernkorrekturen (MANUAL überschreibt AI, AI darf MANUAL nicht überschreiben)
+    enum class CorrectionSource(val priority: Int, val key: String) {
+        AI(1, "AI"),
+        MANUAL(2, "MANUAL");
+
+        companion object {
+            fun fromKey(key: String?): CorrectionSource {
+                return if (key.equals(AI.key, ignoreCase = true)) AI else MANUAL
+            }
+        }
+    }
+
     data class LearnedProductData(
         val correctedName: String,
         val category: String? = null,
@@ -25,7 +37,9 @@ object ProductLearningHelper {
         unit: String? = null,
         barcode: String? = null,
         imageUrl: String? = null,
-        packSize: Double? = null
+        packSize: Double? = null,
+        // FIX: Herkunftsparameter (Standard MANUAL), um KI-Korrekturen niedriger zu priorisieren
+        source: CorrectionSource = CorrectionSource.MANUAL
     ) = withContext(Dispatchers.IO) {
         val cleanRaw = rawName.trim()
         val cleanCorrected = correctedName.trim()
@@ -47,6 +61,19 @@ object ProductLearningHelper {
         val effectiveRaw = if (cleanRaw.isNotBlank()) cleanRaw else cleanBarcode!!
 
         val existingLearning = dao.getLearningEntry(effectiveRaw)
+        // FIX: Manuelle Korrekturen dürfen nicht von KI-Korrekturen (niedrigere Priorität) überschrieben werden
+        if (existingLearning != null && CorrectionSource.fromKey(existingLearning.source).priority > source.priority) {
+            return@withContext
+        }
+        val existingCorrections = dao.getAllUserLearnedCorrectionsSync()
+        val existingManualRaw = existingCorrections.firstOrNull {
+            it.receiptRawText.equals(effectiveRaw, ignoreCase = true) &&
+                CorrectionSource.fromKey(it.source).priority > source.priority
+        }
+        if (existingManualRaw != null) {
+            return@withContext
+        }
+
         val updatedLearning = LearningEntry(
             rawName = effectiveRaw,
             correctedName = cleanCorrected,
@@ -56,7 +83,8 @@ object ProductLearningHelper {
             defaultBarcode = cleanBarcode ?: existingLearning?.defaultBarcode,
             defaultUnit = cleanUnit ?: existingLearning?.defaultUnit,
             defaultPackSize = effectivePackSize ?: existingLearning?.defaultPackSize,
-            usageCount = (existingLearning?.usageCount ?: 0) + 1
+            usageCount = (existingLearning?.usageCount ?: 0) + 1,
+            source = source.key
         )
         dao.insertLearningEntry(updatedLearning)
 
@@ -65,25 +93,31 @@ object ProductLearningHelper {
             correctedName = cleanCorrected,
             imageUrl = cleanImage ?: existingLearning?.defaultImageUrl,
             eanCode = cleanBarcode ?: existingLearning?.defaultBarcode,
-            timestamp = System.currentTimeMillis()
+            timestamp = System.currentTimeMillis(),
+            source = source.key
         )
         dao.insertUserLearnedCorrection(userLearned)
 
         if (cleanBarcode != null && cleanBarcode != effectiveRaw) {
-            val barcodeLearned = UserLearnedCorrection(
-                receiptRawText = cleanBarcode,
-                correctedName = cleanCorrected,
-                imageUrl = cleanImage ?: existingLearning?.defaultImageUrl,
-                eanCode = cleanBarcode,
-                timestamp = System.currentTimeMillis()
-            )
-            dao.insertUserLearnedCorrection(barcodeLearned)
+            val existingManualBarcode = existingCorrections.firstOrNull {
+                (it.receiptRawText.equals(cleanBarcode, ignoreCase = true) || it.eanCode == cleanBarcode) &&
+                    CorrectionSource.fromKey(it.source).priority > source.priority
+            }
+            if (existingManualBarcode == null) {
+                val barcodeLearned = UserLearnedCorrection(
+                    receiptRawText = cleanBarcode,
+                    correctedName = cleanCorrected,
+                    imageUrl = cleanImage ?: existingLearning?.defaultImageUrl,
+                    eanCode = cleanBarcode,
+                    timestamp = System.currentTimeMillis(),
+                    source = source.key
+                )
+                dao.insertUserLearnedCorrection(barcodeLearned)
+                ReceiptImportSanitizer.addLearnedCorrection(cleanBarcode, cleanCorrected, cleanBarcode)
+            }
         }
 
         ReceiptImportSanitizer.addLearnedCorrection(effectiveRaw, cleanCorrected, cleanBarcode)
-        if (cleanBarcode != null && cleanBarcode != effectiveRaw) {
-            ReceiptImportSanitizer.addLearnedCorrection(cleanBarcode, cleanCorrected, cleanBarcode)
-        }
     }
 
     suspend fun getLearnedCorrection(

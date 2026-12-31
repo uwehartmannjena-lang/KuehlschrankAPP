@@ -10,7 +10,8 @@ import java.util.UUID
 data class WastedItem(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
     val name: String,
-    val quantity: Int,
+    // FIX: Teilmengen als Double speichern (z. B. 2x 0,5 = 1,0)
+    val quantity: Double,
     val unit: String,
     val category: String,
     val price: Double = 0.0,
@@ -25,7 +26,8 @@ data class WastedItem(
 data class ConsumedItem(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
     val name: String,
-    val quantity: Int,
+    // FIX: Teilmengen als Double speichern (z. B. 2x 0,5 = 1,0)
+    val quantity: Double,
     val unit: String,
     val category: String,
     val kcal: Int = 0, // Feature 7: Kalorienverbrauch-Tracking

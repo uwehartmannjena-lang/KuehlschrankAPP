@@ -720,7 +720,9 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                                         storageLocation = p.defaultStorage,
                                         unit = p.unit,
                                         barcode = p.barcode,
-                                        imageUrl = p.imageUrl
+                                        imageUrl = p.imageUrl,
+                                        // FIX: KI-Neuauswertung als Quelle AI kennzeichnen, damit manuelle Korrekturen Vorrang behalten
+                                        source = ProductLearningHelper.CorrectionSource.AI
                                     )
                                 }
                             }

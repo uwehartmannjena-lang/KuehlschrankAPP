@@ -29,17 +29,19 @@ class StatisticsHelperTest {
 
     @Test
     fun `test sustainability stats calculation`() {
+        // FIX: Teilmengen als Double prüfen (inkl. 2x 0,5 = 1,0)
         val consumed = listOf(
-            ConsumedItem(name = "Apfel", quantity = 3, unit = "Stk.", category = "Obst"),
-            ConsumedItem(name = "Milch", quantity = 1, unit = "l", category = "Milch")
+            ConsumedItem(name = "Apfel", quantity = 3.0, unit = "Stk.", category = "Obst"),
+            ConsumedItem(name = "Milch", quantity = 0.5, unit = "l", category = "Milch"),
+            ConsumedItem(name = "Milch", quantity = 0.5, unit = "l", category = "Milch")
         )
         val wasted = listOf(
-            WastedItem(name = "Banane", quantity = 1, unit = "Stk.", category = "Obst", price = 0.50, carbonFootprint = 0.5)
+            WastedItem(name = "Banane", quantity = 1.0, unit = "Stk.", category = "Obst", price = 0.50, carbonFootprint = 0.5)
         )
 
         val stats = StatisticsHelper.calculateSustainabilityStats(consumed, wasted)
-        assertEquals(4, stats.consumedCount)
-        assertEquals(1, stats.wastedCount)
+        assertEquals(4.0, stats.consumedCount, 0.001)
+        assertEquals(1.0, stats.wastedCount, 0.001)
         // 4 / 5 = 80.0 %
         assertEquals(80.0, stats.rescueRate, 0.01)
         assertEquals(0.50, stats.wastedValue, 0.01)
@@ -75,15 +77,15 @@ class StatisticsHelperTest {
     @Test
     fun `test top wasted items`() {
         val wasted = listOf(
-            WastedItem(name = "Banane", quantity = 2, unit = "Stk.", category = "Obst", price = 0.40),
-            WastedItem(name = "banane", quantity = 1, unit = "Stk.", category = "Obst", price = 0.40),
-            WastedItem(name = "Joghurt", quantity = 1, unit = "Becher", category = "Milch", price = 0.69)
+            WastedItem(name = "Banane", quantity = 2.0, unit = "Stk.", category = "Obst", price = 0.40),
+            WastedItem(name = "banane", quantity = 1.0, unit = "Stk.", category = "Obst", price = 0.40),
+            WastedItem(name = "Joghurt", quantity = 1.0, unit = "Becher", category = "Milch", price = 0.69)
         )
 
         val top = StatisticsHelper.calculateTopWasted(wasted)
         assertEquals(2, top.size)
         assertEquals("Banane", top[0].name)
-        assertEquals(3, top[0].count)
+        assertEquals(3.0, top[0].count, 0.001)
         assertEquals(1.20, top[0].totalLoss, 0.01)
     }
 
@@ -93,8 +95,8 @@ class StatisticsHelperTest {
             timeFrameTitle = "Dieser Monat",
             inventoryCount = 15,
             inventoryValue = 35.50,
-            consumedCount = 20,
-            wastedCount = 2,
+            consumedCount = 20.0,
+            wastedCount = 2.0,
             wastedValue = 2.40,
             wastedCo2 = 1.2,
             freshnessScore = 90

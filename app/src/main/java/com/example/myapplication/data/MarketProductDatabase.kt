@@ -16,10 +16,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * sowie getrennte Room-Migrationen (1_2 bis 7_8). exportSchema bleibt hier bewusst auf false, um unnötige
  * Schema-Generierungswarnungen bei Asset-Katalogen zu vermeiden und die Kompatibilität mit ausgelieferten DBs zu garantieren.
  */
+// FIX: exportSchema = true für nachvollziehbaren Schema-Export aktiviert (Migrationen/Trigger/FTS unverändert)
 @Database(
     entities = [MarketProductEntry::class, MarketProductFts::class, ProductEntity::class],
     version = 8,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class MarketProductDatabase : RoomDatabase() {
 
