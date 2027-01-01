@@ -309,111 +309,50 @@ class SevenPointsRegressionTest {
     }
 
     @Test
-    fun aiRenamedItemAndDuplicateIdenticalReceiptItemsKeepStable1To1MappingAndManualCorrection() = runTest {
-        val eanA = "4001112223334"
-        val eanB = "4005556667778"
+    fun renamedAiPositionUsesRealMatcherAndKeepsManualEanInBothPreviews() = runTest {
         val dao = mockk<FridgeItemDao>(relaxed = true)
-        coEvery { dao.getLearningEntry(eanA) } returns LearningEntry(
-            rawName = eanA,
-            correctedName = "Benutzername Artikel A",
-            defaultUnit = "l",
+        val ean = "4001234567890"
+        coEvery { dao.getLearningEntry(ean) } returns LearningEntry(
+            rawName = ean,
+            correctedName = "Mein Milchname",
+            defaultBarcode = ean,
             source = ProductLearningHelper.CorrectionSource.MANUAL.key
         )
-        coEvery { dao.getLearningEntry(neq(eanA)) } returns null
+        coEvery { dao.getLearningEntry(neq(ean)) } returns null
         coEvery { dao.getAllUserLearnedCorrectionsSync() } returns emptyList()
-
-        // (a) Von KI umbenannter Artikel (ohne Barcode in KI-Antwort) behält über sourceId Original-ID, Rohzeile, EAN & MANUAL-Korrektur
-        val origRenamed = FridgeItem(
-            id = "orig-renamed-1",
-            name = "ALDI H-MILCH 1,5",
-            price = 1.09,
-            quantity = 1.0,
-            unit = "l",
-            barcode = eanA,
-            notes = "RAW:ALDI H-MILCH 1,5 #31.12.2026",
-            purchaseDate = 1000L
+        val original = FridgeItem(
+            id = "bon-1",
+            name = "Milch alt",
+            price = 1.19,
+            barcode = ean,
+            notes = "RAW:MILCH 1L"
         )
-        // (b) Zwei identische Artikel mit gleichem Preis auf demselben Bon
-        val origDup1 = FridgeItem(
-            id = "dup-1",
-            name = "BIO BANANE",
-            price = 1.49,
-            quantity = 1.0,
-            unit = "kg",
-            barcode = eanB,
-            notes = "RAW:BIO BANANE",
-            purchaseDate = 1000L
+        val asProduct = com.example.myapplication.data.Product(
+            id = original.id,
+            name = original.name,
+            price = original.price,
+            barcode = original.barcode,
+            rawText = "MILCH 1L"
         )
-        val origDup2 = FridgeItem(
-            id = "dup-2",
-            name = "BIO BANANE",
-            price = 1.49,
-            quantity = 1.0,
-            unit = "kg",
-            barcode = eanB,
-            notes = "RAW:BIO BANANE",
-            purchaseDate = 1000L
+        val ai = com.example.myapplication.data.ReceiptReanalysisIdentity.Candidate(
+            1,
+            "MILCH 1L",
+            com.example.myapplication.data.Product(name = "Vollmilch neu", price = 1.19)
         )
-
-        val existingAsProducts = listOf(origRenamed, origDup1, origDup2).map { item ->
-            com.example.myapplication.data.Product(
-                id = item.id,
-                name = item.name,
-                price = item.price,
-                unit = item.unit,
-                barcode = item.barcode,
-                rawText = item.notes.substringAfter("RAW:", "").substringBefore(" #").ifBlank { item.name }
-            )
+        val resolved = com.example.myapplication.data.ReceiptReanalysisIdentity.reconcile(
+            listOf(asProduct),
+            listOf(ai),
+            "MILCH 1L"
+        )
+        val scanner = ProductLearningHelper.applyManualCorrectionsToProducts(dao, resolved).single()
+        val preview = ProductLearningHelper.applyManualCorrectionsForImportPreview(
+            dao, listOf(original), resolved, ::takeReceiptMatch
+        ).single()
+        for (product in listOf(scanner, preview)) {
+            assertEquals(original.id, product.id)
+            assertEquals(ean, product.barcode)
+            assertEquals("MILCH 1L", product.rawText)
+            assertEquals("Mein Milchname", product.name)
         }
-
-        val mappedAi = com.example.myapplication.data.GeminiRepository.mapAiItemsPreservingIdentity(
-            aiItems = listOf(
-                com.example.myapplication.data.GeminiRepository.AiReceiptLine(
-                    sourceId = "orig-renamed-1",
-                    quantity = 1,
-                    name = "Völlig anderer KI-Name Milch",
-                    price = 1.09,
-                    category = "Molkereiprodukte"
-                ),
-                com.example.myapplication.data.GeminiRepository.AiReceiptLine(
-                    sourceId = "dup-1",
-                    quantity = 1,
-                    name = "Bio Banane Chiquita",
-                    price = 1.49,
-                    category = "Obst & Gemüse"
-                ),
-                com.example.myapplication.data.GeminiRepository.AiReceiptLine(
-                    sourceId = "dup-2",
-                    quantity = 1,
-                    name = "Bio Banane Chiquita",
-                    price = 1.49,
-                    category = "Obst & Gemüse"
-                )
-            ),
-            existingProducts = existingAsProducts,
-            supermarket = "ALDI",
-            purchaseDate = 2000L
-        )
-
-        assertEquals(3, mappedAi.size)
-        assertEquals("orig-renamed-1", mappedAi[0].id)
-        assertEquals("ALDI H-MILCH 1,5", mappedAi[0].rawText)
-        assertEquals(eanA, mappedAi[0].barcode)
-        assertEquals("dup-1", mappedAi[1].id)
-        assertEquals("dup-2", mappedAi[2].id)
-
-        val resolved = ProductLearningHelper.applyManualCorrectionsForImportPreview(
-            dao = dao,
-            originalItems = listOf(origRenamed, origDup1, origDup2),
-            aiProducts = mappedAi,
-            matchOriginal = { list, product -> takeReceiptMatch(list, product) }
-        )
-        assertEquals("Benutzername Artikel A", resolved[0].name)
-        assertEquals(eanA, resolved[0].barcode)
-        assertEquals("orig-renamed-1", resolved[0].id)
-        assertEquals("dup-1", resolved[1].id)
-        assertEquals("dup-2", resolved[2].id)
-        assertEquals(eanB, resolved[1].barcode)
-        assertEquals(eanB, resolved[2].barcode)
     }
 }

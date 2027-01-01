@@ -693,6 +693,10 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         unit = item.unit,
                         barcode = item.barcode,
                         imageUrl = item.imageUrl,
+                        // FIX: Vorhandene Kategorie, Lagerort und Konfidenz für ReceiptReanalysisIdentity erhalten
+                        category = item.category,
+                        defaultStorage = item.storageLocation,
+                        confidence = item.confidence,
                         rawText = item.notes.substringAfter("RAW:", "").substringBefore(" @").substringBefore(" #").ifBlank { item.name },
                         purchaseDate = item.purchaseDate,
                         pageIndex = item.pageIndex,
@@ -781,6 +785,12 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         existingDepositSum = detectedDepositSum.value,
                         existingDiscountSum = detectedDiscountSum.value
                     )
+                    // FIX: Auch beim lokalen Offline-Fallback manuelle Korrekturen (MANUAL > DB/Parser) außerhalb des Main-Threads anwenden
+                    val resolvedOfflineProducts = if (offlineResult.improvedCount > 0 && offlineResult.products.isNotEmpty()) {
+                        applyManualCorrectionsToAiProducts(dao, currentItems, offlineResult.products)
+                    } else {
+                        offlineResult.products
+                    }
                     withContext(Dispatchers.Main) {
                         if (receiptSessionGeneration != sessionGen || stitchedReceiptText.value != beforeText) {
                             throw kotlinx.coroutines.CancellationException()
@@ -801,10 +811,10 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         if (offlineResult.discountSum > 0.0) {
                             detectedDiscountSum.value = offlineResult.discountSum
                         }
-                        if (offlineResult.improvedCount > 0 && offlineResult.products.isNotEmpty()) {
+                        if (offlineResult.improvedCount > 0 && resolvedOfflineProducts.isNotEmpty()) {
                             val updatedCandidates = mergeReanalyzedCandidatesInline(
                                 currentItems,
-                                offlineResult.products,
+                                resolvedOfflineProducts,
                                 offlineResult.purchaseDate
                             )
                             importCandidates.value = updatedCandidates

@@ -339,17 +339,22 @@ object ProductLearningHelper {
         val rawRegex = Regex("""RAW:([^@#]+)""")
         aiProducts.map { p ->
             val matchedOriginal = matchOriginal(remaining, p)
-            val effectiveBarcode = p.barcode?.takeIf { it.isNotBlank() } ?: matchedOriginal?.barcode
-            val effectiveRaw = p.rawText?.takeIf { it.isNotBlank() }
-                ?: matchedOriginal?.notes?.let { rawRegex.find(it)?.groupValues?.get(1)?.trim() }
+            // FIX: Das Original (nicht die KI) entscheidet über ID, EAN und Rohtext.
+            val effectiveBarcode = matchedOriginal?.barcode?.takeIf { it.isNotBlank() }
+                ?: p.barcode?.takeIf { it.isNotBlank() }
+            val effectiveRaw = matchedOriginal?.notes?.let { rawRegex.find(it)?.groupValues?.get(1)?.trim() }
+                ?.takeIf { it.isNotBlank() }
+                ?: p.rawText?.takeIf { it.isNotBlank() }
+                ?: matchedOriginal?.name
                 ?: p.name
+            val identified = p.copy(id = matchedOriginal?.id ?: p.id, barcode = effectiveBarcode, rawText = effectiveRaw)
             val manual = getManualCorrection(
                 dao = dao,
                 rawName = effectiveRaw,
                 barcode = effectiveBarcode
             )
             if (manual != null) {
-                p.copy(
+                identified.copy(
                     name = manual.correctedName.ifBlank { p.name },
                     category = manual.category?.takeIf { it.isNotBlank() } ?: p.category,
                     defaultStorage = manual.storageLocation?.takeIf { it.isNotBlank() } ?: p.defaultStorage,
@@ -359,7 +364,7 @@ object ProductLearningHelper {
                     confidence = 1.0f
                 )
             } else {
-                p.copy(barcode = effectiveBarcode)
+                identified
             }
         }
     }

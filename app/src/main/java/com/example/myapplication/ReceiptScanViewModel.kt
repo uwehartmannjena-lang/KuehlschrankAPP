@@ -755,6 +755,12 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         existingDepositSum = detectedDepositSum.value,
                         existingDiscountSum = detectedDiscountSum.value
                     )
+                    // FIX: Auch beim lokalen Offline-Fallback manuelle Korrekturen (MANUAL > DB/Parser) vor Anzeige anwenden
+                    val resolvedOfflineProducts = if (offlineResult.improvedCount > 0 && offlineResult.products.isNotEmpty()) {
+                        ProductLearningHelper.applyManualCorrectionsToProducts(dao, offlineResult.products)
+                    } else {
+                        offlineResult.products
+                    }
                     withContext(Dispatchers.Main) {
                         // FIX: Abbruch bei zwischenzeitlich neu geladenem Bon
                         if (receiptSessionGeneration != sessionGen || stitchedReceiptText.value != beforeText) {
@@ -776,8 +782,8 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                             detectedDiscountSum.value = offlineResult.discountSum
                         }
                         // FIX: Ersten Undo-Snapshot vor der KI-Korrektur nicht mehr überschreiben
-                        if (offlineResult.improvedCount > 0 && offlineResult.products.isNotEmpty()) {
-                            _scannedProducts.value = offlineResult.products
+                        if (offlineResult.improvedCount > 0 && resolvedOfflineProducts.isNotEmpty()) {
+                            _scannedProducts.value = resolvedOfflineProducts
                             aiReanalysisNotice.value = "Lokal ohne API optimiert (${offlineResult.improvedCount} Artikel/Namen verbessert)."
                         } else {
                             aiReanalysisNotice.value = NO_LOCAL_IMPROVEMENTS_MESSAGE
