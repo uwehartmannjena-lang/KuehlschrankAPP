@@ -962,4 +962,21 @@
     <string name="receipt_changes_title">Änderungsprotokoll (%1$d)</string>
     <string name="receipt_changes_expand">Änderungsprotokoll ausklappen</string>
     <string name="receipt_changes_collapse">Änderungsprotokoll einklappen</string>
+    <!-- FIX: Lokalisierte Texte und Fehlerzustand für das Startbildschirm-Widget -->
+    <string name="widget_brand_title">FridgeSave</string>
+    <string name="widget_list_count">Liste: %1$d</string>
+    <string name="widget_error_title">Daten konnten nicht geladen werden</string>
+    <string name="widget_error_hint">Tippen, um FridgeSave zu öffnen</string>
+    <string name="widget_all_fresh_list_empty">Alles frisch · Liste leer</string>
+    <string name="widget_all_fresh">Alles frisch</string>
+    <string name="widget_expiring_zero">Bald fällig: 0</string>
+    <string name="widget_expiring_count">Bald fällig (&lt; 3 T.): %1$d</string>
+    <string name="widget_expired_count">Überfällig: %1$d</string>
+    <!-- FIX: Lokalisierte Texte für die gruppierte Vorrats-Duplikatwarnung -->
+    <string name="shopping_duplicate_in_stock">Schon im Vorrat: %1$s</string>
+    <string name="shopping_duplicate_more">+%1$d weitere</string>
+    <string name="shopping_duplicate_mhd_expired">abgelaufen</string>
+    <string name="shopping_duplicate_mhd_today">MHD heute</string>
+    <string name="shopping_duplicate_mhd_tomorrow">MHD morgen</string>
+    <string name="shopping_duplicate_mhd_days">MHD in %1$d Tagen</string>
 </resources>

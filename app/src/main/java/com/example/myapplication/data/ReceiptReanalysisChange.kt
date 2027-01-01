@@ -33,10 +33,11 @@ object ReceiptReanalysisDiffHelper {
         val changes = mutableListOf<ReceiptReanalysisChange>()
 
         for (updated in after) {
+            // FIX: Mehrdeutige Rohzeilen nicht per firstOrNull an die falsche Originalposition binden
             val original = remaining.firstOrNull { it.id == updated.id }
                 ?: updated.rawText?.takeIf { it.isNotBlank() }?.let { raw ->
                     val normRaw = normalize(raw)
-                    remaining.firstOrNull { normalize(it.rawText ?: it.name) == normRaw }
+                    remaining.filter { normalize(it.rawText ?: it.name) == normRaw }.singleOrNull()
                 }
                 ?: continue
             remaining.remove(original)

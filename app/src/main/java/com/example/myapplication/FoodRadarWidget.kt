@@ -1,8 +1,9 @@
-// FIX: Duplikat-Warnung ('Hast du schon!') auf der Einkaufsliste und Startbildschirm-Widget für MHD & Einkäufe integriert.
+// FIX: Getrennter Fehlerzustand mit Log.e, einheitliche Kalendertag-Logik (ExpiryDateHelper) sowie FridgeSave-Branding und Lokalisierung im Widget.
 package com.example.myapplication
 
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,25 +29,31 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.example.myapplication.data.AppDatabase
-import com.example.myapplication.data.ExpiryCalendar
+import com.example.myapplication.data.ExpiryDateHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
- * Kompaktes Jetpack-Glance-Startbildschirm-Widget für ablaufende Artikel (<= 3 Tage)
- * und offene Einkaufslisten-Einträge. Lädt keine großen Bitmaps (geringer Speicherverbrauch).
+ * Kompaktes Jetpack-Glance-Startbildschirm-Widget für überfällige (< 0 Tage) und
+ * bald fällige Artikel (0..2 Tage via ExpiryDateHelper) sowie offene Einkaufslisten-Einträge.
+ * Lädt keine großen Bitmaps (geringer Speicherverbrauch).
  */
 class FoodRadarWidget : GlanceAppWidget() {
 
-    private data class WidgetStateData(
-        val expiringCount: Int,
-        val expiringNames: List<String>,
-        val openShoppingCount: Int
-    )
+    private sealed interface WidgetLoadResult {
+        data class Loaded(
+            val expiringCount: Int,
+            val expiredCount: Int,
+            val expiringNames: List<String>,
+            val openShoppingCount: Int
+        ) : WidgetLoadResult
+
+        data object Error : WidgetLoadResult
+    }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val data = loadWidgetData(context)
+        val state = loadWidgetData(context)
 
         val expiringIntent = try {
             Intent(context, MainActivity::class.java).apply {
@@ -71,7 +78,8 @@ class FoodRadarWidget : GlanceAppWidget() {
         provideContent {
             GlanceTheme {
                 FoodRadarWidgetContent(
-                    data = data,
+                    context = context,
+                    state = state,
                     expiringIntent = expiringIntent,
                     shoppingIntent = shoppingIntent
                 )
@@ -79,44 +87,43 @@ class FoodRadarWidget : GlanceAppWidget() {
         }
     }
 
-    private suspend fun loadWidgetData(context: Context): WidgetStateData =
+    private suspend fun loadWidgetData(context: Context): WidgetLoadResult =
         withContext(Dispatchers.IO) {
             try {
                 val db = AppDatabase.getDatabase(context)
-                val fridgeItems = try {
-                    db.fridgeItemDao().getAllFridgeItemsSync()
-                } catch (_: Exception) {
-                    emptyList()
+                val now = System.currentTimeMillis()
+                val fridgeItems = db.fridgeItemDao().getAllFridgeItemsSync()
+
+                // FIX: Einheitliche Kalendertag-Logik wie in der App – Überfällig (< 0 Tage) und Bald fällig (0..2 Tage) getrennt zählen
+                val activeWithExpiry = fridgeItems.filter { item ->
+                    !item.isDeleted && item.quantity > 0.0 && item.expiryDate != null
                 }
-                val expiringSoon = fridgeItems
-                    .filter { item ->
-                        val exp = item.expiryDate
-                        !item.isDeleted &&
-                            item.quantity > 0.0 &&
-                            exp != null &&
-                            ExpiryCalendar.daysRemaining(exp) <= 3
-                    }
+                val expiredItems = activeWithExpiry
+                    .filter { ExpiryDateHelper.isExpired(it.expiryDate!!, now) }
+                    .sortedBy { it.expiryDate ?: Long.MAX_VALUE }
+                val expiringSoon = activeWithExpiry
+                    .filter { ExpiryDateHelper.isExpiringSoon(it.expiryDate!!, 3, now) }
                     .sortedBy { it.expiryDate ?: Long.MAX_VALUE }
 
-                val openShoppingCount = try {
-                    db.shoppingListDao().getAllShoppingItems().first().count { !it.isChecked }
-                } catch (_: Exception) {
-                    0
-                }
+                val openShoppingCount = db.shoppingListDao().getAllShoppingItems().first().count { !it.isChecked }
+                val urgentNames = (expiredItems + expiringSoon).take(3).map { it.name }
 
-                WidgetStateData(
+                WidgetLoadResult.Loaded(
                     expiringCount = expiringSoon.size,
-                    expiringNames = expiringSoon.take(3).map { it.name },
+                    expiredCount = expiredItems.size,
+                    expiringNames = urgentNames,
                     openShoppingCount = openShoppingCount
                 )
-            } catch (_: Exception) {
-                WidgetStateData(0, emptyList(), 0)
+            } catch (e: Exception) {
+                Log.e("FoodRadarWidget", "Fehler beim Laden der Widget-Daten", e)
+                WidgetLoadResult.Error
             }
         }
 
     @Composable
     private fun FoodRadarWidgetContent(
-        data: WidgetStateData,
+        context: Context,
+        state: WidgetLoadResult,
         expiringIntent: Intent,
         shoppingIntent: Intent
     ) {
@@ -137,7 +144,7 @@ class FoodRadarWidget : GlanceAppWidget() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Kühlschrank Profi",
+                    text = context.getString(R.string.widget_brand_title),
                     style = TextStyle(
                         color = accentGreen,
                         fontSize = 13.sp,
@@ -147,59 +154,101 @@ class FoodRadarWidget : GlanceAppWidget() {
                         .defaultWeight()
                         .clickable(actionStartActivity(expiringIntent))
                 )
-                Spacer(modifier = GlanceModifier.width(8.dp))
-                Text(
-                    text = "Liste: ${data.openShoppingCount}",
-                    style = TextStyle(
-                        color = if (data.openShoppingCount > 0) accentGreen else secondaryText,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
-                    ),
-                    modifier = GlanceModifier.clickable(actionStartActivity(shoppingIntent))
-                )
+                if (state is WidgetLoadResult.Loaded) {
+                    Spacer(modifier = GlanceModifier.width(8.dp))
+                    Text(
+                        text = context.getString(R.string.widget_list_count, state.openShoppingCount),
+                        style = TextStyle(
+                            color = if (state.openShoppingCount > 0) accentGreen else secondaryText,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        modifier = GlanceModifier.clickable(actionStartActivity(shoppingIntent))
+                    )
+                }
             }
 
             Spacer(modifier = GlanceModifier.height(6.dp))
 
-            if (data.expiringCount == 0 && data.openShoppingCount == 0) {
-                Text(
-                    text = "Alles frisch · Liste leer",
-                    style = TextStyle(color = secondaryText, fontSize = 13.sp),
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .clickable(actionStartActivity(expiringIntent))
-                )
-            } else {
-                Column(
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .clickable(actionStartActivity(expiringIntent))
-                ) {
-                    val headerText = if (data.expiringCount == 0) {
-                        "Bald fällig: 0"
-                    } else {
-                        "Bald fällig (≤ 3 T.): ${data.expiringCount}"
-                    }
-                    Text(
-                        text = headerText,
-                        style = TextStyle(
-                            color = if (data.expiringCount > 0) accentOrange else secondaryText,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                    if (data.expiringNames.isEmpty()) {
+            when (state) {
+                is WidgetLoadResult.Error -> {
+                    Column(
+                        modifier = GlanceModifier
+                            .fillMaxWidth()
+                            .clickable(actionStartActivity(expiringIntent))
+                    ) {
                         Text(
-                            text = "Alles frisch",
-                            style = TextStyle(color = secondaryText, fontSize = 12.sp)
+                            text = context.getString(R.string.widget_error_title),
+                            style = TextStyle(
+                                color = accentOrange,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                        Text(
+                            text = context.getString(R.string.widget_error_hint),
+                            style = TextStyle(
+                                color = secondaryText,
+                                fontSize = 11.sp
+                            )
+                        )
+                    }
+                }
+
+                is WidgetLoadResult.Loaded -> {
+                    if (state.expiredCount == 0 && state.expiringCount == 0 && state.openShoppingCount == 0) {
+                        Text(
+                            text = context.getString(R.string.widget_all_fresh_list_empty),
+                            style = TextStyle(color = secondaryText, fontSize = 13.sp),
+                            modifier = GlanceModifier
+                                .fillMaxWidth()
+                                .clickable(actionStartActivity(expiringIntent))
                         )
                     } else {
-                        data.expiringNames.forEach { name ->
-                            Text(
-                                text = "• $name",
-                                style = TextStyle(color = primaryText, fontSize = 12.sp),
-                                maxLines = 1
-                            )
+                        Column(
+                            modifier = GlanceModifier
+                                .fillMaxWidth()
+                                .clickable(actionStartActivity(expiringIntent))
+                        ) {
+                            if (state.expiredCount > 0) {
+                                Text(
+                                    text = context.getString(R.string.widget_expired_count, state.expiredCount),
+                                    style = TextStyle(
+                                        color = accentOrange,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                )
+                            }
+                            val headerText = if (state.expiringCount == 0) {
+                                context.getString(R.string.widget_expiring_zero)
+                            } else {
+                                context.getString(R.string.widget_expiring_count, state.expiringCount)
+                            }
+                            if (state.expiredCount == 0 || state.expiringCount > 0) {
+                                Text(
+                                    text = headerText,
+                                    style = TextStyle(
+                                        color = if (state.expiringCount > 0) accentOrange else secondaryText,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                )
+                            }
+                            if (state.expiringNames.isEmpty()) {
+                                Text(
+                                    text = context.getString(R.string.widget_all_fresh),
+                                    style = TextStyle(color = secondaryText, fontSize = 12.sp)
+                                )
+                            } else {
+                                state.expiringNames.forEach { name ->
+                                    Text(
+                                        text = "• $name",
+                                        style = TextStyle(color = primaryText, fontSize = 12.sp),
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         }
                     }
                 }

@@ -960,4 +960,19 @@
     <string name="receipt_changes_title">Dziennik zmian (%1$d)</string>
     <string name="receipt_changes_expand">Rozwiń dziennik zmian</string>
     <string name="receipt_changes_collapse">Zwiń dziennik zmian</string>
+    <string name="widget_brand_title">FridgeSave</string>
+    <string name="widget_list_count">Lista: %1$d</string>
+    <string name="widget_error_title">Nie udało się wczytać danych</string>
+    <string name="widget_error_hint">Dotknij, aby otworzyć FridgeSave</string>
+    <string name="widget_all_fresh_list_empty">Wszystko świeże · Lista pusta</string>
+    <string name="widget_all_fresh">Wszystko świeże</string>
+    <string name="widget_expiring_zero">Wkrótce przeterminowane: 0</string>
+    <string name="widget_expiring_count">Wkrótce (&lt; 3 dni): %1$d</string>
+    <string name="widget_expired_count">Przeterminowane: %1$d</string>
+    <string name="shopping_duplicate_in_stock">Już w zapasach: %1$s</string>
+    <string name="shopping_duplicate_more">+%1$d więcej</string>
+    <string name="shopping_duplicate_mhd_expired">przeterminowane</string>
+    <string name="shopping_duplicate_mhd_today">termin dziś</string>
+    <string name="shopping_duplicate_mhd_tomorrow">termin jutro</string>
+    <string name="shopping_duplicate_mhd_days">termin za %1$d dni</string>
 </resources>

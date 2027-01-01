@@ -810,17 +810,35 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                     AppLogger.Category.PARSER,
                     "Lokale Neuauswertung Fehler (${e.javaClass.simpleName}: ${e.message ?: "unbekannt"})"
                 )
+                // FIX: Im Exception-Fallback Lernliste laden, Metadaten behalten und manuelle Korrekturen (MANUAL > AI) anwenden
+                val learnedCorrections = try {
+                    dao.getAllLearningDataSync().associate { it.rawName to it.correctedName }
+                } catch (_: Exception) {
+                    emptyMap()
+                }
                 val fallback = runLocalOfflineReanalysis(
                     rawText = textToAnalyze,
-                    existingProducts = currentProducts
+                    existingProducts = currentProducts,
+                    pageLines = cachedPageOcrLines.toList(),
+                    learnedCorrections = learnedCorrections,
+                    existingReceiptTotal = detectedReceiptTotal.value,
+                    existingDepositSum = detectedDepositSum.value,
+                    existingDiscountSum = detectedDiscountSum.value
                 )
+                val resolvedFallbackProducts = if (fallback.improvedCount > 0 && fallback.products.isNotEmpty()) {
+                    ProductLearningHelper.applyManualCorrectionsToProducts(dao, fallback.products)
+                } else {
+                    fallback.products
+                }
                 withContext(Dispatchers.Main) {
                     if (receiptSessionGeneration != sessionGen || stitchedReceiptText.value != beforeText) {
                         throw kotlinx.coroutines.CancellationException()
                     }
                     setAnalysisMode(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER)
-                    if (fallback.improvedCount > 0 && fallback.products.isNotEmpty()) {
-                        _scannedProducts.value = fallback.products
+                    if (fallback.improvedCount > 0 && resolvedFallbackProducts.isNotEmpty()) {
+                        reanalysisChanges.value = com.example.myapplication.data.ReceiptReanalysisDiffHelper
+                            .computeProductChanges(currentProducts, resolvedFallbackProducts)
+                        _scannedProducts.value = resolvedFallbackProducts
                         aiReanalysisNotice.value = "Lokal ohne API optimiert (${fallback.improvedCount} Artikel/Namen verbessert)."
                     } else {
                         aiReanalysisNotice.value = NO_LOCAL_IMPROVEMENTS_MESSAGE
@@ -2187,14 +2205,41 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                 else -> existingProducts
             }
 
+            // FIX: Bereits gescannte Original-ID, EAN (barcode) und Bild-URL bei eindeutiger Zuordnung erhalten
+            val remainingOriginals = existingProducts.toMutableList()
             val normalized = sourceProducts.mapNotNull { prod ->
                 val rawSource = prod.rawText?.takeIf { it.isNotBlank() } ?: prod.name
                 val rawLower = rawSource.lowercase(Locale.ROOT).trim()
                 val nameLower = prod.name.lowercase(Locale.ROOT).trim()
+                val roundedPrice = Math.round(prod.price * 100)
 
+                val matchedOriginal = if (sourceProducts === existingProducts) {
+                    remainingOriginals.remove(prod)
+                    prod
+                } else {
+                    val found = remainingOriginals.firstOrNull { it.id == prod.id }
+                        ?: rawLower.takeIf { it.isNotBlank() }?.let { key ->
+                            remainingOriginals.filter {
+                                val origRaw = (it.rawText?.takeIf { r -> r.isNotBlank() } ?: it.name).lowercase(Locale.ROOT).trim()
+                                origRaw == key && Math.round(it.price * 100) == roundedPrice
+                            }.singleOrNull()
+                        }
+                        ?: nameLower.takeIf { it.isNotBlank() }?.let { key ->
+                            remainingOriginals.filter {
+                                it.name.lowercase(Locale.ROOT).trim() == key && Math.round(it.price * 100) == roundedPrice
+                            }.singleOrNull()
+                        }
+                    if (found != null) remainingOriginals.remove(found)
+                    found
+                }
+
+                val origRawKey = matchedOriginal?.rawText?.lowercase(Locale.ROOT)?.trim()
+                val origNameKey = matchedOriginal?.name?.lowercase(Locale.ROOT)?.trim()
                 val directMatch = listOfNotNull(
                     learnedCorrections[rawLower],
+                    origRawKey?.let { learnedCorrections[it] },
                     learnedCorrections[nameLower],
+                    origNameKey?.let { learnedCorrections[it] },
                     productLexicon[rawLower],
                     productLexicon[nameLower],
                     marketMappings[rawLower],
@@ -2222,10 +2267,17 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                 ) {
                     null
                 } else {
-                    prod.copy(
+                    val base = matchedOriginal ?: prod
+                    base.copy(
+                        id = base.id,
                         name = cleanedName,
+                        price = prod.price,
+                        quantity = prod.quantity,
+                        barcode = base.barcode?.takeIf { it.isNotBlank() } ?: prod.barcode,
+                        imageUrl = base.imageUrl?.takeIf { it.isNotBlank() } ?: prod.imageUrl,
+                        rawText = base.rawText?.takeIf { it.isNotBlank() } ?: prod.rawText,
                         purchaseDate = effectiveDate,
-                        expiryDays = prod.expiryDays ?: KassenzettelParser.estimateSmartExpiryDays(cleanedName)
+                        expiryDays = base.expiryDays ?: prod.expiryDays ?: KassenzettelParser.estimateSmartExpiryDays(cleanedName)
                     )
                 }
             }

@@ -961,4 +961,19 @@ Balance de cuisine</string>
     <string name="receipt_changes_title">Journal des modifications (%1$d)</string>
     <string name="receipt_changes_expand">Déplier le journal des modifications</string>
     <string name="receipt_changes_collapse">Replier le journal des modifications</string>
+    <string name="widget_brand_title">FridgeSave</string>
+    <string name="widget_list_count">Liste : %1$d</string>
+    <string name="widget_error_title">Impossible de charger les données</string>
+    <string name="widget_error_hint">Appuyez pour ouvrir FridgeSave</string>
+    <string name="widget_all_fresh_list_empty">Tout est frais · Liste vide</string>
+    <string name="widget_all_fresh">Tout est frais</string>
+    <string name="widget_expiring_zero">Bientôt périmé : 0</string>
+    <string name="widget_expiring_count">Bientôt (&lt; 3 j) : %1$d</string>
+    <string name="widget_expired_count">Périmé : %1$d</string>
+    <string name="shopping_duplicate_in_stock">Déjà en stock : %1$s</string>
+    <string name="shopping_duplicate_more">+%1$d autres</string>
+    <string name="shopping_duplicate_mhd_expired">périmé</string>
+    <string name="shopping_duplicate_mhd_today">DLC aujourd\'hui</string>
+    <string name="shopping_duplicate_mhd_tomorrow">DLC demain</string>
+    <string name="shopping_duplicate_mhd_days">DLC dans %1$d jours</string>
 </resources>

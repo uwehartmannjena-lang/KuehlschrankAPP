@@ -960,4 +960,19 @@
     <string name="receipt_changes_title">Registro de cambios (%1$d)</string>
     <string name="receipt_changes_expand">Desplegar registro de cambios</string>
     <string name="receipt_changes_collapse">Contraer registro de cambios</string>
+    <string name="widget_brand_title">FridgeSave</string>
+    <string name="widget_list_count">Lista: %1$d</string>
+    <string name="widget_error_title">No se pudieron cargar los datos</string>
+    <string name="widget_error_hint">Toca para abrir FridgeSave</string>
+    <string name="widget_all_fresh_list_empty">Todo fresco · Lista vacía</string>
+    <string name="widget_all_fresh">Todo fresco</string>
+    <string name="widget_expiring_zero">Próximo a caducar: 0</string>
+    <string name="widget_expiring_count">Próximo (&lt; 3 d): %1$d</string>
+    <string name="widget_expired_count">Caducado: %1$d</string>
+    <string name="shopping_duplicate_in_stock">Ya en stock: %1$s</string>
+    <string name="shopping_duplicate_more">+%1$d más</string>
+    <string name="shopping_duplicate_mhd_expired">caducado</string>
+    <string name="shopping_duplicate_mhd_today">caduca hoy</string>
+    <string name="shopping_duplicate_mhd_tomorrow">caduca mañana</string>
+    <string name="shopping_duplicate_mhd_days">caduca en %1$d días</string>
 </resources>

@@ -960,4 +960,19 @@
     <string name="receipt_changes_title">Wijzigingslogboek (%1$d)</string>
     <string name="receipt_changes_expand">Wijzigingslogboek uitklappen</string>
     <string name="receipt_changes_collapse">Wijzigingslogboek inklappen</string>
+    <string name="widget_brand_title">FridgeSave</string>
+    <string name="widget_list_count">Lijst: %1$d</string>
+    <string name="widget_error_title">Gegevens konden niet worden geladen</string>
+    <string name="widget_error_hint">Tik om FridgeSave te openen</string>
+    <string name="widget_all_fresh_list_empty">Alles vers · Lijst leeg</string>
+    <string name="widget_all_fresh">Alles vers</string>
+    <string name="widget_expiring_zero">Binnenkort over datum: 0</string>
+    <string name="widget_expiring_count">Binnenkort (&lt; 3 d): %1$d</string>
+    <string name="widget_expired_count">Over datum: %1$d</string>
+    <string name="shopping_duplicate_in_stock">Al op voorraad: %1$s</string>
+    <string name="shopping_duplicate_more">+%1$d meer</string>
+    <string name="shopping_duplicate_mhd_expired">over datum</string>
+    <string name="shopping_duplicate_mhd_today">THT vandaag</string>
+    <string name="shopping_duplicate_mhd_tomorrow">THT morgen</string>
+    <string name="shopping_duplicate_mhd_days">THT over %1$d dagen</string>
 </resources>

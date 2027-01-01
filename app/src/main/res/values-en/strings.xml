@@ -960,4 +960,19 @@
     <string name="receipt_changes_title">Change log (%1$d)</string>
     <string name="receipt_changes_expand">Expand change log</string>
     <string name="receipt_changes_collapse">Collapse change log</string>
+    <string name="widget_brand_title">FridgeSave</string>
+    <string name="widget_list_count">List: %1$d</string>
+    <string name="widget_error_title">Could not load data</string>
+    <string name="widget_error_hint">Tap to open FridgeSave</string>
+    <string name="widget_all_fresh_list_empty">All fresh · List empty</string>
+    <string name="widget_all_fresh">All fresh</string>
+    <string name="widget_expiring_zero">Expiring soon: 0</string>
+    <string name="widget_expiring_count">Expiring soon (&lt; 3 d): %1$d</string>
+    <string name="widget_expired_count">Expired: %1$d</string>
+    <string name="shopping_duplicate_in_stock">Already in stock: %1$s</string>
+    <string name="shopping_duplicate_more">+%1$d more</string>
+    <string name="shopping_duplicate_mhd_expired">expired</string>
+    <string name="shopping_duplicate_mhd_today">best before today</string>
+    <string name="shopping_duplicate_mhd_tomorrow">best before tomorrow</string>
+    <string name="shopping_duplicate_mhd_days">best before in %1$d days</string>
 </resources>

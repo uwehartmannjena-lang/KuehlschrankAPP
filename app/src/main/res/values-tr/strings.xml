@@ -961,4 +961,19 @@ Alt gezinme bölümünde</string>
     <string name="receipt_changes_title">Değişiklik günlüğü (%1$d)</string>
     <string name="receipt_changes_expand">Değişiklik günlüğünü genişlet</string>
     <string name="receipt_changes_collapse">Değişiklik günlüğünü daralt</string>
+    <string name="widget_brand_title">FridgeSave</string>
+    <string name="widget_list_count">Liste: %1$d</string>
+    <string name="widget_error_title">Veriler yüklenemedi</string>
+    <string name="widget_error_hint">FridgeSave\'i açmak için dokunun</string>
+    <string name="widget_all_fresh_list_empty">Her şey taze · Liste boş</string>
+    <string name="widget_all_fresh">Her şey taze</string>
+    <string name="widget_expiring_zero">Yakında sona erecek: 0</string>
+    <string name="widget_expiring_count">Yakında (&lt; 3 g): %1$d</string>
+    <string name="widget_expired_count">Süresi dolmuş: %1$d</string>
+    <string name="shopping_duplicate_in_stock">Zaten stokta: %1$s</string>
+    <string name="shopping_duplicate_more">+%1$d daha</string>
+    <string name="shopping_duplicate_mhd_expired">süresi dolmuş</string>
+    <string name="shopping_duplicate_mhd_today">SKT bugün</string>
+    <string name="shopping_duplicate_mhd_tomorrow">SKT yarın</string>
+    <string name="shopping_duplicate_mhd_days">SKT %1$d gün sonra</string>
 </resources>

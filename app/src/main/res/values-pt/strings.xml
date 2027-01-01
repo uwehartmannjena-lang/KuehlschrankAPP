@@ -963,4 +963,19 @@ Internet</string>
     <string name="receipt_changes_title">Registo de alterações (%1$d)</string>
     <string name="receipt_changes_expand">Expandir registo de alterações</string>
     <string name="receipt_changes_collapse">Recolher registo de alterações</string>
+    <string name="widget_brand_title">FridgeSave</string>
+    <string name="widget_list_count">Lista: %1$d</string>
+    <string name="widget_error_title">Não foi possível carregar os dados</string>
+    <string name="widget_error_hint">Toque para abrir o FridgeSave</string>
+    <string name="widget_all_fresh_list_empty">Tudo fresco · Lista vazia</string>
+    <string name="widget_all_fresh">Tudo fresco</string>
+    <string name="widget_expiring_zero">A expirar em breve: 0</string>
+    <string name="widget_expiring_count">Em breve (&lt; 3 d): %1$d</string>
+    <string name="widget_expired_count">Expirado: %1$d</string>
+    <string name="shopping_duplicate_in_stock">Já em stock: %1$s</string>
+    <string name="shopping_duplicate_more">+%1$d mais</string>
+    <string name="shopping_duplicate_mhd_expired">expirado</string>
+    <string name="shopping_duplicate_mhd_today">validade hoje</string>
+    <string name="shopping_duplicate_mhd_tomorrow">validade amanhã</string>
+    <string name="shopping_duplicate_mhd_days">validade em %1$d dias</string>
 </resources>

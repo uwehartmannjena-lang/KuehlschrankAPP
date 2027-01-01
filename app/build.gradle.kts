@@ -53,8 +53,9 @@ android {
         applicationId = "de.kuehlschrankprofi.app"
         minSdk = 26
         targetSdk = 36
+        // FIX: App-Version für Produktionsveröffentlichung auf versionName "1.05" und versionCode 8 erhöht.
         versionCode = 8
-        versionName = "1.0.6"
+        versionName = "1.05"
 
         buildConfigField("String", "USDA_API_KEY", "\"$usdaApiKey\"")
 

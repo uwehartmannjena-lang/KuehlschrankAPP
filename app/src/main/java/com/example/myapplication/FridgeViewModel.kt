@@ -143,7 +143,7 @@ internal fun snapshotReceiptItem(item: FridgeItem): FridgeItem = item.copy().als
 internal fun preserveReceiptSelection(previous: Set<String>, oldIds: Set<String>, newIds: List<String>) =
     newIds.filter { it in previous || it !in oldIds }.toSet()
 
-// FIX: Stabile 1:1-Zuordnung per Original-ID, EAN, Rohzeile (RAW:) oder Name+Preis (Duplikat-sicher durch Entnahme aus remaining)
+// FIX: Stabile 1:1-Zuordnung – mehrdeutige Rohzeilen/EANs werden nicht per firstOrNull an die falsche Position gebunden
 internal fun takeReceiptMatch(remaining: MutableList<FridgeItem>, product: Product): FridgeItem? {
     val rawRegex = Regex("""RAW:([^@#]+)""")
     val productBarcode = product.barcode?.trim()?.takeIf { it.isNotBlank() }
@@ -152,24 +152,36 @@ internal fun takeReceiptMatch(remaining: MutableList<FridgeItem>, product: Produ
 
     val match = remaining.firstOrNull { it.id == product.id }
         ?: (if (productBarcode != null) {
-            remaining.firstOrNull {
-                it.barcode?.trim() == productBarcode &&
-                    Math.round(it.price * 100) == roundedProductPrice &&
-                    (productRaw == null || rawRegex.find(it.notes)?.groupValues?.get(1)?.trim().equals(productRaw, ignoreCase = true))
-            } ?: remaining.firstOrNull {
+            val byBcRaw = if (productRaw != null) {
+                remaining.filter {
+                    it.barcode?.trim() == productBarcode &&
+                        Math.round(it.price * 100) == roundedProductPrice &&
+                        rawRegex.find(it.notes)?.groupValues?.get(1)?.trim().equals(productRaw, ignoreCase = true)
+                }.singleOrNull()
+            } else null
+            byBcRaw ?: remaining.filter {
                 it.barcode?.trim() == productBarcode &&
                     Math.round(it.price * 100) == roundedProductPrice
-            }
+            }.singleOrNull()
         } else null)
         ?: (if (productRaw != null) {
-            remaining.firstOrNull {
+            remaining.filter {
                 rawRegex.find(it.notes)?.groupValues?.get(1)?.trim().equals(productRaw, ignoreCase = true) &&
                     Math.round(it.price * 100) == roundedProductPrice
-            }
+            }.singleOrNull()
         } else null)
-        ?: remaining.firstOrNull {
-            it.name.trim().equals(product.name.trim(), true) &&
-                Math.round(it.price * 100) == roundedProductPrice
+        ?: run {
+            val nameMatches = remaining.filter {
+                it.name.trim().equals(product.name.trim(), true) &&
+                    Math.round(it.price * 100) == roundedProductPrice
+            }
+            val hasConflictingBarcode = nameMatches.mapNotNull { it.barcode?.trim()?.takeIf { bc -> bc.isNotBlank() } }.distinct().size > 1
+            val hasConflictingRaw = nameMatches.mapNotNull { rawRegex.find(it.notes)?.groupValues?.get(1)?.trim()?.takeIf { r -> r.isNotBlank() } }.distinct().size > 1
+            when {
+                nameMatches.size == 1 -> nameMatches.single()
+                !hasConflictingBarcode && !hasConflictingRaw && productBarcode == null && productRaw == null -> nameMatches.firstOrNull()
+                else -> null
+            }
         }
     if (match != null) remaining.remove(match)
     return match

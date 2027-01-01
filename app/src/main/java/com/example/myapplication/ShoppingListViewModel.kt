@@ -17,8 +17,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 
 typealias ShoppingViewModel = ShoppingListViewModel
 
@@ -40,26 +42,34 @@ class ShoppingListViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // FIX: Duplikat-Warnung ('Hast du schon!') auf der Einkaufsliste und Startbildschirm-Widget für MHD & Einkäufe integriert.
+    // FIX: Duplikat-Warnung mit Abbruchschutz (Job.cancel + Generation-Token + isActive) gegen veraltete Suchergebnisse
     private val _duplicateWarningHint = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     val duplicateWarningHint: StateFlow<String?> = _duplicateWarningHint
     private var duplicateCheckJob: kotlinx.coroutines.Job? = null
+    private val duplicateCheckGeneration = AtomicLong(0L)
 
     fun checkDuplicateAsync(query: String) {
         duplicateCheckJob?.cancel()
+        val generation = duplicateCheckGeneration.incrementAndGet()
         val trimmed = query.trim()
         if (trimmed.length < 2) {
             _duplicateWarningHint.value = null
             return
         }
+        val appContext = getApplication<Application>()
         duplicateCheckJob = viewModelScope.launch(Dispatchers.IO) {
             val hint = try {
                 val items = fridgeDao.getAllFridgeItemsSync()
-                buildDuplicateHint(trimmed, items)
+                if (!isActive || duplicateCheckGeneration.get() != generation) return@launch
+                buildDuplicateHint(trimmed, items, context = appContext)
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
             } catch (_: Exception) {
                 null
             }
-            _duplicateWarningHint.value = hint
+            if (isActive && duplicateCheckGeneration.get() == generation) {
+                _duplicateWarningHint.value = hint
+            }
         }
     }
 
@@ -138,36 +148,74 @@ class ShoppingListViewModel(
     }
 
     companion object {
-        // FIX: Duplikat-Warnung ('Hast du schon!') auf der Einkaufsliste und Startbildschirm-Widget für MHD & Einkäufe integriert.
+        // FIX: Exakte Treffer bevorzugen, nach Produktname + Einheit gruppieren (keine Vermischung z. B. l/ml) und sauber lokalisieren
         fun buildDuplicateHint(
             query: String,
             items: List<FridgeItem>,
-            nowMs: Long = System.currentTimeMillis()
+            nowMs: Long = System.currentTimeMillis(),
+            context: android.content.Context? = null
         ): String? {
             val cleanQuery = query.trim().lowercase(java.util.Locale.ROOT)
             if (cleanQuery.length < 2) return null
 
-            val matching = items.filter { item ->
-                !item.isDeleted && item.quantity > 0.0 && run {
+            val activeItems = items.filter { !it.isDeleted && it.quantity > 0.0 }
+            val exactMatches = activeItems.filter {
+                it.name.trim().lowercase(java.util.Locale.ROOT) == cleanQuery
+            }
+            val matching = if (exactMatches.isNotEmpty()) {
+                exactMatches
+            } else {
+                activeItems.filter { item ->
                     val itemName = item.name.trim().lowercase(java.util.Locale.ROOT)
                     itemName.contains(cleanQuery) || cleanQuery.contains(itemName)
                 }
             }
             if (matching.isEmpty()) return null
 
-            val best = matching.minByOrNull { it.expiryDate ?: Long.MAX_VALUE } ?: return null
-            val totalQty = matching.sumOf { it.quantity }
-            val qtyStr = com.example.myapplication.data.CurrencyFormatter.formatQuantity(totalQty)
-            val mhdSuffix = best.expiryDate?.let { exp ->
-                val days = com.example.myapplication.data.ExpiryCalendar.daysRemaining(exp, nowMs)
-                when {
-                    days < 0 -> " · abgelaufen"
-                    days == 0 -> " · MHD heute"
-                    days == 1 -> " · MHD morgen"
-                    else -> " · MHD in $days Tagen"
+            val groups = matching
+                .groupBy {
+                    it.name.trim().lowercase(java.util.Locale.ROOT) to
+                        it.unit.trim().lowercase(java.util.Locale.ROOT)
                 }
+                .values
+                .map { groupItems ->
+                    val representative = groupItems.minByOrNull { it.expiryDate ?: Long.MAX_VALUE } ?: groupItems.first()
+                    val totalQty = groupItems.sumOf { it.quantity }
+                    val qtyStr = com.example.myapplication.data.CurrencyFormatter.formatQuantity(totalQty)
+                    val unitStr = representative.unit.trim()
+                    val label = if (unitStr.isNotEmpty()) {
+                        "$qtyStr $unitStr ${representative.name.trim()}"
+                    } else {
+                        "${qtyStr}× ${representative.name.trim()}"
+                    }
+                    Triple(representative.expiryDate ?: Long.MAX_VALUE, representative.name.trim(), label)
+                }
+                .sortedWith(compareBy<Triple<Long, String, String>> { it.first }.thenBy { it.second.lowercase(java.util.Locale.ROOT) })
+
+            val visibleLabels = groups.take(2).map { it.third }.toMutableList()
+            val remainingCount = groups.size - 2
+            if (remainingCount > 0) {
+                visibleLabels.add(
+                    context?.getString(R.string.shopping_duplicate_more, remainingCount)
+                        ?: "+$remainingCount weitere"
+                )
+            }
+
+            val earliestExpiry = groups.firstOrNull()?.first?.takeIf { it != Long.MAX_VALUE }
+            val mhdSuffix = earliestExpiry?.let { exp ->
+                val days = com.example.myapplication.data.ExpiryCalendar.daysRemaining(exp, nowMs)
+                val mhdText = when {
+                    days < 0 -> context?.getString(R.string.shopping_duplicate_mhd_expired) ?: "abgelaufen"
+                    days == 0 -> context?.getString(R.string.shopping_duplicate_mhd_today) ?: "MHD heute"
+                    days == 1 -> context?.getString(R.string.shopping_duplicate_mhd_tomorrow) ?: "MHD morgen"
+                    else -> context?.getString(R.string.shopping_duplicate_mhd_days, days) ?: "MHD in $days Tagen"
+                }
+                " · $mhdText"
             }.orEmpty()
-            return "Schon im Vorrat: ${qtyStr}× ${best.name}$mhdSuffix"
+
+            val summary = visibleLabels.joinToString(", ") + mhdSuffix
+            return context?.getString(R.string.shopping_duplicate_in_stock, summary)
+                ?: "Schon im Vorrat: $summary"
         }
     }
 }
