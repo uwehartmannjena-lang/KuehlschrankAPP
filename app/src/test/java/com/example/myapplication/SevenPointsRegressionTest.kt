@@ -288,21 +288,132 @@ class SevenPointsRegressionTest {
             purchaseDate = 1000L
         )
         val aiProductWithoutEan = com.example.myapplication.data.Product(
+            id = originalItem.id,
             name = "KI Hafer Drink Generisch",
             price = 1.79,
             unit = "Stk",
             barcode = null,
             rawText = "BIO HAFER DRK 1L"
         )
+        // FIX: Echter takeReceiptMatch-Matcher statt künstlichem removeFirstOrNull
         val resolvedPreview = ProductLearningHelper.applyManualCorrectionsForImportPreview(
             dao = dao,
             originalItems = listOf(originalItem),
             aiProducts = listOf(aiProductWithoutEan),
-            matchOriginal = { list, _ -> list.removeFirstOrNull() }
+            matchOriginal = { list, product -> takeReceiptMatch(list, product) }
         )
         assertEquals("Meine Lieblings-Hafermilch", resolvedPreview.single().name)
         assertEquals("l", resolvedPreview.single().unit)
         assertEquals(ean, resolvedPreview.single().barcode)
         assertEquals(1.0f, resolvedPreview.single().confidence, 0.0001f)
+    }
+
+    @Test
+    fun aiRenamedItemAndDuplicateIdenticalReceiptItemsKeepStable1To1MappingAndManualCorrection() = runTest {
+        val eanA = "4001112223334"
+        val eanB = "4005556667778"
+        val dao = mockk<FridgeItemDao>(relaxed = true)
+        coEvery { dao.getLearningEntry(eanA) } returns LearningEntry(
+            rawName = eanA,
+            correctedName = "Benutzername Artikel A",
+            defaultUnit = "l",
+            source = ProductLearningHelper.CorrectionSource.MANUAL.key
+        )
+        coEvery { dao.getLearningEntry(neq(eanA)) } returns null
+        coEvery { dao.getAllUserLearnedCorrectionsSync() } returns emptyList()
+
+        // (a) Von KI umbenannter Artikel (ohne Barcode in KI-Antwort) behält über sourceId Original-ID, Rohzeile, EAN & MANUAL-Korrektur
+        val origRenamed = FridgeItem(
+            id = "orig-renamed-1",
+            name = "ALDI H-MILCH 1,5",
+            price = 1.09,
+            quantity = 1.0,
+            unit = "l",
+            barcode = eanA,
+            notes = "RAW:ALDI H-MILCH 1,5 #31.12.2026",
+            purchaseDate = 1000L
+        )
+        // (b) Zwei identische Artikel mit gleichem Preis auf demselben Bon
+        val origDup1 = FridgeItem(
+            id = "dup-1",
+            name = "BIO BANANE",
+            price = 1.49,
+            quantity = 1.0,
+            unit = "kg",
+            barcode = eanB,
+            notes = "RAW:BIO BANANE",
+            purchaseDate = 1000L
+        )
+        val origDup2 = FridgeItem(
+            id = "dup-2",
+            name = "BIO BANANE",
+            price = 1.49,
+            quantity = 1.0,
+            unit = "kg",
+            barcode = eanB,
+            notes = "RAW:BIO BANANE",
+            purchaseDate = 1000L
+        )
+
+        val existingAsProducts = listOf(origRenamed, origDup1, origDup2).map { item ->
+            com.example.myapplication.data.Product(
+                id = item.id,
+                name = item.name,
+                price = item.price,
+                unit = item.unit,
+                barcode = item.barcode,
+                rawText = item.notes.substringAfter("RAW:", "").substringBefore(" #").ifBlank { item.name }
+            )
+        }
+
+        val mappedAi = com.example.myapplication.data.GeminiRepository.mapAiItemsPreservingIdentity(
+            aiItems = listOf(
+                com.example.myapplication.data.GeminiRepository.AiReceiptLine(
+                    sourceId = "orig-renamed-1",
+                    quantity = 1,
+                    name = "Völlig anderer KI-Name Milch",
+                    price = 1.09,
+                    category = "Molkereiprodukte"
+                ),
+                com.example.myapplication.data.GeminiRepository.AiReceiptLine(
+                    sourceId = "dup-1",
+                    quantity = 1,
+                    name = "Bio Banane Chiquita",
+                    price = 1.49,
+                    category = "Obst & Gemüse"
+                ),
+                com.example.myapplication.data.GeminiRepository.AiReceiptLine(
+                    sourceId = "dup-2",
+                    quantity = 1,
+                    name = "Bio Banane Chiquita",
+                    price = 1.49,
+                    category = "Obst & Gemüse"
+                )
+            ),
+            existingProducts = existingAsProducts,
+            supermarket = "ALDI",
+            purchaseDate = 2000L
+        )
+
+        assertEquals(3, mappedAi.size)
+        assertEquals("orig-renamed-1", mappedAi[0].id)
+        assertEquals("ALDI H-MILCH 1,5", mappedAi[0].rawText)
+        assertEquals(eanA, mappedAi[0].barcode)
+        assertEquals("dup-1", mappedAi[1].id)
+        assertEquals("dup-2", mappedAi[2].id)
+
+        val resolved = ProductLearningHelper.applyManualCorrectionsForImportPreview(
+            dao = dao,
+            originalItems = listOf(origRenamed, origDup1, origDup2),
+            aiProducts = mappedAi,
+            matchOriginal = { list, product -> takeReceiptMatch(list, product) }
+        )
+        assertEquals("Benutzername Artikel A", resolved[0].name)
+        assertEquals(eanA, resolved[0].barcode)
+        assertEquals("orig-renamed-1", resolved[0].id)
+        assertEquals("dup-1", resolved[1].id)
+        assertEquals("dup-2", resolved[2].id)
+        assertEquals(eanB, resolved[1].barcode)
+        assertEquals(eanB, resolved[2].barcode)
     }
 }

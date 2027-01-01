@@ -187,10 +187,12 @@ abstract class MarketProductDatabase : RoomDatabase() {
             }
         }
 
-        // FIX: Suchindizes ohne Änderung der Bestandsdaten ergänzen.
+        // FIX: Fehlende Suchindizes (inkl. cleanName & receiptPattern) ohne Änderung der Bestandsdaten ergänzen.
         val MIGRATION_7_8 = object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("CREATE INDEX IF NOT EXISTS index_market_products_market_id ON market_products (market_id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_products_receipt_pattern` ON `market_products` (`receiptPattern`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_products_clean_name` ON `market_products` (`cleanName`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_market_products_market_id` ON `market_products` (`market_id`)")
             }
         }
 

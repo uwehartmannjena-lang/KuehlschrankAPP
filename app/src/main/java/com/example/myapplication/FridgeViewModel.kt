@@ -143,10 +143,34 @@ internal fun snapshotReceiptItem(item: FridgeItem): FridgeItem = item.copy().als
 internal fun preserveReceiptSelection(previous: Set<String>, oldIds: Set<String>, newIds: List<String>) =
     newIds.filter { it in previous || it !in oldIds }.toSet()
 
+// FIX: Stabile 1:1-Zuordnung per Original-ID, EAN, Rohzeile (RAW:) oder Name+Preis (Duplikat-sicher durch Entnahme aus remaining)
 internal fun takeReceiptMatch(remaining: MutableList<FridgeItem>, product: Product): FridgeItem? {
+    val rawRegex = Regex("""RAW:([^@#]+)""")
+    val productBarcode = product.barcode?.trim()?.takeIf { it.isNotBlank() }
+    val productRaw = product.rawText?.trim()?.takeIf { it.isNotBlank() }
+    val roundedProductPrice = Math.round(product.price * 100)
+
     val match = remaining.firstOrNull { it.id == product.id }
-        ?: remaining.firstOrNull { it.name.trim().equals(product.name.trim(), true) &&
-            Math.round(it.price * 100) == Math.round(product.price * 100) }
+        ?: (if (productBarcode != null) {
+            remaining.firstOrNull {
+                it.barcode?.trim() == productBarcode &&
+                    Math.round(it.price * 100) == roundedProductPrice &&
+                    (productRaw == null || rawRegex.find(it.notes)?.groupValues?.get(1)?.trim().equals(productRaw, ignoreCase = true))
+            } ?: remaining.firstOrNull {
+                it.barcode?.trim() == productBarcode &&
+                    Math.round(it.price * 100) == roundedProductPrice
+            }
+        } else null)
+        ?: (if (productRaw != null) {
+            remaining.firstOrNull {
+                rawRegex.find(it.notes)?.groupValues?.get(1)?.trim().equals(productRaw, ignoreCase = true) &&
+                    Math.round(it.price * 100) == roundedProductPrice
+            }
+        } else null)
+        ?: remaining.firstOrNull {
+            it.name.trim().equals(product.name.trim(), true) &&
+                Math.round(it.price * 100) == roundedProductPrice
+        }
     if (match != null) remaining.remove(match)
     return match
 }
@@ -667,6 +691,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         price = item.price,
                         quantity = item.quantity.toInt().coerceAtLeast(1),
                         unit = item.unit,
+                        barcode = item.barcode,
+                        imageUrl = item.imageUrl,
                         rawText = item.notes.substringAfter("RAW:", "").substringBefore(" @").substringBefore(" #").ifBlank { item.name },
                         purchaseDate = item.purchaseDate,
                         pageIndex = item.pageIndex,
@@ -677,7 +703,12 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                 }
 
                 val aiProducts = try {
-                    repo.analyzeReceiptText(textToAnalyze, allowCloudFallback = resolvedApiKey != null)
+                    repo.analyzeReceiptText(
+                        rawOcrText = textToAnalyze,
+                        allowCloudFallback = resolvedApiKey != null,
+                        // FIX: Original-Referenzen (ID, rawText, EAN) an KI-Analyse übergeben
+                        existingProducts = existingAsProducts
+                    )
                 } catch (cancel: kotlinx.coroutines.CancellationException) {
                     throw cancel
                 } catch (e: Exception) {

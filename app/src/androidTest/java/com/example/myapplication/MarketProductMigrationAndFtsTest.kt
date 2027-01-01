@@ -281,19 +281,20 @@ class MarketProductMigrationAndFtsTest {
         v7.version = 7
         v7.close()
 
-        val helper = FrameworkSQLiteOpenHelperFactory().create(
-            SupportSQLiteOpenHelper.Configuration.builder(context)
-                .name(dbFile.absolutePath)
-                .callback(object : SupportSQLiteOpenHelper.Callback(8) {
-                    override fun onCreate(db: SupportSQLiteDatabase) {}
-                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
-                        MarketProductDatabase.MIGRATION_7_8.migrate(db)
-                    }
-                })
-                .build()
+        // FIX: Vollständige Room-Schemavalidierung nach Migration 7->8 statt bloßem SQLite-Helper
+        val migratedRoomDb = Room.databaseBuilder(
+            context,
+            MarketProductDatabase::class.java,
+            dbFile.name
         )
+            .addMigrations(MarketProductDatabase.MIGRATION_7_8)
+            .build()
         try {
-            val migrated = helper.writableDatabase
+            // Erzwingt Room-Upgrade (7->8) inklusive vollständiger Schema-, Index- und FTS4-Prüfung
+            val count = runBlocking { migratedRoomDb.marketProductDao().getMarketProductCount() }
+            assertEquals(1, count)
+
+            val migrated = migratedRoomDb.openHelper.readableDatabase
             val indexExists = migrated.query(
                 "SELECT 1 FROM sqlite_master WHERE type='index' AND name='index_market_products_market_id'"
             ).use { it.moveToFirst() }
@@ -332,8 +333,8 @@ class MarketProductMigrationAndFtsTest {
                 .use { if (it.moveToFirst()) it.getString(0) else null }
             assertEquals("Bio Hafermilch", preserved)
         } finally {
-            helper.close()
-            dbFile.delete()
+            migratedRoomDb.close()
+            context.deleteDatabase(dbFile.name)
         }
     }
 

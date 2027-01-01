@@ -659,7 +659,12 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                 val repo = com.example.myapplication.data.GeminiRepository(appContext, effectiveApiKey)
 
                 val aiProducts = try {
-                    repo.analyzeReceiptText(textToAnalyze, allowCloudFallback = effectiveApiKey != null)
+                    repo.analyzeReceiptText(
+                        rawOcrText = textToAnalyze,
+                        allowCloudFallback = effectiveApiKey != null,
+                        // FIX: Original-Referenzen (ID, rawText, EAN) an KI-Analyse übergeben
+                        existingProducts = currentProducts
+                    )
                 } catch (cancel: kotlinx.coroutines.CancellationException) {
                     throw cancel
                 } catch (e: Exception) {

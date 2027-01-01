@@ -322,11 +322,24 @@ class GeminiRepository(
         }
     }
 
+    // FIX: Stabile Original-Referenz (sourceId/rawText/barcode) bei KI-Neuauswertung erhalten, damit umbenannte Artikel und Duplikate 1:1 zugeordnet bleiben
     suspend fun analyzeReceiptText(
         rawOcrText: String,
-        allowCloudFallback: Boolean = false
+        allowCloudFallback: Boolean = false,
+        existingProducts: List<Product> = emptyList()
     ): List<Product> = withContext(Dispatchers.IO) {
         try {
+            val referenceBlock = if (existingProducts.isNotEmpty()) {
+                val refs = existingProducts.joinToString("\n") { p ->
+                    "- sourceId=\"${p.id}\", rawText=\"${(p.rawText ?: p.name).replace("\"", "'")}\", name=\"${p.name.replace("\"", "'")}\", price=${p.price}, quantity=${p.quantity}"
+                }
+                """
+
+                Bekannte Artikel (gib `sourceId` unverändert zurück, wenn der Artikel übereinstimmt):
+                $refs
+                """.trimIndent()
+            } else ""
+
             val prompt = """
                 Korrigiere diesen fehlerhaften OCR-Kassenbon-Text für eine Kühlschrank-App.
                 Erkenne echte Produktnamen (z.B. "SpreewH.apfelmus" -> "Spreewaldhof Apfelmus").
@@ -337,9 +350,10 @@ class GeminiRepository(
                   "supermarket": "Unbekannt",
                   "date": "01.01.2024",
                   "items": [
-                    {"quantity": 1, "name": "Korrigierter Name", "price": 0.0, "category": "Molkerei"}
+                    {"sourceId": "optional-original-id", "quantity": 1, "name": "Korrigierter Name", "price": 0.0, "category": "Molkerei"}
                   ]
                 }
+                $referenceBlock
                 
                 Text:
                 $rawOcrText
@@ -364,17 +378,20 @@ class GeminiRepository(
                 com.example.myapplication.KassenzettelParser.extractDateWithFlag(it).takeIf { (_, found) -> found }?.first
             } ?: com.example.myapplication.KassenzettelParser.extractDate(rawOcrText)
 
-            result.items.map {
-                Product(
-                    name = it.name,
-                    price = it.price,
-                    quantity = it.quantity,
-                    rawText = it.name,
-                    category = it.category ?: "Sonstiges",
-                    supermarket = result.supermarket,
-                    purchaseDate = parsedDate
-                )
-            }
+            mapAiItemsPreservingIdentity(
+                aiItems = result.items.map {
+                    AiReceiptLine(
+                        sourceId = it.sourceId,
+                        quantity = it.quantity,
+                        name = it.name,
+                        price = it.price,
+                        category = it.category
+                    )
+                },
+                existingProducts = existingProducts,
+                supermarket = result.supermarket,
+                purchaseDate = parsedDate
+            )
         } catch (cancel: kotlinx.coroutines.CancellationException) {
             throw cancel
         } catch (e: Exception) {
@@ -539,6 +556,79 @@ class GeminiRepository(
         val quantity: Int,
         val name: String,
         val price: Double = 0.0,
+        val category: String? = null,
+        val sourceId: String? = null
+    )
+
+    internal data class AiReceiptLine(
+        val sourceId: String? = null,
+        val quantity: Int = 1,
+        val name: String,
+        val price: Double = 0.0,
         val category: String? = null
     )
+
+    companion object {
+        // FIX: Ordnet KI-Antwortzeilen 1:1 den Original-Artikeln zu und erhält ID, Rohzeile, EAN und Bildreferenz
+        internal fun mapAiItemsPreservingIdentity(
+            aiItems: List<AiReceiptLine>,
+            existingProducts: List<Product>,
+            supermarket: String?,
+            purchaseDate: Long?
+        ): List<Product> {
+            val remaining = existingProducts.toMutableList()
+            val priceMatches = { a: Double, b: Double -> Math.round(a * 100) == Math.round(b * 100) }
+            val sameLength = existingProducts.isNotEmpty() && existingProducts.size == aiItems.size
+
+            return aiItems.mapIndexed { index, ai ->
+                val cleanSourceId = ai.sourceId?.trim()?.takeIf { it.isNotBlank() }
+                val original = (if (cleanSourceId != null) remaining.firstOrNull { it.id == cleanSourceId } else null)
+                    ?: remaining.firstOrNull {
+                        (it.rawText ?: it.name).trim().equals(ai.name.trim(), ignoreCase = true) &&
+                            priceMatches(it.price, ai.price)
+                    }
+                    ?: remaining.firstOrNull {
+                        it.name.trim().equals(ai.name.trim(), ignoreCase = true) &&
+                            priceMatches(it.price, ai.price)
+                    }
+                    ?: if (sameLength) {
+                        val positional = existingProducts[index]
+                        if (positional in remaining && priceMatches(positional.price, ai.price)) positional else null
+                    } else null
+
+                if (original != null) {
+                    remaining.remove(original)
+                    Product(
+                        id = original.id,
+                        name = ai.name,
+                        price = ai.price,
+                        quantity = ai.quantity,
+                        unit = original.unit,
+                        barcode = original.barcode,
+                        imageUrl = original.imageUrl,
+                        rawText = original.rawText?.takeIf { it.isNotBlank() } ?: original.name,
+                        category = ai.category ?: original.category,
+                        defaultStorage = original.defaultStorage,
+                        supermarket = supermarket ?: original.supermarket,
+                        purchaseDate = purchaseDate ?: original.purchaseDate,
+                        expiryDays = original.expiryDays,
+                        pageIndex = original.pageIndex,
+                        boundingBox = original.boundingBox,
+                        normalizedBox = original.normalizedBox,
+                        normalizedY = original.normalizedY
+                    )
+                } else {
+                    Product(
+                        name = ai.name,
+                        price = ai.price,
+                        quantity = ai.quantity,
+                        rawText = ai.name,
+                        category = ai.category ?: "Sonstiges",
+                        supermarket = supermarket,
+                        purchaseDate = purchaseDate
+                    )
+                }
+            }
+        }
+    }
 }
