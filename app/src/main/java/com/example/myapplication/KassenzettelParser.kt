@@ -957,9 +957,13 @@ object KassenzettelParser {
                         stitchLinesMatch(existNorm, candNorm)
                 } else {
                     // Selbe Seite: OCR-Dreher-Duplikate (z. B. "Nikolaustopf Bepfl" vs. "Nikolaustopf Bepf1" oder "Felix Knattbermi" vs. "Felix Knaliber Mi")
-                    // zusammenführen, echte identische Doppelkäufe (gleicher Roh-Name) jedoch behalten.
+                    // zusammenführen, echte identische Doppelkäufe (gleicher Roh-Name) oder Artikel mit unterschiedlichen EANs jedoch behalten.
+                    val existingBc = existing.barcode?.trim()?.takeIf { it.isNotBlank() }
+                    val candBc = candidate.barcode?.trim()?.takeIf { it.isNotBlank() }
+                    val differentBarcode = existingBc != null && candBc != null && existingBc != candBc
                     val differentSpelling = existing.name.trim().lowercase(Locale.ROOT) != candidate.name.trim().lowercase(Locale.ROOT)
-                    differentSpelling &&
+                    !differentBarcode &&
+                        differentSpelling &&
                         minOf(existNorm.length, candNorm.length) >= 8 &&
                         existing.quantity == candidate.quantity &&
                         abs(existing.price - candidate.price) <= 0.02 &&

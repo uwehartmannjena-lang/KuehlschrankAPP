@@ -52,4 +52,33 @@ class ReceiptReanalysisIdentityTest {
         assertEquals(first, result.first())
         assertEquals("b", result.last().id)
     }
+
+    @Test fun offlineFallbackPreservesAmbiguousItemsWithDifferentBarcodes() {
+        val origA = Product(
+            id = "orig-1",
+            name = "Bio Milch A",
+            rawText = "BIO MILCH 1L",
+            barcode = "4001111111111",
+            price = 1.49,
+            purchaseDate = 1000L
+        )
+        val origB = Product(
+            id = "orig-2",
+            name = "Bio Milch B",
+            rawText = "BIO MILCH 1L",
+            barcode = "4002222222222",
+            price = 1.49,
+            purchaseDate = 1000L
+        )
+        val rawText = "BIO MILCH 1L 1,49 A\nBIO MILCH 1L 1,49 A"
+
+        val result = com.example.myapplication.ReceiptScanViewModel.runLocalOfflineReanalysis(
+            rawText = rawText,
+            existingProducts = listOf(origA, origB)
+        )
+
+        assertEquals(listOf("orig-1", "orig-2"), result.products.map { it.id })
+        assertEquals(listOf("4001111111111", "4002222222222"), result.products.map { it.barcode })
+        assertEquals(listOf("Bio Milch A", "Bio Milch B"), result.products.map { it.name })
+    }
 }

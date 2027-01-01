@@ -2205,33 +2205,114 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                 else -> existingProducts
             }
 
-            // FIX: Bereits gescannte Original-ID, EAN (barcode) und Bild-URL bei eindeutiger Zuordnung erhalten
+            // FIX: Bereits gescannte Original-ID, EAN (barcode), Name und Bild-URL bei eindeutiger Zuordnung erhalten;
+            // bei mehrdeutiger Zuordnung oder EAN-Konflikt Originalpositionen unverändert belassen und nicht durch parsed ersetzen.
+            fun normalizeRawKey(text: String?): String = text.orEmpty()
+                .lowercase(Locale.ROOT)
+                .replace(Regex("""\s+\d+[.,]\d{2}\s*[a-z]?\s*$"""), "")
+                .replace(Regex("""[^a-z0-9äöüß]+"""), " ")
+                .trim()
+
             val remainingOriginals = existingProducts.toMutableList()
-            val normalized = sourceProducts.mapNotNull { prod ->
+            val updatedByOriginalId = mutableMapOf<String, Product>()
+            val newParsedProducts = mutableListOf<Product>()
+
+            for (prod in sourceProducts) {
                 val rawSource = prod.rawText?.takeIf { it.isNotBlank() } ?: prod.name
                 val rawLower = rawSource.lowercase(Locale.ROOT).trim()
+                val rawKey = normalizeRawKey(rawSource)
                 val nameLower = prod.name.lowercase(Locale.ROOT).trim()
+                val nameKey = normalizeRawKey(prod.name)
                 val roundedPrice = Math.round(prod.price * 100)
+                val prodBarcode = prod.barcode?.trim()?.takeIf { it.isNotBlank() }
 
-                val matchedOriginal = if (sourceProducts === existingProducts) {
+                val matchedOriginal: Product?
+                val isAmbiguousOrConflict: Boolean
+
+                if (sourceProducts === existingProducts) {
                     remainingOriginals.remove(prod)
-                    prod
+                    matchedOriginal = prod
+                    isAmbiguousOrConflict = false
                 } else {
-                    val found = remainingOriginals.firstOrNull { it.id == prod.id }
-                        ?: rawLower.takeIf { it.isNotBlank() }?.let { key ->
-                            remainingOriginals.filter {
-                                val origRaw = (it.rawText?.takeIf { r -> r.isNotBlank() } ?: it.name).lowercase(Locale.ROOT).trim()
-                                origRaw == key && Math.round(it.price * 100) == roundedPrice
-                            }.singleOrNull()
+                    val exactIdMatch = remainingOriginals.firstOrNull { it.id == prod.id }
+                    if (exactIdMatch != null) {
+                        val origBc = exactIdMatch.barcode?.trim()?.takeIf { it.isNotBlank() }
+                        if (origBc != null && prodBarcode != null && origBc != prodBarcode) {
+                            matchedOriginal = null
+                            isAmbiguousOrConflict = true
+                        } else {
+                            remainingOriginals.remove(exactIdMatch)
+                            matchedOriginal = exactIdMatch
+                            isAmbiguousOrConflict = false
                         }
-                        ?: nameLower.takeIf { it.isNotBlank() }?.let { key ->
-                            remainingOriginals.filter {
-                                it.name.lowercase(Locale.ROOT).trim() == key && Math.round(it.price * 100) == roundedPrice
-                            }.singleOrNull()
+                    } else {
+                        val priceMatchedCandidates = existingProducts.filter { orig ->
+                            if (Math.round(orig.price * 100) != roundedPrice) return@filter false
+                            val origRawStr = orig.rawText?.takeIf { r -> r.isNotBlank() } ?: orig.name
+                            val origRawKey = normalizeRawKey(origRawStr)
+                            val origNameKey = normalizeRawKey(orig.name)
+                            val mappedOrigName = (
+                                learnedCorrections[origRawStr.lowercase(Locale.ROOT).trim()]
+                                    ?: learnedCorrections[orig.name.lowercase(Locale.ROOT).trim()]
+                                    ?: productLexicon[origRawStr.lowercase(Locale.ROOT).trim()]
+                                    ?: productLexicon[orig.name.lowercase(Locale.ROOT).trim()]
+                                    ?: marketMappings[origRawStr.lowercase(Locale.ROOT).trim()]
+                                    ?: marketMappings[orig.name.lowercase(Locale.ROOT).trim()]
+                                )?.let(::normalizeRawKey)
+
+                            (rawKey.isNotBlank() && origRawKey.isNotBlank() && (
+                                origRawKey == rawKey ||
+                                    (origRawKey.length >= 4 && rawKey.contains(origRawKey)) ||
+                                    (rawKey.length >= 4 && origRawKey.contains(rawKey))
+                                )) ||
+                                (nameKey.isNotBlank() && origNameKey.isNotBlank() && origNameKey == nameKey) ||
+                                (nameKey.isNotBlank() && mappedOrigName != null && mappedOrigName == nameKey) ||
+                                (rawKey.isNotBlank() && origNameKey.isNotBlank() && (
+                                    origNameKey == rawKey ||
+                                        (origNameKey.length >= 4 && rawKey.contains(origNameKey))
+                                    ))
                         }
-                    if (found != null) remainingOriginals.remove(found)
-                    found
+                        val allCandidates = if (priceMatchedCandidates.isNotEmpty()) {
+                            priceMatchedCandidates
+                        } else if (rawKey.length >= 4) {
+                            // FIX: Auch bei vom Parser zusammengefassten identischen Rohzeilen (Summenpreis) Mehrdeutigkeit erkennen
+                            existingProducts.filter { orig ->
+                                val origRawStr = orig.rawText?.takeIf { r -> r.isNotBlank() } ?: orig.name
+                                normalizeRawKey(origRawStr) == rawKey
+                            }
+                        } else {
+                            emptyList()
+                        }
+
+                        when {
+                            allCandidates.size > 1 -> {
+                                // Mehrdeutige Rohzeile / EAN-Konflikt: Originale unverändert erhalten
+                                matchedOriginal = null
+                                isAmbiguousOrConflict = true
+                            }
+                            allCandidates.size == 1 -> {
+                                val candidate = allCandidates.single()
+                                val origBc = candidate.barcode?.trim()?.takeIf { it.isNotBlank() }
+                                if (candidate !in remainingOriginals ||
+                                    (origBc != null && prodBarcode != null && origBc != prodBarcode)
+                                ) {
+                                    matchedOriginal = null
+                                    isAmbiguousOrConflict = true
+                                } else {
+                                    remainingOriginals.remove(candidate)
+                                    matchedOriginal = candidate
+                                    isAmbiguousOrConflict = false
+                                }
+                            }
+                            else -> {
+                                matchedOriginal = null
+                                isAmbiguousOrConflict = false
+                            }
+                        }
+                    }
                 }
+
+                if (isAmbiguousOrConflict) continue
 
                 val origRawKey = matchedOriginal?.rawText?.lowercase(Locale.ROOT)?.trim()
                 val origNameKey = matchedOriginal?.name?.lowercase(Locale.ROOT)?.trim()
@@ -2265,21 +2346,38 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                     KassenzettelParser.isNonFoodOrGarbage(cleanedName.uppercase(Locale.ROOT)) ||
                     KassenzettelParser.isGarbageOcrFragment(cleanedName)
                 ) {
-                    null
-                } else {
-                    val base = matchedOriginal ?: prod
-                    base.copy(
-                        id = base.id,
+                    continue
+                }
+
+                if (matchedOriginal != null) {
+                    updatedByOriginalId[matchedOriginal.id] = matchedOriginal.copy(
+                        id = matchedOriginal.id,
                         name = cleanedName,
                         price = prod.price,
                         quantity = prod.quantity,
-                        barcode = base.barcode?.takeIf { it.isNotBlank() } ?: prod.barcode,
-                        imageUrl = base.imageUrl?.takeIf { it.isNotBlank() } ?: prod.imageUrl,
-                        rawText = base.rawText?.takeIf { it.isNotBlank() } ?: prod.rawText,
+                        barcode = matchedOriginal.barcode?.takeIf { it.isNotBlank() } ?: prod.barcode,
+                        imageUrl = matchedOriginal.imageUrl?.takeIf { it.isNotBlank() } ?: prod.imageUrl,
+                        rawText = matchedOriginal.rawText?.takeIf { it.isNotBlank() } ?: prod.rawText,
                         purchaseDate = effectiveDate,
-                        expiryDays = base.expiryDays ?: prod.expiryDays ?: KassenzettelParser.estimateSmartExpiryDays(cleanedName)
+                        expiryDays = matchedOriginal.expiryDays ?: prod.expiryDays ?: KassenzettelParser.estimateSmartExpiryDays(cleanedName)
+                    )
+                } else {
+                    newParsedProducts.add(
+                        prod.copy(
+                            name = cleanedName,
+                            purchaseDate = effectiveDate,
+                            expiryDays = prod.expiryDays ?: KassenzettelParser.estimateSmartExpiryDays(cleanedName)
+                        )
                     )
                 }
+            }
+
+            val normalized = if (existingProducts.isNotEmpty() && sourceProducts !== existingProducts) {
+                existingProducts.map { orig -> updatedByOriginalId[orig.id] ?: orig } + newParsedProducts
+            } else if (sourceProducts === existingProducts) {
+                existingProducts.mapNotNull { orig -> updatedByOriginalId[orig.id] }
+            } else {
+                newParsedProducts
             }
 
             val dedupedBase = KassenzettelParser.deduplicateCrossPageProducts(normalized, stitchResult.overlaps)
