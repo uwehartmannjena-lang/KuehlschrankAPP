@@ -1908,10 +1908,12 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         viewModelScope.launch {
             val threeDaysMillis = 3L * 24 * 60 * 60 * 1000L
             val now = System.currentTimeMillis()
+            // FIX: MHD beim Anbrechen nicht blind verlängern, sondern kürzeres Datum wählen
+            val newExpiry = item.expiryDate?.let { minOf(it, now + threeDaysMillis) } ?: (now + threeDaysMillis)
             dao.updateItem(item.copy(
                 isOpened = true,
                 openedDate = now,
-                expiryDate = now + threeDaysMillis,
+                expiryDate = newExpiry,
                 consumptionAfterOpeningDays = 3
             ))
             logAction("Angebrochen", item.name)

@@ -952,4 +952,5 @@ Alt gezinme bölümünde</string>
     <string name="consume_dialog_confirm">Tüket (%1$s)</string>
     <string name="consume_quick_half">Yarısı</string>
     <string name="consume_quick_all">Hepsi</string>
+    <string name="shopping_item_moved_to_fridge">%1$s buzdolabına yerleştirildi</string>
 </resources>

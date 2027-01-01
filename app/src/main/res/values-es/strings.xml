@@ -951,4 +951,5 @@
     <string name="consume_dialog_confirm">Consumir (%1$s)</string>
     <string name="consume_quick_half">Mitad</string>
     <string name="consume_quick_all">Todo</string>
+    <string name="shopping_item_moved_to_fridge">%1$s guardado en la nevera</string>
 </resources>

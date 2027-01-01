@@ -936,9 +936,10 @@ fun CookedDeductDialog(
 ) {
     // FIX: Artikel im Rezepttitel vorauswählen oder standardmäßig alle Vorräte für den Abbau aktivieren
     var selectedItemIds by remember(plan, inventory) {
-        val words = plan.recipeTitle.lowercase().split(Regex("""[\s,.-]+""")).filter { it.length >= 3 }
+        // FIX: Locale.ROOT für interne Vergleiche beim Rezept-Zutaten-Abgleich
+        val words = plan.recipeTitle.lowercase(Locale.ROOT).split(Regex("""[\s,.-]+""")).filter { it.length >= 3 }
         val matches = inventory.filter { item ->
-            val itemNameLower = item.name.lowercase()
+            val itemNameLower = item.name.lowercase(Locale.ROOT)
             words.any { word -> itemNameLower.contains(word) } || plan.recipeTitle.contains(item.name, ignoreCase = true)
         }.map { it.id }.toSet()
         mutableStateOf(if (matches.isNotEmpty()) matches else inventory.map { it.id }.toSet())

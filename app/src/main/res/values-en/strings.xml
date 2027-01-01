@@ -951,4 +951,5 @@
     <string name="consume_dialog_confirm">Consume (%1$s)</string>
     <string name="consume_quick_half">Half</string>
     <string name="consume_quick_all">All</string>
+    <string name="shopping_item_moved_to_fridge">%1$s moved to the fridge</string>
 </resources>

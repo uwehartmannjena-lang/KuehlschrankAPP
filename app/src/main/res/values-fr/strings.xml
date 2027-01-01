@@ -952,4 +952,5 @@ Balance de cuisine</string>
     <string name="consume_dialog_confirm">Consommer (%1$s)</string>
     <string name="consume_quick_half">Moitié</string>
     <string name="consume_quick_all">Tout</string>
+    <string name="shopping_item_moved_to_fridge">%1$s rangé dans le réfrigérateur</string>
 </resources>

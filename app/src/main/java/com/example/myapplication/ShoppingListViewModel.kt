@@ -73,7 +73,9 @@ class ShoppingListViewModel(
             shoppingListDao.deleteShoppingItem(item)
 
             withContext(Dispatchers.Main) {
-                onTransferSuccess?.invoke("${item.name} in den Kühlschrank eingeräumt")
+                // FIX: Hartkodierten Text in strings.xml ausgelagert
+                val msg = getApplication<Application>().getString(R.string.shopping_item_moved_to_fridge, item.name)
+                onTransferSuccess?.invoke(msg)
             }
         }
     }

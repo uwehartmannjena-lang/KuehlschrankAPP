@@ -434,7 +434,8 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
     val allFridgeItems by viewModel.allFridgeItems.collectAsState(initial = emptyList())
 
     val refillSuggestions = remember(consumedItems, allFridgeItems, items, predictiveList) {
-        val existingNames = items.map { it.name.lowercase() }.toSet()
+        // FIX: Locale.ROOT für interne Vergleiche/Deduplizierung
+        val existingNames = items.map { it.name.lowercase(Locale.ROOT) }.toSet()
         val lowStockNames = allFridgeItems
             .filter { it.quantity <= it.minStock }
             .map { Pair(it.name, it.unit) }
@@ -445,8 +446,8 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
             .map { Pair(it.name, it.unit) }
 
         (predictiveNames + lowStockNames + consumedNames)
-            .distinctBy { it.first.lowercase() }
-            .filter { !existingNames.contains(it.first.lowercase()) }
+            .distinctBy { it.first.lowercase(Locale.ROOT) }
+            .filter { !existingNames.contains(it.first.lowercase(Locale.ROOT)) }
             .take(12)
     }
 

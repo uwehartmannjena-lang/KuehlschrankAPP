@@ -951,4 +951,5 @@
     <string name="consume_dialog_confirm">Verbruiken (%1$s)</string>
     <string name="consume_quick_half">Helft</string>
     <string name="consume_quick_all">Alles</string>
+    <string name="shopping_item_moved_to_fridge">%1$s in de koelkast gezet</string>
 </resources>

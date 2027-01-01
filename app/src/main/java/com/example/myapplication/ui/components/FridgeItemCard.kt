@@ -400,8 +400,9 @@ fun FridgeItemCard(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
-                        if (!item.brand.isNullOrBlank()) {
-                            Text(item.brand!!, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // FIX: Null-sichere Anzeige der Marke ohne !!-Operator
+                        item.brand?.takeIf { it.isNotBlank() }?.let { brand ->
+                            Text(brand, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (item.kcal > 0) {
                             Text("• ${item.kcal} kcal", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -240,11 +240,10 @@ object StatisticsHelper {
             if (exp == null) {
                 fresh++
             } else {
-                // FIX: Frische-Zähler auf lokale Kalendertage vereinheitlicht (MHD == heute nicht als abgelaufen zählen)
-                val daysLeft = ExpiryCalendar.daysRemaining(exp, now)
+                // FIX: Frische-Zähler auf ExpiryDateHelper vereinheitlicht (0..2 Tage wie Filter "< 3 Tage")
                 when {
-                    daysLeft < 0 -> expired++
-                    daysLeft <= 3 -> expiringSoon++
+                    ExpiryDateHelper.isExpired(exp, now) -> expired++
+                    ExpiryDateHelper.isExpiringSoon(exp, 3, now) -> expiringSoon++
                     else -> fresh++
                 }
             }
@@ -337,7 +336,8 @@ object StatisticsHelper {
     }
 
     fun calculateTopWasted(wasted: List<WastedItem>, limit: Int = 5): List<TopWastedItem> {
-        return wasted.groupBy { it.name.trim().lowercase() }
+        // FIX: Locale.ROOT für interne Gruppierungsschlüssel
+        return wasted.groupBy { it.name.trim().lowercase(Locale.ROOT) }
             .map { (_, list) ->
                 val displayName = list.first().name
                 TopWastedItem(
@@ -352,7 +352,8 @@ object StatisticsHelper {
     }
 
     fun calculateTopConsumed(consumed: List<ConsumedItem>, limit: Int = 5): List<TopConsumedItem> {
-        return consumed.groupBy { it.name.trim().lowercase() }
+        // FIX: Locale.ROOT für interne Gruppierungsschlüssel
+        return consumed.groupBy { it.name.trim().lowercase(Locale.ROOT) }
             .map { (_, list) ->
                 val displayName = list.first().name
                 TopConsumedItem(

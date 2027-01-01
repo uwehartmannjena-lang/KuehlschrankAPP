@@ -954,4 +954,5 @@ Internet</string>
     <string name="consume_dialog_confirm">Consumir (%1$s)</string>
     <string name="consume_quick_half">Metade</string>
     <string name="consume_quick_all">Tudo</string>
+    <string name="shopping_item_moved_to_fridge">%1$s guardado no frigorífico</string>
 </resources>

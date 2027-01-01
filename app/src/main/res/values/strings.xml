@@ -951,4 +951,6 @@
     <string name="consume_dialog_confirm">Verbrauchen (%1$s)</string>
     <string name="consume_quick_half">Hälfte</string>
     <string name="consume_quick_all">Alles</string>
+    <!-- FIX: Meldung beim Einräumen aus der Einkaufsliste lokalisiert -->
+    <string name="shopping_item_moved_to_fridge">%1$s in den Kühlschrank eingeräumt</string>
 </resources>
