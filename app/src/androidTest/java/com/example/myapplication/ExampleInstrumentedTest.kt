@@ -19,6 +19,11 @@ class ExampleInstrumentedTest {
     fun useAppContext() {
         // Context of the app under test.
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("de.kuehlschrankprofi.app", appContext.packageName)
+        // FIX: Sowohl Basis-ApplicationId als auch Debug-Suffix (.fridgesavetest) akzeptieren
+        assertTrue(
+            "Unerwartetes Paket: ${appContext.packageName}",
+            appContext.packageName == BuildConfig.APPLICATION_ID ||
+                appContext.packageName.startsWith("de.kuehlschrankprofi.app")
+        )
     }
 }

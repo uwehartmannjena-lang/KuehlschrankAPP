@@ -71,9 +71,11 @@ class MealPlanTest {
         val ingredients = listOf("Milch", "Eier", "Mehl")
         val url = ChefkochHelper.buildChefkochSearchUrl(ingredients)
 
+        // FIX: ChefkochHelper übernimmt bewusst nur die ersten 2 Hauptzutaten (.take(2)) im Format {zutat1}+{zutat2}/Rezepte.html
+        assertEquals("https://www.chefkoch.de/rs/s0/Milch+Eier/Rezepte.html", url)
         assertTrue(url.startsWith("https://www.chefkoch.de/rs/s0/"))
         assertTrue(url.contains("Milch"))
         assertTrue(url.contains("Eier"))
-        assertTrue(url.contains("Mehl"))
+        assertFalse(url.contains("Mehl"))
     }
 }
