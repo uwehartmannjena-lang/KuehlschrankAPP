@@ -1021,4 +1021,77 @@ class KassenzettelParserTest {
             assertTrue("Bon $resourcePath muss als plausibel eingestuft werden", parsed.isPlausible)
         }
     }
+
+    @Test
+    fun `test deduplicateCrossPageProducts keeps items with identical name and price but different barcodes`() {
+        val page1Item = Product(
+            id = "p1",
+            name = "Bio Milch 1L",
+            rawText = "BIO MILCH 1L",
+            barcode = "4001111111111",
+            price = 1.49,
+            quantity = 1,
+            pageIndex = 0
+        )
+        val page2Item = Product(
+            id = "p2",
+            name = "Bio Milch 1L",
+            rawText = "BIO MILCH 1L",
+            barcode = "4002222222222",
+            price = 1.49,
+            quantity = 1,
+            pageIndex = 1
+        )
+        val overlap = KassenzettelParser.PageOverlap(
+            fromPageIndex = 0,
+            toPageIndex = 1,
+            matchedAnchors = 1,
+            overlapLineNorms = setOf("bio milch 1l")
+        )
+
+        val result = KassenzettelParser.deduplicateCrossPageProducts(
+            products = listOf(page1Item, page2Item),
+            confirmedOverlaps = listOf(overlap)
+        )
+
+        assertEquals(2, result.size)
+        assertEquals(listOf("4001111111111", "4002222222222"), result.map { it.barcode })
+    }
+
+    @Test
+    fun `test reconcileDuplicatesAgainstTotal keeps items with identical name and price but different barcodes`() {
+        val first = Product(
+            id = "r1",
+            name = "Bio Milch 1L",
+            rawText = "BIO MILCH 1L",
+            barcode = "4001111111111",
+            price = 1.49,
+            quantity = 1,
+            pageIndex = 0
+        )
+        val second = Product(
+            id = "r2",
+            name = "Bio Milch 1L",
+            rawText = "BIO MILCH 1L",
+            barcode = "4002222222222",
+            price = 1.49,
+            quantity = 1,
+            pageIndex = 1
+        )
+        val overlap = KassenzettelParser.PageOverlap(
+            fromPageIndex = 0,
+            toPageIndex = 1,
+            matchedAnchors = 1,
+            overlapLineNorms = setOf("bio milch 1l")
+        )
+
+        val result = KassenzettelParser.reconcileDuplicatesAgainstTotal(
+            products = listOf(first, second),
+            extractedReceiptTotal = 1.49,
+            confirmedOverlaps = listOf(overlap)
+        )
+
+        assertEquals(2, result.size)
+        assertEquals(listOf("4001111111111", "4002222222222"), result.map { it.barcode })
+    }
 }

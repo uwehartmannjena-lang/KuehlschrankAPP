@@ -928,6 +928,13 @@ object KassenzettelParser {
         return true
     }
 
+    // FIX: Zwei Artikel mit unterschiedlichen nicht-leeren EANs/Barcodes dürfen niemals als Duplikat gelten.
+    private fun hasDifferentNonBlankBarcodes(a: Product, b: Product): Boolean {
+        val eanA = a.barcode?.trim()?.takeIf { it.isNotBlank() }
+        val eanB = b.barcode?.trim()?.takeIf { it.isNotBlank() }
+        return eanA != null && eanB != null && eanA != eanB
+    }
+
     // FIX: Seitenübergreifende Duplikate nur noch bei nachgewiesener Seitenüberlappung entfernen; echte Doppelkäufe auf getrennten Seiten behalten.
     fun deduplicateCrossPageProducts(
         products: List<Product>,
@@ -938,6 +945,9 @@ object KassenzettelParser {
         for (candidate in products) {
             val candNorm = normalizeLineForStitching(candidate.name)
             val isDup = candNorm.isNotBlank() && result.any { existing ->
+                if (hasDifferentNonBlankBarcodes(existing, candidate)) {
+                    return@any false
+                }
                 val existNorm = normalizeLineForStitching(existing.name)
                 if (existNorm.isBlank()) {
                     false
@@ -958,12 +968,8 @@ object KassenzettelParser {
                 } else {
                     // Selbe Seite: OCR-Dreher-Duplikate (z. B. "Nikolaustopf Bepfl" vs. "Nikolaustopf Bepf1" oder "Felix Knattbermi" vs. "Felix Knaliber Mi")
                     // zusammenführen, echte identische Doppelkäufe (gleicher Roh-Name) oder Artikel mit unterschiedlichen EANs jedoch behalten.
-                    val existingBc = existing.barcode?.trim()?.takeIf { it.isNotBlank() }
-                    val candBc = candidate.barcode?.trim()?.takeIf { it.isNotBlank() }
-                    val differentBarcode = existingBc != null && candBc != null && existingBc != candBc
                     val differentSpelling = existing.name.trim().lowercase(Locale.ROOT) != candidate.name.trim().lowercase(Locale.ROOT)
-                    !differentBarcode &&
-                        differentSpelling &&
+                    differentSpelling &&
                         minOf(existNorm.length, candNorm.length) >= 8 &&
                         existing.quantity == candidate.quantity &&
                         abs(existing.price - candidate.price) <= 0.02 &&
@@ -999,6 +1005,9 @@ object KassenzettelParser {
             val roundedPrice = Math.round(prod.price * 100.0)
 
             val matchingPrevious = seenProducts.firstOrNull { prev ->
+                if (hasDifferentNonBlankBarcodes(prev, prod)) {
+                    return@firstOrNull false
+                }
                 val prevNorm = normalizeLineForStitching(prev.name)
                 val prevRoundedPrice = Math.round(prev.price * 100.0)
                 prevNorm == normName && prevRoundedPrice == roundedPrice && prev.quantity == prod.quantity
