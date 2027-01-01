@@ -134,6 +134,8 @@ fun ShoppingListScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var newItemName by remember { mutableStateOf("") }
+    // FIX: Duplikat-Warnung ('Hast du schon!') auf der Einkaufsliste und Startbildschirm-Widget für MHD & Einkäufe integriert.
+    val duplicateHint by viewModel.duplicateWarningHint.collectAsState()
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -154,43 +156,56 @@ fun ShoppingListScreen(
                 ),
                 elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = newItemName,
-                        onValueChange = { newItemName = it },
-                        modifier = Modifier.weight(1f),
-                        placeholder = { Text(stringResource(R.string.shop_add_placeholder)) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = {
-                            if (newItemName.isNotBlank()) {
-                                viewModel.addItem(newItemName.trim())
-                                newItemName = ""
-                            }
-                        })
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    IconButton(
-                        onClick = {
-                            if (newItemName.isNotBlank()) {
-                                viewModel.addItem(newItemName.trim())
-                                newItemName = ""
-                            }
-                        },
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
                         modifier = Modifier
-                            .size(48.dp)
-                            .background(MaterialTheme.colorScheme.primary, CircleShape)
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = stringResource(R.string.hinzufuegen),
-                            tint = MaterialTheme.colorScheme.onPrimary
+                        OutlinedTextField(
+                            value = newItemName,
+                            onValueChange = {
+                                newItemName = it
+                                viewModel.checkDuplicateAsync(it)
+                            },
+                            modifier = Modifier.weight(1f),
+                            placeholder = { Text(stringResource(R.string.shop_add_placeholder)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = {
+                                if (newItemName.isNotBlank()) {
+                                    viewModel.addItem(newItemName.trim())
+                                    newItemName = ""
+                                    viewModel.checkDuplicateAsync("")
+                                }
+                            })
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        IconButton(
+                            onClick = {
+                                if (newItemName.isNotBlank()) {
+                                    viewModel.addItem(newItemName.trim())
+                                    newItemName = ""
+                                    viewModel.checkDuplicateAsync("")
+                                }
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                        ) {
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = stringResource(R.string.hinzufuegen),
+                                tint = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                    }
+                    duplicateHint?.let { hint ->
+                        DuplicateStockHintBanner(
+                            hint = hint,
+                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
                         )
                     }
                 }
@@ -713,6 +728,26 @@ fun ShoppingListScreen(viewModel: FridgeViewModel, items: List<ShoppingItem>) {
                 ) {
                     Icon(Icons.Default.Add, stringResource(R.string.hinzufuegen))
                 }
+            }
+            // FIX: Duplikat-Warnung ('Hast du schon!') auf der Einkaufsliste asynchron auf Dispatchers.IO prüfen
+            var mainDuplicateHint by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(newItemInput, allFridgeItems) {
+                val query = newItemInput.trim()
+                if (query.length < 2) {
+                    mainDuplicateHint = null
+                } else {
+                    mainDuplicateHint = try {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            com.example.myapplication.ShoppingListViewModel.buildDuplicateHint(query, allFridgeItems)
+                        }
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            }
+            mainDuplicateHint?.let { hint ->
+                Spacer(Modifier.height(6.dp))
+                DuplicateStockHintBanner(hint = hint)
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -1612,6 +1647,26 @@ fun QuickInputDialog(
             }
         }
     )
+}
+
+// FIX: Duplikat-Warnung ('Hast du schon!') auf der Einkaufsliste und Startbildschirm-Widget für MHD & Einkäufe integriert.
+@Composable
+private fun DuplicateStockHintBanner(
+    hint: String,
+    modifier: Modifier = Modifier
+) {
+    androidx.compose.material3.Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = hint,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+        )
+    }
 }
 
 @Composable

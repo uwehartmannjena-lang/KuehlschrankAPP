@@ -40,6 +40,29 @@ class ShoppingListViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    // FIX: Duplikat-Warnung ('Hast du schon!') auf der Einkaufsliste und Startbildschirm-Widget für MHD & Einkäufe integriert.
+    private val _duplicateWarningHint = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val duplicateWarningHint: StateFlow<String?> = _duplicateWarningHint
+    private var duplicateCheckJob: kotlinx.coroutines.Job? = null
+
+    fun checkDuplicateAsync(query: String) {
+        duplicateCheckJob?.cancel()
+        val trimmed = query.trim()
+        if (trimmed.length < 2) {
+            _duplicateWarningHint.value = null
+            return
+        }
+        duplicateCheckJob = viewModelScope.launch(Dispatchers.IO) {
+            val hint = try {
+                val items = fridgeDao.getAllFridgeItemsSync()
+                buildDuplicateHint(trimmed, items)
+            } catch (_: Exception) {
+                null
+            }
+            _duplicateWarningHint.value = hint
+        }
+    }
+
     // Prädiktive Nachkauf-Vorschläge basierend auf ConsumptionPattern.predictedNextNeed
     val suggestedRestockItems: StateFlow<List<ConsumptionPattern>> = fridgeDao.getAllConsumptionPatterns()
         .map { patterns ->
@@ -111,6 +134,40 @@ class ShoppingListViewModel(
             viewModelScope.launch(Dispatchers.IO) {
                 shoppingListDao.updateShoppingItem(item.copy(quantity = newQuantity))
             }
+        }
+    }
+
+    companion object {
+        // FIX: Duplikat-Warnung ('Hast du schon!') auf der Einkaufsliste und Startbildschirm-Widget für MHD & Einkäufe integriert.
+        fun buildDuplicateHint(
+            query: String,
+            items: List<FridgeItem>,
+            nowMs: Long = System.currentTimeMillis()
+        ): String? {
+            val cleanQuery = query.trim().lowercase(java.util.Locale.ROOT)
+            if (cleanQuery.length < 2) return null
+
+            val matching = items.filter { item ->
+                !item.isDeleted && item.quantity > 0.0 && run {
+                    val itemName = item.name.trim().lowercase(java.util.Locale.ROOT)
+                    itemName.contains(cleanQuery) || cleanQuery.contains(itemName)
+                }
+            }
+            if (matching.isEmpty()) return null
+
+            val best = matching.minByOrNull { it.expiryDate ?: Long.MAX_VALUE } ?: return null
+            val totalQty = matching.sumOf { it.quantity }
+            val qtyStr = com.example.myapplication.data.CurrencyFormatter.formatQuantity(totalQty)
+            val mhdSuffix = best.expiryDate?.let { exp ->
+                val days = com.example.myapplication.data.ExpiryCalendar.daysRemaining(exp, nowMs)
+                when {
+                    days < 0 -> " · abgelaufen"
+                    days == 0 -> " · MHD heute"
+                    days == 1 -> " · MHD morgen"
+                    else -> " · MHD in $days Tagen"
+                }
+            }.orEmpty()
+            return "Schon im Vorrat: ${qtyStr}× ${best.name}$mhdSuffix"
         }
     }
 }

@@ -371,6 +371,12 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
                         navController.navigate(ShoppingRoute)
                         intent.removeExtra("shortcut_action")
                     }
+                    // FIX: Duplikat-Warnung ('Hast du schon!') auf der Einkaufsliste und Startbildschirm-Widget für MHD & Einkäufe integriert.
+                    "expiring" -> {
+                        fridgeViewModel.targetSelectedTab.value = 0
+                        fridgeViewModel.filterExpiryDays.intValue = 3
+                        intent.removeExtra("shortcut_action")
+                    }
                 }
 
                 val retailer = intent?.getStringExtra("OPEN_OFFER_RETAILER")

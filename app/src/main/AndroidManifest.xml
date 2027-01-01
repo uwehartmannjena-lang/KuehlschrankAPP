@@ -506,6 +506,18 @@
                 android:resource="@xml/fridge_widget_info" />
         </receiver>
 
+        <!-- FIX: Duplikat-Warnung ('Hast du schon!') auf der Einkaufsliste und Startbildschirm-Widget für MHD & Einkäufe integriert. -->
+        <receiver
+            android:name="com.example.myapplication.FoodRadarWidgetReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/foodradar_widget_info" />
+        </receiver>
+
         <receiver
             android:name="com.example.myapplication.FoodRadarWidgetProvider"
             android:exported="true">
