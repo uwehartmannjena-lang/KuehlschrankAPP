@@ -952,4 +952,12 @@
     <string name="consume_quick_half">Helft</string>
     <string name="consume_quick_all">Alles</string>
     <string name="shopping_item_moved_to_fridge">%1$s in de koelkast gezet</string>
+    <string name="receipt_filter_all">Alle</string>
+    <string name="receipt_filter_review">Controleren / Onduidelijk (%1$d)</string>
+    <string name="receipt_filter_known">Al bekend</string>
+    <string name="receipt_next_review">Volgende controleren</string>
+    <string name="receipt_next_review_cd">Ga naar de volgende onduidelijke regel</string>
+    <string name="receipt_changes_title">Wijzigingslogboek (%1$d)</string>
+    <string name="receipt_changes_expand">Wijzigingslogboek uitklappen</string>
+    <string name="receipt_changes_collapse">Wijzigingslogboek inklappen</string>
 </resources>

@@ -955,4 +955,12 @@ Internet</string>
     <string name="consume_quick_half">Metade</string>
     <string name="consume_quick_all">Tudo</string>
     <string name="shopping_item_moved_to_fridge">%1$s guardado no frigorífico</string>
+    <string name="receipt_filter_all">Todos</string>
+    <string name="receipt_filter_review">Rever / Incerto (%1$d)</string>
+    <string name="receipt_filter_known">Já conhecido</string>
+    <string name="receipt_next_review">Rever seguinte</string>
+    <string name="receipt_next_review_cd">Ir para a próxima linha incerta</string>
+    <string name="receipt_changes_title">Registo de alterações (%1$d)</string>
+    <string name="receipt_changes_expand">Expandir registo de alterações</string>
+    <string name="receipt_changes_collapse">Recolher registo de alterações</string>
 </resources>

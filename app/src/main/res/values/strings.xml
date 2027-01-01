@@ -953,4 +953,13 @@
     <string name="consume_quick_all">Alles</string>
     <!-- FIX: Meldung beim Einräumen aus der Einkaufsliste lokalisiert -->
     <string name="shopping_item_moved_to_fridge">%1$s in den Kühlschrank eingeräumt</string>
+    <!-- FIX: P2-Strings für Änderungsprotokoll, Prüfchip mit Live-Anzahl und Nächste-prüfen-Sprung -->
+    <string name="receipt_filter_all">Alle</string>
+    <string name="receipt_filter_review">Prüfen / Unklar (%1$d)</string>
+    <string name="receipt_filter_known">Bereits vorhanden</string>
+    <string name="receipt_next_review">Nächste prüfen</string>
+    <string name="receipt_next_review_cd">Zur nächsten unklaren Position springen</string>
+    <string name="receipt_changes_title">Änderungsprotokoll (%1$d)</string>
+    <string name="receipt_changes_expand">Änderungsprotokoll ausklappen</string>
+    <string name="receipt_changes_collapse">Änderungsprotokoll einklappen</string>
 </resources>

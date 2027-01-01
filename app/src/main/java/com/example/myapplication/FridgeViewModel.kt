@@ -566,6 +566,8 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
     val reanalysisSource = mutableStateOf(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER.label)
     val canUndoReanalysis = mutableStateOf(false)
     val canUndoAiReanalysis: androidx.compose.runtime.State<Boolean> get() = canUndoReanalysis
+    // FIX: Lokales Vorher-/Nachher-Änderungsprotokoll der letzten Bon-Neuauswertung
+    val reanalysisChanges = mutableStateOf<List<com.example.myapplication.data.ReceiptReanalysisChange>>(emptyList())
     private var undoReanalysisAction: (() -> Unit)? = null
     // FIX: Generations-Token und Job-Referenz verhindern Überschreiben neuer Bons durch alte Hintergrundtasks
     private var reanalysisJob: kotlinx.coroutines.Job? = null
@@ -585,6 +587,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         isAiReanalyzing.value = false
         undoReanalysisAction = null
         canUndoReanalysis.value = false
+        reanalysisChanges.value = emptyList()
         setReceiptAnalysisMode(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER)
     }
 
@@ -594,6 +597,7 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
         undoReanalysisAction?.invoke()
         undoReanalysisAction = null
         canUndoReanalysis.value = false
+        reanalysisChanges.value = emptyList()
     }
 
     fun undoLastAiReanalysis() {
@@ -762,9 +766,13 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                         // FIX: Artikelliste inline ohne Vollbild-Ladeoverlay ("Kassenbon wird analysiert...") aktualisieren.
                         if (changedCount > 0) {
                             val updatedCandidates = mergeReanalyzedCandidatesInline(currentItems, resolvedAi, targetDate)
+                            reanalysisChanges.value = com.example.myapplication.data.ReceiptReanalysisDiffHelper
+                                .computeFridgeItemChanges(currentItems, updatedCandidates)
                             importCandidates.value = updatedCandidates
                             recognizedCount.intValue = updatedCandidates.size
                             selectedItems.value = preserveReceiptSelection(selectedItems.value, currentItems.map { it.id }.toSet(), updatedCandidates.map { it.id })
+                        } else {
+                            reanalysisChanges.value = emptyList()
                         }
                         aiReanalysisNotice.value = bannerText
                     }
@@ -817,11 +825,14 @@ class FridgeViewModel(val dao: FridgeItemDao, private val applicationContext: Co
                                 resolvedOfflineProducts,
                                 offlineResult.purchaseDate
                             )
+                            reanalysisChanges.value = com.example.myapplication.data.ReceiptReanalysisDiffHelper
+                                .computeFridgeItemChanges(currentItems, updatedCandidates)
                             importCandidates.value = updatedCandidates
                             recognizedCount.intValue = updatedCandidates.size
                             selectedItems.value = preserveReceiptSelection(selectedItems.value, currentItems.map { it.id }.toSet(), updatedCandidates.map { it.id })
                             aiReanalysisNotice.value = "Lokal ohne API optimiert (${offlineResult.improvedCount} Artikel/Namen verbessert)."
                         } else {
+                            reanalysisChanges.value = emptyList()
                             aiReanalysisNotice.value = ReceiptScanViewModel.NO_LOCAL_IMPROVEMENTS_MESSAGE
                         }
                     }

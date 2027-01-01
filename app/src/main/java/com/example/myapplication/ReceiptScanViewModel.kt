@@ -124,6 +124,8 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
     val reanalysisSource = MutableStateFlow(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER.label)
     val canUndoAiReanalysis = MutableStateFlow(false)
     val canUndoReanalysis: MutableStateFlow<Boolean> get() = canUndoAiReanalysis
+    // FIX: Lokales Vorher-/Nachher-Änderungsprotokoll der letzten Bon-Neuauswertung
+    val reanalysisChanges = MutableStateFlow<List<com.example.myapplication.data.ReceiptReanalysisChange>>(emptyList())
     private val _aiReanalysisSnapshot = MutableStateFlow<AiReanalysisSnapshotProducts?>(null)
     // FIX: Generations-Token und Job-Referenz verhindern Überschreiben neuer Bons durch alte Hintergrundtasks
     private var reanalysisJob: kotlinx.coroutines.Job? = null
@@ -147,6 +149,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         isAiReanalyzing.value = false
         _aiReanalysisSnapshot.value = null
         canUndoAiReanalysis.value = false
+        reanalysisChanges.value = emptyList()
         setAnalysisMode(com.example.myapplication.data.ReceiptAnalysisMode.LOCAL_PARSER)
     }
 
@@ -164,6 +167,7 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
         reanalysisSource.value = snapshot.reanalysisSource
         _aiReanalysisSnapshot.value = null
         canUndoAiReanalysis.value = false
+        reanalysisChanges.value = emptyList()
         aiReanalysisNotice.value = "KI-Korrektur rückgängig gemacht."
     }
 
@@ -714,6 +718,8 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         }
                         // FIX: Ersten Undo-Snapshot vor der KI-Korrektur nicht mehr überschreiben
                         if (changedCount > 0) {
+                            reanalysisChanges.value = com.example.myapplication.data.ReceiptReanalysisDiffHelper
+                                .computeProductChanges(currentProducts, resolvedEnriched)
                             _scannedProducts.value = resolvedEnriched
 
                             for (p in resolvedEnriched) {
@@ -783,9 +789,12 @@ class ReceiptScanViewModel(application: Application) : AndroidViewModel(applicat
                         }
                         // FIX: Ersten Undo-Snapshot vor der KI-Korrektur nicht mehr überschreiben
                         if (offlineResult.improvedCount > 0 && resolvedOfflineProducts.isNotEmpty()) {
+                            reanalysisChanges.value = com.example.myapplication.data.ReceiptReanalysisDiffHelper
+                                .computeProductChanges(currentProducts, resolvedOfflineProducts)
                             _scannedProducts.value = resolvedOfflineProducts
                             aiReanalysisNotice.value = "Lokal ohne API optimiert (${offlineResult.improvedCount} Artikel/Namen verbessert)."
                         } else {
+                            reanalysisChanges.value = emptyList()
                             aiReanalysisNotice.value = NO_LOCAL_IMPROVEMENTS_MESSAGE
                         }
                     }

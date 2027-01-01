@@ -59,8 +59,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOutMap
@@ -75,9 +78,12 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -159,6 +165,8 @@ fun ReceiptPreviewScreen(
     val aiReanalysisNotice by viewModel.aiReanalysisNotice.collectAsState()
     val analysisMode by viewModel.receiptAnalysisMode.collectAsState()
     val canUndoAiReanalysis by viewModel.canUndoAiReanalysis.collectAsState()
+    // FIX: Lokales Änderungsprotokoll, Live-Prüfzähler und zyklischer Sprung „Nächste prüfen“
+    val reanalysisChanges by viewModel.reanalysisChanges.collectAsState()
     val isProcessing by viewModel.isProcessing.collectAsState()
     val processingStatus by viewModel.processingStatus.collectAsState()
     val processingProgress by viewModel.processingProgress.collectAsState()
@@ -170,12 +178,19 @@ fun ReceiptPreviewScreen(
     var editingProductIndex by remember { mutableStateOf<Int?>(null) }
     var focusedProductIndex by remember { mutableStateOf<Int?>(null) }
     var previewFilter by remember { mutableStateOf(ReceiptPreviewFilter.ALL) }
+    val previewListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val previewScope = rememberCoroutineScope()
     val focusedProduct = focusedProductIndex?.let { scannedProducts.getOrNull(it) }
+    val unclearProductIndices = remember(scannedProducts) {
+        scannedProducts.indices.filter {
+            scannedProducts[it].confidence < 0.85f || scannedProducts[it].boundingBox == null
+        }
+    }
     val filteredProductIndices = remember(scannedProducts, previewFilter) {
         scannedProducts.indices.filter { index ->
             when (previewFilter) {
                 ReceiptPreviewFilter.ALL -> true
-                ReceiptPreviewFilter.NEEDS_REVIEW -> scannedProducts[index].confidence < 0.85f
+                ReceiptPreviewFilter.NEEDS_REVIEW -> scannedProducts[index].confidence < 0.85f || scannedProducts[index].boundingBox == null
                 ReceiptPreviewFilter.ALREADY_KNOWN -> scannedProducts[index].lastPrice > 0.0
             }
         }
@@ -482,6 +497,12 @@ fun ReceiptPreviewScreen(
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
+                // FIX: Einklappbares lokales Vorher-/Nachher-Änderungsprotokoll nach KI-/Parser-Neuauswertung
+                ReceiptReanalysisChangeLogSection(
+                    changes = reanalysisChanges,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+
                 Button(
                     onClick = handleConfirmClick,
                     enabled = !isScanning && !isProcessing && scannedProducts.isNotEmpty(),
@@ -521,13 +542,44 @@ fun ReceiptPreviewScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 ReceiptPreviewFilter.entries.forEach { filter ->
+                    val chipLabel = when (filter) {
+                        ReceiptPreviewFilter.ALL -> stringResource(R.string.receipt_filter_all)
+                        ReceiptPreviewFilter.NEEDS_REVIEW -> stringResource(R.string.receipt_filter_review, unclearProductIndices.size)
+                        ReceiptPreviewFilter.ALREADY_KNOWN -> stringResource(R.string.receipt_filter_known)
+                    }
                     androidx.compose.material3.FilterChip(
                         selected = previewFilter == filter,
                         onClick = { previewFilter = filter },
-                        label = { Text(filter.label) }
+                        label = { Text(chipLabel) }
+                    )
+                }
+                if (unclearProductIndices.isNotEmpty()) {
+                    val nextReviewCd = stringResource(R.string.receipt_next_review_cd)
+                    androidx.compose.material3.AssistChip(
+                        onClick = {
+                            val currentPos = focusedProductIndex?.let { unclearProductIndices.indexOf(it) } ?: -1
+                            val nextIndex = unclearProductIndices[(currentPos + 1) % unclearProductIndices.size]
+                            focusedProductIndex = nextIndex
+                            val visiblePos = filteredProductIndices.indexOf(nextIndex)
+                            if (visiblePos >= 0) {
+                                previewScope.launch { previewListState.animateScrollToItem(visiblePos) }
+                            } else {
+                                previewFilter = ReceiptPreviewFilter.ALL
+                                previewScope.launch { previewListState.animateScrollToItem(nextIndex) }
+                            }
+                        },
+                        label = { Text(stringResource(R.string.receipt_next_review)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = nextReviewCd,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     )
                 }
             }
@@ -622,6 +674,7 @@ fun ReceiptPreviewScreen(
                 }
             } else {
                 LazyColumn(
+                    state = previewListState,
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -854,6 +907,103 @@ private enum class ReceiptPreviewFilter(val label: String) {
     ALL("Alle"),
     NEEDS_REVIEW("Prüfen / Unklar"),
     ALREADY_KNOWN("Bereits vorhanden")
+}
+
+// FIX: Wiederverwendbares, einklappbares lokales Vorher-/Nachher-Änderungsprotokoll für beide Vorschauwege
+@Composable
+fun ReceiptReanalysisChangeLogSection(
+    changes: List<com.example.myapplication.data.ReceiptReanalysisChange>,
+    modifier: Modifier = Modifier
+) {
+    if (changes.isEmpty()) return
+    var expanded by remember(changes) { mutableStateOf(false) }
+    val expandDesc = if (expanded) {
+        stringResource(R.string.receipt_changes_collapse)
+    } else {
+        stringResource(R.string.receipt_changes_expand)
+    }
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClickLabel = expandDesc) { expanded = !expanded }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.receipt_changes_title, changes.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = expandDesc,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (expanded) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    changes.forEach { change ->
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            if (change.nameChanged) {
+                                Text(
+                                    text = "${change.oldName} → ${change.newName}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            } else {
+                                Text(
+                                    text = change.newName,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            val details = buildList {
+                                if (change.priceChanged) {
+                                    add(
+                                        "${String.format(Locale.GERMANY, "%.2f", change.oldPrice)} € → ${
+                                            String.format(Locale.GERMANY, "%.2f", change.newPrice)
+                                        } €"
+                                    )
+                                }
+                                if (change.quantityChanged) {
+                                    add(
+                                        "${com.example.myapplication.data.CurrencyFormatter.formatQuantity(change.oldQuantity)}× → ${
+                                            com.example.myapplication.data.CurrencyFormatter.formatQuantity(change.newQuantity)
+                                        }×"
+                                    )
+                                }
+                            }
+                            if (details.isNotEmpty()) {
+                                Text(
+                                    text = details.joinToString(" • "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /**

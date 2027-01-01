@@ -28,6 +28,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -2284,6 +2285,23 @@ fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
                         onDismissAiNotice = { viewModel.dismissAiReanalysisNotice() },
                         modifier = Modifier.padding(bottom = 6.dp)
                     )
+
+                    // FIX: Einklappbares lokales Änderungsprotokoll auch im ImportPreviewDialog
+                    com.example.myapplication.ReceiptReanalysisChangeLogSection(
+                        changes = viewModel.reanalysisChanges.value,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                }
+
+                // FIX: Prüfchip mit Live-Anzahl & zyklischem Sprung „Nächste prüfen“ im ImportPreviewDialog
+                var showReviewOnly by remember { mutableStateOf(false) }
+                val importListState = androidx.compose.foundation.lazy.rememberLazyListState()
+                val importScope = rememberCoroutineScope()
+                val unclearCandidates = remember(candidates) {
+                    candidates.filter { it.confidence < 0.85f }
+                }
+                val visibleCandidates = remember(candidates, showReviewOnly) {
+                    if (showReviewOnly) unclearCandidates else candidates
                 }
                 
                 if (isProcessing) {
@@ -2318,11 +2336,56 @@ fun ImportPreviewDialog(viewModel: FridgeViewModel, onDismiss: () -> Unit) {
                         }
                     }
                 } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FilterChip(
+                            selected = !showReviewOnly,
+                            onClick = { showReviewOnly = false },
+                            label = { Text(stringResource(R.string.receipt_filter_all)) }
+                        )
+                        FilterChip(
+                            selected = showReviewOnly,
+                            onClick = { showReviewOnly = !showReviewOnly },
+                            label = { Text(stringResource(R.string.receipt_filter_review, unclearCandidates.size)) }
+                        )
+                        if (unclearCandidates.isNotEmpty()) {
+                            val nextReviewCd = stringResource(R.string.receipt_next_review_cd)
+                            androidx.compose.material3.AssistChip(
+                                onClick = {
+                                    val currentPos = focusedCandidateId?.let { id ->
+                                        unclearCandidates.indexOfFirst { it.id == id }
+                                    } ?: -1
+                                    val nextCandidate = unclearCandidates[(currentPos + 1) % unclearCandidates.size]
+                                    focusedCandidateId = nextCandidate.id
+                                    val targetList = if (showReviewOnly) unclearCandidates else candidates
+                                    val visiblePos = targetList.indexOfFirst { it.id == nextCandidate.id }
+                                    if (visiblePos >= 0) {
+                                        importScope.launch { importListState.animateScrollToItem(visiblePos) }
+                                    }
+                                },
+                                label = { Text(stringResource(R.string.receipt_next_review)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = nextReviewCd,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            )
+                        }
+                    }
                     LazyColumn(
+                        state = importListState,
                         modifier = Modifier.heightIn(max = 480.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        items(candidates, key = { it.id }) { candidate ->
+                        items(visibleCandidates, key = { it.id }) { candidate ->
                             val isSelected = viewModel.selectedItems.value.contains(candidate.id)
                             val isLowConfidence = candidate.confidence < 0.85f
                             val isFocusedItem = focusedCandidateId == candidate.id

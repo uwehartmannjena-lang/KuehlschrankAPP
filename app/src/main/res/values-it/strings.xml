@@ -952,4 +952,12 @@
     <string name="consume_quick_half">Metà</string>
     <string name="consume_quick_all">Tutto</string>
     <string name="shopping_item_moved_to_fridge">%1$s riposto nel frigorifero</string>
+    <string name="receipt_filter_all">Tutti</string>
+    <string name="receipt_filter_review">Controlla / Incerto (%1$d)</string>
+    <string name="receipt_filter_known">Già presente</string>
+    <string name="receipt_next_review">Controlla successivo</string>
+    <string name="receipt_next_review_cd">Vai alla prossima riga incerta</string>
+    <string name="receipt_changes_title">Registro modifiche (%1$d)</string>
+    <string name="receipt_changes_expand">Espandi registro modifiche</string>
+    <string name="receipt_changes_collapse">Comprimi registro modifiche</string>
 </resources>

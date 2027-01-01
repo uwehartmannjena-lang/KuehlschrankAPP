@@ -953,4 +953,12 @@ Balance de cuisine</string>
     <string name="consume_quick_half">Moitié</string>
     <string name="consume_quick_all">Tout</string>
     <string name="shopping_item_moved_to_fridge">%1$s rangé dans le réfrigérateur</string>
+    <string name="receipt_filter_all">Tous</string>
+    <string name="receipt_filter_review">Vérifier / Incertain (%1$d)</string>
+    <string name="receipt_filter_known">Déjà connu</string>
+    <string name="receipt_next_review">Vérifier suivant</string>
+    <string name="receipt_next_review_cd">Aller à la prochaine ligne incertaine</string>
+    <string name="receipt_changes_title">Journal des modifications (%1$d)</string>
+    <string name="receipt_changes_expand">Déplier le journal des modifications</string>
+    <string name="receipt_changes_collapse">Replier le journal des modifications</string>
 </resources>

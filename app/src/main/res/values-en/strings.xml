@@ -952,4 +952,12 @@
     <string name="consume_quick_half">Half</string>
     <string name="consume_quick_all">All</string>
     <string name="shopping_item_moved_to_fridge">%1$s moved to the fridge</string>
+    <string name="receipt_filter_all">All</string>
+    <string name="receipt_filter_review">Review / Unclear (%1$d)</string>
+    <string name="receipt_filter_known">Already known</string>
+    <string name="receipt_next_review">Review next</string>
+    <string name="receipt_next_review_cd">Jump to the next unclear item</string>
+    <string name="receipt_changes_title">Change log (%1$d)</string>
+    <string name="receipt_changes_expand">Expand change log</string>
+    <string name="receipt_changes_collapse">Collapse change log</string>
 </resources>

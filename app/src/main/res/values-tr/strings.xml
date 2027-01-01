@@ -953,4 +953,12 @@ Alt gezinme bölümünde</string>
     <string name="consume_quick_half">Yarısı</string>
     <string name="consume_quick_all">Hepsi</string>
     <string name="shopping_item_moved_to_fridge">%1$s buzdolabına yerleştirildi</string>
+    <string name="receipt_filter_all">Tümü</string>
+    <string name="receipt_filter_review">Kontrol / Belirsiz (%1$d)</string>
+    <string name="receipt_filter_known">Zaten mevcut</string>
+    <string name="receipt_next_review">Sonrakini kontrol et</string>
+    <string name="receipt_next_review_cd">Sonraki belirsiz satıra git</string>
+    <string name="receipt_changes_title">Değişiklik günlüğü (%1$d)</string>
+    <string name="receipt_changes_expand">Değişiklik günlüğünü genişlet</string>
+    <string name="receipt_changes_collapse">Değişiklik günlüğünü daralt</string>
 </resources>
